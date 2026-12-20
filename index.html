@@ -132,8 +132,7 @@
   .game-tabs {
     display: flex; gap: 8px; position: sticky; top: 0; z-index: 40;
     padding: 10px 0; margin-top: 6px;
-    background: linear-gradient(180deg, rgba(11,46,26,.97), rgba(11,46,26,.88));
-    backdrop-filter: blur(4px);
+    background: linear-gradient(180deg, #0b2e1a, #0d3520);
   }
   .game-tabs button {
     flex: 1; padding: 12px 4px; border-radius: 999px; font-size: .98rem;
@@ -305,11 +304,28 @@ async function api(path, body) {
   return data;
 }
 
+let lastStateJson = '';
 function applyState(next, msg) {
   state = next;
   if (state.me) clockSkew = state.me.serverNow - Date.now();
-  render();
+  // Skip the re-render entirely when nothing actually changed
+  // (serverNow always differs, so exclude it from the comparison).
+  const { serverNow, ...rest } = next;
+  if (rest.me) { const { serverNow: _m, ...meRest } = rest.me; rest.me = meRest; }
+  const json = JSON.stringify(rest);
+  if (json !== lastStateJson || msg) {
+    lastStateJson = json;
+    render();
+  }
   if (msg) $('game-msg').textContent = msg;
+}
+// Only touch the DOM when the HTML actually changed — rebuilding lists
+// every second was the main cause of tab-switch lag on phones.
+const htmlCache = {};
+function setHtml(id, html) {
+  if (htmlCache[id] === html) return;
+  htmlCache[id] = html;
+  $(id).innerHTML = html;
 }
 
 function countdown(nextFruitAt) {
@@ -383,27 +399,27 @@ function render() {
   }
 
   $('orchard-empty').classList.toggle('hidden', me.trees.length > 0);
-  $('orchard').innerHTML = me.trees.map(t => {
+  setHtml('orchard', me.trees.map(t => {
     const sellNet = t.sellCents - Math.round(t.sellCents * feeRate / 100);
     return `
     <div class="tree">
       <div class="emoji">${t.emoji}</div>
       <div class="name">${esc(t.name)}</div>
       <div class="meta">${t.coinsPerHour} coins/hr<br>
-        ${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : countdown(t.nextFruitAt)}</div>
+        <span class="tree-timer" data-next-fruit="${t.nextFruitAt}" data-ripe="${t.ripeCoins}">${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : countdown(t.nextFruitAt)}</span></div>
       <button class="small" data-collect="${t.id}" ${t.ripeCoins ? '' : 'disabled'}>Collect</button>
       ${promo && promo.boosterAvailable ? `<button class="small skip" data-skip="${t.id}" style="margin-top:6px">⏩ Skip 1h — FREE</button>` : ''}
       <button class="small ghost" data-sell="${t.id}" style="margin-top:6px">Sell · get ${money(sellNet)}${feeRate > 0 ? ` (${feeRate}% fee)` : ''}</button>
     </div>`;
-  }).join('');
+  }).join(''));
 
-  $('shop').innerHTML = state.catalog.map(s => `
+  setHtml('shop', state.catalog.map(s => `
     <div class="tree">
       <div class="emoji">${s.emoji}</div>
       <div class="name">${esc(s.name)}</div>
       <div class="meta">${s.coinsPerHour.toLocaleString()} coins every hour</div>
       <button data-buy="${s.id}" ${me.balanceCents < s.priceCents ? 'disabled' : ''}>Buy · ${money(s.priceCents)}</button>
-    </div>`).join('');
+    </div>`).join(''));
 
   const owner = state.owner;
   $('owner').classList.toggle('hidden', !owner);
@@ -416,19 +432,19 @@ function render() {
     const playerCount = owner.players.filter(p => !p.isOwner).length;
     $('owner-stats').textContent =
       `${owner.players.length} accounts (${playerCount} players) · ${money(owner.collectedCents)} commission collected all-time`;
-    $('players').innerHTML = owner.players.map(p => `<tr>
+    setHtml('players', owner.players.map(p => `<tr>
       <td>${esc(p.username)}${p.isOwner ? ' <span class="badge">OWNER</span>' : ''}</td>
       <td>${money(p.balanceCents)}</td><td>${p.coins.toLocaleString()}</td>
-      <td>${p.treeCount}</td><td>${new Date(p.joinedAt).toLocaleDateString()}</td></tr>`).join('');
+      <td>${p.treeCount}</td><td>${new Date(p.joinedAt).toLocaleDateString()}</td></tr>`).join(''));
     $('by-player-empty').classList.toggle('hidden', owner.byPlayer.length > 0);
-    $('by-player').innerHTML = owner.byPlayer.map(p => `<tr>
-      <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join('');
+    setHtml('by-player', owner.byPlayer.map(p => `<tr>
+      <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
     const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette' };
-    $('ledger').innerHTML = owner.ledger.map(e => `<tr>
+    setHtml('ledger', owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
-      <td>${esc(e.tree)}</td><td>${money(e.amountCents)}</td><td>${money(e.commissionCents)}</td></tr>`).join('');
+      <td>${esc(e.tree)}</td><td>${money(e.amountCents)}</td><td>${money(e.commissionCents)}</td></tr>`).join(''));
     if (document.activeElement !== $('rate-input')) $('rate-input').value = owner.ratePercent;
   }
 }
@@ -573,7 +589,7 @@ function startMusic() {
       nextStepAt += stepDur;
       lofiStep++;
     }
-  }, 90);
+  }, 140);
 }
 function spinSound() {
   if (!ensureAudio()) return;
@@ -796,9 +812,45 @@ document.addEventListener('click', async e => {
   } catch (err) { $('game-msg').textContent = err.message; }
 });
 
-// live countdowns + periodic refresh so commission appears automatically
-setInterval(() => { updateCountdown(); if (state && state.me) render(); }, 1000);
-setInterval(async () => { if (state && state.me) applyState(await api('/api/state')); }, 30000);
+// 1s tick: update ONLY the countdown/timer text nodes. (This used to call
+// render() every second, rebuilding every list in the DOM — that was the lag.)
+let ripeRefreshAt = 0;
+function tickTimers() {
+  updateCountdown();
+  if (!state || !state.me || document.hidden) return;
+  let becameRipe = false;
+  document.querySelectorAll('.tree-timer').forEach(el => {
+    if (Number(el.dataset.ripe) > 0) return;
+    const next = Number(el.dataset.nextFruit);
+    const text = countdown(next);
+    if (el.textContent !== text) el.textContent = text;
+    if (next - (Date.now() + clockSkew) <= 0) becameRipe = true;
+  });
+  const ig = state.me.instagramDaily;
+  const cd = $('ig-daily-cooldown');
+  if (ig && cd && !cd.classList.contains('hidden') && ig.nextAvailableAt) {
+    const ms = Math.max(0, ig.nextAvailableAt - (Date.now() + clockSkew));
+    const hrs = Math.floor(ms / 3600000), mins = Math.floor(ms % 3600000 / 60000);
+    const text = `⏳ Next free skip in ${hrs}h ${mins}m`;
+    if (cd.textContent !== text) cd.textContent = text;
+    if (ms <= 0) becameRipe = true; // daily skip available again — refresh once
+  }
+  // A tree just ripened (or the daily skip reset): one refresh so Collect
+  // buttons/ripe coins update. Throttled so it can't spam the server.
+  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning) {
+    ripeRefreshAt = Date.now();
+    api('/api/state').then(applyState).catch(() => {});
+  }
+}
+setInterval(tickTimers, 1000);
+// Periodic refresh so commission appears automatically. Paused while the
+// tab is hidden or a wheel is spinning; refreshes on return to the tab.
+async function pollState() {
+  if (!state || !state.me || document.hidden || tierSpinning) return;
+  try { applyState(await api('/api/state')); } catch {}
+}
+setInterval(pollState, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pollState(); });
 
 api('/api/state').then(applyState).catch(() => { $('auth').classList.remove('hidden'); });
 </script>

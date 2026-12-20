@@ -9,6 +9,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 const PORT = process.env.PORT || 3000;
 // Fail closed: no default owner code in source. Set OWNER_CODE in the host env.
@@ -420,8 +421,30 @@ function publicState(sess) {
 // ---------- http plumbing ----------
 function sendJson(res, status, obj, extraHeaders) {
   const body = JSON.stringify(obj);
-  res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, extraHeaders || {}));
+  const headers = Object.assign(
+    { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+    extraHeaders || {});
+  // Gzip larger payloads (owner state with ledger) when the client accepts it.
+  if (res._gzip && body.length > 1024) {
+    headers['Content-Encoding'] = 'gzip';
+    res.writeHead(status, headers);
+    return res.end(zlib.gzipSync(body));
+  }
+  res.writeHead(status, headers);
   res.end(body);
+}
+// index.html is read once at startup and served from memory (gzipped copy +
+// ETag), instead of a disk read on every page load. Cache-Control: no-cache
+// means browsers revalidate, so updates still reach players immediately —
+// repeat loads just cost a tiny 304 instead of the full page.
+let indexCache = null;
+function loadIndex() {
+  const html = fs.readFileSync(INDEX_FILE);
+  indexCache = {
+    html,
+    gz: zlib.gzipSync(html, { level: 9 }),
+    etag: '"' + crypto.createHash('sha1').update(html).digest('hex') + '"',
+  };
 }
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -690,14 +713,29 @@ const routes = {
 
 const server = http.createServer(async (req, res) => {
   try {
+    res._gzip = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/' && req.method === 'GET') {
-      fs.readFile(INDEX_FILE, (err, html) => {
-        if (err) { res.writeHead(500); return res.end('index.html missing'); }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(html);
-      });
-      return;
+      if (!indexCache) {
+        try { loadIndex(); }
+        catch { res.writeHead(500); return res.end('index.html missing'); }
+      }
+      const headers = {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        'ETag': indexCache.etag,
+      };
+      if (req.headers['if-none-match'] === indexCache.etag) {
+        res.writeHead(304, headers);
+        return res.end();
+      }
+      if (res._gzip) {
+        headers['Content-Encoding'] = 'gzip';
+        res.writeHead(200, headers);
+        return res.end(indexCache.gz);
+      }
+      res.writeHead(200, headers);
+      return res.end(indexCache.html);
     }
     const handler = routes[`${req.method} ${url.pathname}`];
     if (!handler) return sendJson(res, 404, { error: 'Not found.' });
