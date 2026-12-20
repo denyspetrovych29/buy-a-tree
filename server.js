@@ -77,6 +77,161 @@ const SPECIAL_CATALOG = [
 ];
 for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
 
+// ---------- 📈 crypto-style tree market ----------
+// Every species (shop + prize-only) has a base price (its catalog nominal)
+// and a LIVE market price in db.market, moved by volume like a crypto coin:
+// buys push up, sell-backs push down, completed trades push toward the
+// trade-implied value. Anti-manipulation: max ±5% per event, clamped to
+// 50%–150% of base, hourly 1% mean-reversion toward base, owner activity
+// never moves prices, and repeat trades between the same pair are dampened
+// (wash-trade protection). Yield (coins/hr) never changes — only the
+// buy / sell-back / trade / prize value floats. Cash-out stays 10 coins=$1.
+const ALL_SPECIES = [...CATALOG, ...SPECIAL_CATALOG];
+const MARKET_MIN_PCT = 50;          // floor: 50% of base
+const MARKET_MAX_PCT = 150;         // cap: 150% of base
+const MARKET_MAX_MOVE_PCT = 5;      // max ±5% per event
+const MARKET_HISTORY_CAP = 200;     // points kept per species
+const MARKET_VOLUME_CAP = 500;      // volume events kept per species
+function marketBounds(sp) {
+  return {
+    min: Math.round(sp.priceCents * MARKET_MIN_PCT / 100),
+    max: Math.round(sp.priceCents * MARKET_MAX_PCT / 100),
+  };
+}
+function clampMarketPrice(sp, cents) {
+  const { min, max } = marketBounds(sp);
+  return Math.min(max, Math.max(min, Math.round(cents)));
+}
+function ensureMarket() {
+  let changed = false;
+  if (!db.market || typeof db.market !== 'object') { db.market = { species: {}, lastReversionAt: now() }; changed = true; }
+  if (!db.market.species || typeof db.market.species !== 'object') { db.market.species = {}; changed = true; }
+  if (typeof db.market.lastReversionAt !== 'number') { db.market.lastReversionAt = now(); changed = true; }
+  for (const sp of ALL_SPECIES) {
+    let m = db.market.species[sp.id];
+    if (!m || typeof m !== 'object') {
+      m = db.market.species[sp.id] = {
+        priceCents: sp.priceCents,
+        history: [{ at: now(), priceCents: sp.priceCents }],
+        volume: [],
+      };
+      changed = true;
+      continue;
+    }
+    if (typeof m.priceCents !== 'number' || !(m.priceCents > 0)) { m.priceCents = sp.priceCents; changed = true; }
+    const clamped = clampMarketPrice(sp, m.priceCents);
+    if (clamped !== m.priceCents) { m.priceCents = clamped; changed = true; }
+    if (!Array.isArray(m.history)) { m.history = [{ at: now(), priceCents: m.priceCents }]; changed = true; }
+    m.history = m.history.filter(h => h && typeof h.at === 'number' && typeof h.priceCents === 'number');
+    if (m.history.length > MARKET_HISTORY_CAP) {
+      m.history = m.history.slice(-MARKET_HISTORY_CAP); changed = true;
+    }
+    if (!m.history.length) { m.history = [{ at: now(), priceCents: m.priceCents }]; changed = true; }
+    if (!Array.isArray(m.volume)) { m.volume = []; changed = true; }
+    m.volume = m.volume.filter(v => v && typeof v.at === 'number');
+    if (m.volume.length > MARKET_VOLUME_CAP) {
+      m.volume = m.volume.slice(-MARKET_VOLUME_CAP); changed = true;
+    }
+  }
+  return changed;
+}
+function marketEntry(speciesId) {
+  ensureMarket();
+  return db.market.species[speciesId] || null;
+}
+function marketPriceCents(speciesId) {
+  const sp = speciesById[speciesId];
+  if (!sp) return 0;
+  const m = marketEntry(speciesId);
+  return m ? clampMarketPrice(sp, m.priceCents) : sp.priceCents;
+}
+function marketChange24hPct(speciesId) {
+  const sp = speciesById[speciesId];
+  const m = marketEntry(speciesId);
+  if (!sp || !m) return 0;
+  const dayAgo = now() - DAY;
+  let ref = null;
+  for (const h of m.history) if (h.at <= dayAgo) ref = h.priceCents;
+  if (ref == null) ref = m.history.length ? m.history[0].priceCents : sp.priceCents;
+  if (!ref) return 0;
+  return Math.round((marketPriceCents(speciesId) - ref) / ref * 1000) / 10;
+}
+function recordMarketVolume(m, kind, count, valueCents) {
+  m.volume.push({ at: now(), kind, count: count || 1, valueCents: Math.round(valueCents || 0) });
+  if (m.volume.length > MARKET_VOLUME_CAP) m.volume = m.volume.slice(-MARKET_VOLUME_CAP);
+}
+function pushMarketHistory(m) {
+  m.history.push({ at: now(), priceCents: m.priceCents });
+  if (m.history.length > MARKET_HISTORY_CAP) m.history = m.history.slice(-MARKET_HISTORY_CAP);
+}
+// Move a species price by pct (capped ±5%, clamped 50–150% of base) and
+// record volume. Returns the new price.
+function moveMarket(speciesId, pct, kind, count, valueCents) {
+  const sp = speciesById[speciesId];
+  const m = marketEntry(speciesId);
+  if (!sp || !m) return 0;
+  const cappedPct = Math.max(-MARKET_MAX_MOVE_PCT, Math.min(MARKET_MAX_MOVE_PCT, pct));
+  const next = clampMarketPrice(sp, m.priceCents * (1 + cappedPct / 100));
+  recordMarketVolume(m, kind, count, valueCents);
+  if (next !== m.priceCents) {
+    m.priceCents = next;
+    pushMarketHistory(m);
+  }
+  return m.priceCents;
+}
+// Buy/sell impact: one tree ≈ ±2%, scaled by sqrt(volume relative to base
+// price) so bigger orders move more, capped at ±5% by moveMarket.
+function marketImpactPct(speciesId, valueCents) {
+  const sp = speciesById[speciesId];
+  if (!sp) return 0;
+  return 2 * Math.sqrt(Math.max(0, valueCents) / sp.priceCents);
+}
+// Hourly mean-reversion: drift 1%/hour back toward base so prices don't
+// stick at the caps forever. Runs lazily on state reads / money events.
+function applyMarketReversion() {
+  ensureMarket();
+  const at = now();
+  const hours = Math.floor((at - db.market.lastReversionAt) / HOUR);
+  if (hours < 1) return false;
+  const keep = Math.pow(0.99, hours); // fraction of the gap that remains
+  let changed = false;
+  for (const sp of ALL_SPECIES) {
+    const m = db.market.species[sp.id];
+    const next = clampMarketPrice(sp, sp.priceCents + (m.priceCents - sp.priceCents) * keep);
+    if (next !== m.priceCents) {
+      m.priceCents = next;
+      pushMarketHistory(m);
+      changed = true;
+    }
+  }
+  db.market.lastReversionAt += hours * HOUR;
+  return true;
+}
+function marketState() {
+  ensureMarket();
+  const dayAgo = now() - DAY;
+  return ALL_SPECIES.map(sp => {
+    const m = db.market.species[sp.id];
+    const vol = m.volume.filter(v => v.at > dayAgo);
+    return {
+      id: sp.id, name: sp.name, emoji: sp.emoji, coinsPerHour: sp.coinsPerHour,
+      inShop: CATALOG.some(c => c.id === sp.id),
+      basePriceCents: sp.priceCents,
+      priceCents: marketPriceCents(sp.id),
+      change24hPct: marketChange24hPct(sp.id),
+      volume24hCount: vol.reduce((a, v) => a + (v.count || 1), 0),
+      volume24hCents: vol.reduce((a, v) => a + (v.valueCents || 0), 0),
+      history: m.history.map(h => ({ at: h.at, priceCents: h.priceCents })),
+    };
+  });
+}
+// Roulette prize nominal value follows the live market for tree prizes.
+function prizeValueCents(prize) {
+  if (prize && prize.species && speciesById[prize.species])
+    return marketPriceCents(prize.species);
+  return (prize && prize.valueCents) || 0;
+}
+
 // Permanent roulette wheels for ALL players (repeatable spins, forever).
 // Always win a non-cash prize; house margin (spin cost minus prize nominal
 // value, when positive) is owner commission — owner dashboard only, never
@@ -621,6 +776,7 @@ function freshDb() {
     nextMessageId: 1,
     trades: [],       // player-to-player trade offers (escrowed)
     nextTradeId: 1,
+    market: { species: {}, lastReversionAt: Date.now() }, // 📈 live tree prices
   };
 }
 // Player messages (menu → Questions or concerns): max length and a
@@ -751,6 +907,7 @@ function normalizeState() {
     }
   }
   ensureMessages();
+  if (ensureMarket()) changed = true;
   if (!Array.isArray(db.trades)) { db.trades = []; changed = true; }
   if (typeof db.nextTradeId !== 'number' || db.nextTradeId < 1) {
     db.nextTradeId = db.trades.reduce((a, t) => Math.max(a, (t && t.id) || 0), 0) + 1;
@@ -1045,8 +1202,9 @@ function treeView(tree, at, user) {
   const fUntil = frozen ? frozenUntil(tree, at) : null;
   return {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
-    coinsPerHour: treeYield(tree), sellCents: Math.floor(sp.priceCents / 2),
-    priceCents: sp.priceCents, locked: !!tree.lockedTradeId,
+    coinsPerHour: treeYield(tree), sellCents: Math.floor(marketPriceCents(tree.species) / 2),
+    priceCents: marketPriceCents(tree.species), basePriceCents: sp.priceCents,
+    change24hPct: marketChange24hPct(tree.species), locked: !!tree.lockedTradeId,
     ripeCoins: ripeCoinsFor(user, tree, at),
     nextFruitAt: expired ? null : growthWallTime(tree, tree.lastCollectAt, (hours + 1) * HOUR),
     expiresAt: tree.expiresAt || null,
@@ -1143,8 +1301,10 @@ function tradeAgeOk(user) {
   return user.isOwner || (now() - (user.joinedAt || 0)) >= TRADE_MIN_ACCOUNT_AGE_MS;
 }
 function sideValueCents(side, treeSnapshots) {
+  // Tree value = LIVE market price (snapshots carry the species id).
   return side.cents + side.coins * 10
-    + (treeSnapshots || []).reduce((a, t) => a + (t.priceCents || 0), 0);
+    + (treeSnapshots || []).reduce((a, t) =>
+        a + (t.species && speciesById[t.species] ? marketPriceCents(t.species) : (t.priceCents || 0)), 0);
 }
 function tradeValueCents(trade) {
   const offerV = sideValueCents(trade.offer, trade.offerTrees);
@@ -1160,7 +1320,8 @@ function treeSnapshot(tree, ownerUser, at) {
   const sp = speciesById[tree.species];
   return {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
-    coinsPerHour: treeYield(tree), priceCents: sp.priceCents,
+    coinsPerHour: treeYield(tree), priceCents: marketPriceCents(tree.species),
+    basePriceCents: sp.priceCents, change24hPct: marketChange24hPct(tree.species),
     ripeCoins: ripeCoinsFor(ownerUser, tree, at),
     expiresAt: tree.expiresAt || null,
     expired: treeExpired(tree, at),
@@ -1202,16 +1363,20 @@ function completedTradesToday(userKey) {
 function tradeView(trade, viewerKey) {
   const fromUser = db.users[trade.fromKey];
   const toUser = db.users[trade.toKey];
+  const liveTrees = trees => (trees || []).map(t => trade.status === 'pending' && t.species && speciesById[t.species]
+    ? { ...t, priceCents: marketPriceCents(t.species), change24hPct: marketChange24hPct(t.species) }
+    : t);
   return {
     id: trade.id, status: trade.status,
     from: trade.from, to: trade.to,
     fromAvatar: fromUser ? avatarOf(fromUser) : { ...DEFAULT_AVATAR },
     toAvatar: toUser ? avatarOf(toUser) : { ...DEFAULT_AVATAR },
     direction: trade.fromKey === viewerKey ? 'outgoing' : 'incoming',
-    offer: { cents: trade.offer.cents, coins: trade.offer.coins, trees: trade.offerTrees },
-    request: { cents: trade.request.cents, coins: trade.request.coins, trees: trade.requestTrees },
+    offer: { cents: trade.offer.cents, coins: trade.offer.coins, trees: liveTrees(trade.offerTrees) },
+    request: { cents: trade.request.cents, coins: trade.request.coins, trees: liveTrees(trade.requestTrees) },
     message: trade.message || '',
-    valueCents: tradeValueCents(trade),
+    valueCents: trade.status === 'completed' && typeof trade.valueCents === 'number'
+      ? trade.valueCents : tradeValueCents(trade),
     feeCents: trade.status === 'completed' ? (trade.feeCents || 0)
       : (fromUser && toUser ? tradeFeeCents(trade, fromUser, toUser) : 0),
     createdAt: trade.createdAt, expiresAt: trade.expiresAt,
@@ -1266,10 +1431,15 @@ function sideIsEmpty(side) {
 }
 
 function publicState(sess) {
-  if (expireTrades()) save().catch(() => {});
+  const marketChanged = applyMarketReversion();
+  if (expireTrades() || marketChanged) save().catch(() => {});
   const at = now();
   const state = {
-    catalog: CATALOG,
+    catalog: CATALOG.map(sp => ({
+      ...sp, priceCents: marketPriceCents(sp.id), basePriceCents: sp.priceCents,
+      change24hPct: marketChange24hPct(sp.id),
+    })),
+    market: marketState(),
     commissionRatePercent: db.commission.ratePercent,
     treeLifespanDays: db.settings.treeLifespanDays,
     dailyCashoutCapCents: db.settings.dailyCashoutCapCents,
@@ -1511,12 +1681,15 @@ const routes = {
     const sp = CATALOG.find(s => s.id === species);
     if (!sp) return sendJson(res, 400, { error: 'Unknown tree.' });
     const u = sess.user;
-    if (u.balanceCents < sp.priceCents) return sendJson(res, 400, { error: 'Not enough money for that tree.' });
-    u.balanceCents -= sp.priceCents;
+    applyMarketReversion();
+    const priceCents = marketPriceCents(sp.id); // 📈 live market price
+    if (u.balanceCents < priceCents) return sendJson(res, 400, { error: 'Not enough money for that tree.' });
+    u.balanceCents -= priceCents;
     u.trees.push(newTree(sp.id));
     if (sp.id === 'golden-mango') { u.stats = statsOf(u); u.stats.goldenMango += 1; }
-    recordCommission(u, 'purchase', sp.name, sp.priceCents);
-    fundPoolFromRevenue(u, sp.name, sp.priceCents);
+    recordCommission(u, 'purchase', sp.name, priceCents);
+    fundPoolFromRevenue(u, sp.name, priceCents);
+    if (!u.isOwner) moveMarket(sp.id, marketImpactPct(sp.id, priceCents), 'buy', 1, priceCents);
     await save();
     sendJson(res, 200, publicState(sess));
   },
@@ -1604,7 +1777,8 @@ const routes = {
     const tree = u.trees[idx];
     if (tree.lockedTradeId) return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade — cancel the trade first.' });
     const sp = speciesById[tree.species];
-    const refundCents = Math.floor(sp.priceCents / 2);
+    applyMarketReversion();
+    const refundCents = Math.floor(marketPriceCents(tree.species) / 2); // half live market
     const commissionCents = u.isOwner ? 0 : Math.round(refundCents * db.commission.ratePercent / 100);
     const netCents = refundCents - commissionCents;
     // Sell-back money leaves the game, so it pays from the payout pool too.
@@ -1616,6 +1790,7 @@ const routes = {
       recordCommission(u, 'sellback', sp.name, refundCents);
     }
     u.balanceCents += netCents;
+    if (!u.isOwner) moveMarket(tree.species, -marketImpactPct(tree.species, marketPriceCents(tree.species)), 'sell', 1, refundCents);
     await save();
     const state = publicState(sess);
     state.soldCents = netCents;
@@ -1725,7 +1900,7 @@ const routes = {
     fundPoolFromRevenue(u, wheel.name, wheel.spinCostCents);
     // House margin -> owner commission (dashboard only). Owner pays none.
     if (!u.isOwner) {
-      const commissionCents = Math.max(0, wheel.spinCostCents - prize.valueCents);
+      const commissionCents = Math.max(0, wheel.spinCostCents - prizeValueCents(prize));
       if (commissionCents > 0) {
         splitToVault(commissionCents);
         db.commission.ledger.push({
@@ -1860,7 +2035,7 @@ const routes = {
     // House margin -> owner commission (dashboard only). Owner pays none.
     let commissionCents = 0;
     if (!u.isOwner) {
-      commissionCents = Math.max(0, cost - prize.valueCents);
+      commissionCents = Math.max(0, cost - prizeValueCents(prize));
       if (commissionCents > 0) splitToVault(commissionCents);
     }
     db.commission.ledger.push({
@@ -2097,8 +2272,43 @@ const routes = {
     sender.balanceCents += trade.request.cents;
     sender.coins += trade.request.coins;
     trade.feeCents = feeCents;
+    trade.valueCents = tradeValueCents(trade);
+    for (const t of [...trade.offerTrees, ...trade.requestTrees])
+      if (t.species && speciesById[t.species]) t.priceCents = marketPriceCents(t.species);
     trade.status = 'completed';
     trade.resolvedAt = now();
+    // 📈 Market: completed trades push each species toward its trade-implied
+    // value (opposite side's value per tree). Owner trades never move
+    // prices; repeat trades between the same pair are dampened (wash trades).
+    if (!sender.isOwner && !u.isOwner) {
+      const pairKey = [trade.fromKey, trade.toKey].sort().join('|');
+      const recentPair = db.trades.filter(t => t !== trade && t.status === 'completed'
+        && t.resolvedAt > now() - DAY
+        && [t.fromKey, t.toKey].sort().join('|') === pairKey).length;
+      const dampen = Math.max(0.2, 1 / (1 + recentPair));
+      const offerSideV = sideValueCents(trade.offer, trade.offerTrees);
+      const requestSideV = sideValueCents(trade.request, trade.requestTrees);
+      const moveSide = (snapshots, oppositeValue) => {
+        if (!snapshots.length) return;
+        const bySpecies = {};
+        for (const t of snapshots) bySpecies[t.species] = (bySpecies[t.species] || 0) + 1;
+        for (const [speciesId, count] of Object.entries(bySpecies)) {
+          if (!speciesById[speciesId]) continue;
+          const market = marketPriceCents(speciesId);
+          let pct;
+          if (oppositeValue > 0) {
+            const implied = oppositeValue / snapshots.length;
+            pct = (implied - market) / market * 10; // 10% of the gap, capped ±5%
+          } else {
+            pct = 1; // gift: small volume bump, never a crash
+          }
+          moveMarket(speciesId, pct * dampen, 'trade', count,
+            Math.round((oppositeValue || market * snapshots.length) * count / snapshots.length));
+        }
+      };
+      moveSide(trade.offerTrees, requestSideV);
+      moveSide(trade.requestTrees, offerSideV);
+    }
     if (feeCents > 0) {
       db.vault.profitCents += feeCents; // protected profit, never the pool
       db.vault.totalCommissionCents += feeCents;

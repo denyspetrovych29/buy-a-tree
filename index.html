@@ -379,6 +379,22 @@
   .trade-tree-opt input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--lime)}
   .trade-tree-opt.locked{opacity:.5}
   .tree.locked{border-color:rgba(251,191,36,.6)}
+  /* 📈 Tree market */
+  .market-ticker{display:flex;gap:14px;overflow-x:auto;padding:9px 12px;margin-top:12px;
+    border:1px solid rgba(163,230,53,.3);border-radius:12px;background:rgba(0,0,0,.4);
+    font-size:.88rem;white-space:nowrap;scrollbar-width:none}
+  .market-ticker::-webkit-scrollbar{display:none}
+  .chg-up{color:#a3e635;font-weight:800}
+  .chg-down{color:#f87171;font-weight:800}
+  .chg-flat{color:var(--muted);font-weight:700}
+  .market-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;
+    padding:9px 4px;border-bottom:1px solid rgba(163,230,53,.14)}
+  .market-row:last-child{border-bottom:none}
+  .market-name{font-weight:700;min-width:0}
+  .market-sub{color:var(--muted);font-size:.82rem;font-weight:400}
+  .market-price{text-align:right;font-weight:800}
+  .market-price .market-sub{display:block}
+  .spark{display:block}
   @media (max-width:480px){ .trade-swap{grid-template-columns:1fr;gap:6px}
     .trade-arrow{transform:rotate(90deg);justify-self:center} }
   .game-tabs button.active {
@@ -477,6 +493,28 @@
   .menu-refresh-top{margin:10px 0 14px;padding-bottom:14px;border-bottom:1px solid var(--line);text-align:center}
   #menu-refresh{width:100%;min-height:52px;font-size:1.05rem;border-radius:14px}
   .menu-refresh-top p{margin-top:8px;font-size:.85rem}
+  #menu-whatsnew{width:100%;min-height:48px;margin-top:10px;border-radius:14px;
+    background:rgba(163,230,53,.12);color:#e9ffd2;border:1px solid var(--line);box-shadow:none}
+  /* 🆕 What's new modal */
+  #whatsnew-overlay{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.78);
+    display:flex;align-items:center;justify-content:center;
+    padding:calc(14px + var(--sat)) calc(14px + var(--sar))
+             calc(14px + var(--sab)) calc(14px + var(--sal));overflow-y:auto}
+  #whatsnew-overlay.hidden{display:none}
+  #whatsnew-overlay:not(.hidden){animation:fadeIn .2s ease both}
+  .whatsnew-panel{background:linear-gradient(170deg,rgba(163,230,53,.14),rgba(255,255,255,.02) 45%),#0a140c;
+    border:1px solid rgba(163,230,53,.6);border-radius:20px;max-width:520px;width:100%;
+    padding:22px;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.65),var(--glow);
+    max-height:calc(100dvh - 40px);overflow-y:auto}
+  #whatsnew-overlay:not(.hidden) .whatsnew-panel{animation:popIn .28s cubic-bezier(.2,1.3,.4,1) both}
+  .whatsnew-panel h2{margin:0 44px 4px 0}
+  .whatsnew-version{color:var(--muted);font-size:.85rem;margin-bottom:12px}
+  .whatsnew-panel ul{margin:8px 0 8px 20px}
+  .whatsnew-panel li{margin:8px 0;line-height:1.5}
+  #whatsnew-close{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;
+    padding:0;font-size:1.1rem;background:rgba(163,230,53,.12);color:#e9ffd2;
+    border:1px solid var(--line);box-shadow:none}
+  #whatsnew-dismiss{width:100%;min-height:52px;margin-top:14px;font-size:1.05rem;border-radius:14px}
   .info-card ul{margin:6px 0 6px 20px}
   .info-card li{margin:5px 0;line-height:1.45}
   .info-card p{line-height:1.5;margin:6px 0}
@@ -611,6 +649,17 @@
     <button id="install-close" type="button" aria-label="Dismiss install hint">✕</button>
   </div>
 
+  <!-- 🆕 What's new: shown once per APP_VERSION after an update/refresh -->
+  <div id="whatsnew-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
+    <div class="whatsnew-panel">
+      <button id="whatsnew-close" type="button" aria-label="Close what's new">✕</button>
+      <h2 id="whatsnew-title">🆕 What's new</h2>
+      <div class="whatsnew-version" id="whatsnew-version"></div>
+      <div id="whatsnew-body"></div>
+      <button id="whatsnew-dismiss" type="button">🌳 Let's play!</button>
+    </div>
+  </div>
+
   <!-- Menu: 📜 Rules | ℹ️ Game info | ⚙️ Settings | 💬 Questions -->
   <div id="menu-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Game menu">
     <div class="menu-panel">
@@ -626,6 +675,7 @@
       <div class="menu-refresh-top">
         <button id="menu-refresh" type="button">🔄 Refresh app</button>
         <p class="muted">Not seeing new updates? Tap to load the latest version. You'll stay logged in.</p>
+        <button id="menu-whatsnew" type="button">🆕 What's new</button>
       </div>
 
       <div class="menu-subpanel info-card" id="menu-panel-rules">
@@ -637,12 +687,13 @@
         <li>⏳ Trees produce for <b><span class="lifespan-days">7</span> days</b>, then they expire 💤 and stop growing fruit. Expired trees can still be sold back — plant new ones to keep earning.</li>
         <li>🪙 Cash out coins at <b>10 coins = $1</b>, up to <b>$<span class="cashout-cap">30</span> per day</b>. Cash-outs and tree sell-backs include the owner commission fee shown in the game — you receive the rest.</li>
         <li>💸 Payouts come from the game's payout pool. If the pool is refilling, cash-outs and sell-backs may <b>pause temporarily</b> — your coins and trees stay safe, just try again later.</li>
-        <li>↩️ Selling a tree back pays <b>half its price</b> (minus the fee shown). Uncollected fruit on a sold tree is lost.</li>
+        <li>↩️ Selling a tree back pays <b>half its live market price</b> (minus the fee shown). Uncollected fruit on a sold tree is lost.</li>
         <li>🎡 Roulettes are <b>chance-based</b>: every spin wins a prize, but which prize is random. Spin only what you're happy to spend.</li>
         <li>📸 Instagram rewards have cooldowns (the free skip is once every 24 hours) and one-time offers can only be claimed once.</li>
         <li>🔥 Claim your <b>daily streak reward</b> every day — rewards grow for 7 days, ending in a free Bronze spin. Miss a day and the streak resets.</li>
         <li>🎯 Complete <b>quests</b> for bonus coins, and climb the <b>🏆 leaderboard</b> (richest players, most trees, biggest orchard).</li>
         <li>🤝 <b>Trading:</b> swap money, coins and trees with other players in the Trades tab (unlocks 24h after joining). Offered items are held in escrow, offers expire after 48 hours, and a 5% fee applies on completed trades.</li>
+        <li>📈 <b>Tree market:</b> tree prices move like crypto — buys push a species' price up, sell-backs push it down, and trades move it toward the traded value. Prices stay between 50% and 150% of base and drift back toward base over time. The shop price, sell-back value and trade value all use the live market price; fruit yield (coins/hr) never changes. Watch the charts in the Trades tab!</li>
         <li>🛡️ <b>Anti-cheat active</b> — trades are monitored. Alt accounts, exploits and scams may result in removal.</li>
         <li>👤 <b>One account per player.</b> Don't exploit bugs or try to cheat the game — accounts that do may be removed.</li>
         <li>🛠️ This is a beta: the owner may adjust prices, prizes, balance, and events as the game grows.</li>
@@ -651,7 +702,7 @@
 
       <div class="menu-subpanel info-card hidden" id="menu-panel-info">
       <h2>ℹ️ Game info</h2>
-      <p><b>🌱 Tree shop</b> — buy trees, they pay fruit coins every hour:</p>
+      <p><b>🌱 Tree shop</b> — buy trees, they pay fruit coins every hour. Prices below are <b>live market prices</b> 📈 — they move up and down with buying, selling and trading volume (50%–150% of base):</p>
       <table><thead><tr><th>Tree</th><th>Price</th><th>Fruit</th></tr></thead>
       <tbody id="menu-catalog">
         <tr><td>🍎 Apple Tree</td><td>$20</td><td>2 coins/hr</td></tr>
@@ -662,7 +713,8 @@
         <tr><td>🥑 Avocado Tree</td><td>$600</td><td>66 coins/hr</td></tr>
         <tr><td>🥭 Golden Mango</td><td>$1,200</td><td>132 coins/hr</td></tr>
       </tbody></table>
-      <p style="margin-top:10px"><b>🎁 Special trees</b> (won on roulettes, not sold in the shop): 🌲 Pine Tree 13/hr · 🎄 Christmas Tree 44/hr · ❄️ Frost Pine 50/hr · 🌟 Golden Christmas Tree 66/hr · 💎 Diamond Pine 220/hr.</p>
+      <p style="margin-top:10px"><b>🎁 Special trees</b> (won on roulettes, not sold in the shop): 🌲 Pine Tree 13/hr · 🎄 Christmas Tree 44/hr · ❄️ Frost Pine 50/hr · 🌟 Golden Christmas Tree 66/hr · 💎 Diamond Pine 220/hr · 🔫 Galil Gun Tree 400/hr · 🔪 Knife Tree 550/hr · 🕵️ Agents Tree 480/hr.</p>
+      <p><b>📈 Tree market:</b> every species has a live price, like a crypto coin. Buys push it up, sell-backs push it down, completed trades push it toward the traded value — max ±5% per event, clamped between 50% and 150% of its base price, slowly drifting back to base. Shop buys, sell-backs (half market price) and trade fees all use the live price; coins/hr yield is fixed. Charts + 24h change + volume are in the 🤝 Trades tab.</p>
       <p><b>🎡 Roulettes</b> — three permanent wheels, every spin wins a prize:</p>
       <ul>
         <li>🥉 <b>Bronze</b> — $50/spin: coins, Pine Tree, 2x booster, time skips.</li>
@@ -765,6 +817,7 @@
         <div class="box"><div class="big" id="coins">0 🪙</div><div class="lbl">coins</div></div>
         <div class="box"><div class="big" id="rate">0/hr</div><div class="lbl">fruit income</div></div>
       </div>
+      <div class="market-ticker" id="market-ticker" title="Live tree market prices"></div>
       <div class="row" style="margin-top:12px">
         <button id="collect-all" type="button">🧺 Collect all fruit</button>
         <button id="cashout" class="gold" type="button">💵 Cash out coins</button>
@@ -813,6 +866,11 @@
     </div>
 
     <div class="tab-panel hidden" id="panel-trades">
+    <section class="card">
+      <h2>📈 Tree Market</h2>
+      <p class="muted">Tree prices move like crypto — buys push prices up, sell-backs push them down, trades move them toward the traded value. Shop, sell-back and trade values use these live prices (50%–150% of base).</p>
+      <div id="market-list"></div>
+    </section>
     <section class="card">
       <h2>🤝 Trades</h2>
       <p class="anticheat-note" role="note">🛡️ <b>Anti-cheat active</b> — trades are monitored. Alt accounts, exploits and scams may result in removal.</p>
@@ -1185,6 +1243,7 @@ function render() {
 
   $('hello').innerHTML = '👋 ' + esc(me.username) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
   renderRetention(me);
+  renderMarket();
   renderTrades(me);
   fillRulesInfo();
   $('balance').textContent = money(me.balanceCents);
@@ -1266,6 +1325,7 @@ function render() {
       <div class="emoji">${t.expired ? '💤' : t.frozen ? '🧊' : t.emoji}</div>
       <div class="name">${esc(t.name)}</div>
       <div class="meta">${t.expired ? 'no longer producing' : t.frozen ? '🧹 frozen — mopping the floor!' : t.coinsPerHour + ' coins/hr'}<br>
+        <span>📈 market ${money(t.priceCents)} ${chgHtml(t.change24hPct)}</span><br>
         <span class="tree-timer" data-next-fruit="${t.nextFruitAt || 0}" data-ripe="${t.ripeCoins}">${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : (t.expired ? '💤 expired' : countdown(t.nextFruitAt))}</span><br>
         <span>${lifeLeft}</span>${frozenLeft}</div>
       ${t.locked ? '<div class="meta">🔒 Locked in a pending trade</div>' : ''}
@@ -1279,7 +1339,7 @@ function render() {
     <div class="tree">
       <div class="emoji">${s.emoji}</div>
       <div class="name">${esc(s.name)}</div>
-      <div class="meta">${s.coinsPerHour.toLocaleString()} coins every hour<br>⏳ produces ${state.treeLifespanDays} days</div>
+      <div class="meta">${s.coinsPerHour.toLocaleString()} coins every hour<br>⏳ produces ${state.treeLifespanDays} days<br>📈 ${chgHtml(s.change24hPct)} 24h · base ${money(s.basePriceCents ?? s.priceCents)}</div>
       <button data-buy="${s.id}" ${me.balanceCents < s.priceCents ? 'disabled' : ''}>Buy · ${money(s.priceCents)}</button>
     </div>`).join(''));
 
@@ -2125,13 +2185,49 @@ async function spinCs2PaidWheel() {
   }
 }
 
+// ---------- 📈 Tree market ----------
+function chgHtml(pct) {
+  if (pct == null || !isFinite(pct)) return '';
+  const cls = pct > 0 ? 'chg-up' : pct < 0 ? 'chg-down' : 'chg-flat';
+  const arrow = pct > 0 ? '▲' : pct < 0 ? '▼' : '•';
+  return `<span class="${cls}">${arrow} ${pct > 0 ? '+' : ''}${pct.toFixed(1)}%</span>`;
+}
+function sparklineSvg(history, up) {
+  const pts = (history || []).map(h => h.priceCents).filter(v => typeof v === 'number');
+  if (pts.length === 1) pts.push(pts[0]);
+  if (!pts.length) return '';
+  const w = 84, h = 28, pad = 2;
+  const min = Math.min(...pts), max = Math.max(...pts), span = (max - min) || 1;
+  const coords = pts.map((v, i) =>
+    `${(pad + i * (w - pad * 2) / (pts.length - 1)).toFixed(1)},${(h - pad - (v - min) / span * (h - pad * 2)).toFixed(1)}`
+  ).join(' ');
+  const color = up ? '#a3e635' : '#f87171';
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${coords}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+function renderMarket() {
+  const market = (state && state.market) || [];
+  setHtml('market-ticker', market.filter(m => m.inShop).map(m =>
+    `<span>${m.emoji} <b>${money(m.priceCents)}</b> ${chgHtml(m.change24hPct)}</span>`).join(''));
+  setHtml('market-list', market.length ? market.map(m => `
+    <div class="market-row">
+      <div class="market-name">${m.emoji} ${esc(m.name)}${m.inShop ? '' : ' 🎁'}
+        <div class="market-sub">${m.coinsPerHour.toLocaleString()} coins/hr · base ${money(m.basePriceCents)} · vol 24h: ${m.volume24hCount} (${money(m.volume24hCents)})</div>
+      </div>
+      ${sparklineSvg(m.history, m.change24hPct >= 0)}
+      <div class="market-price">${money(m.priceCents)}
+        <span class="market-sub">${chgHtml(m.change24hPct)} 24h</span>
+      </div>
+    </div>`).join('')
+    : '<p class="muted">Market loading…</p>');
+}
+
 // ---------- 🤝 Trades ----------
 function tradeTreeLine(t) {
   const life = t.expired ? '💤 expired'
     : '⏳ ' + (t.msLeft >= 86400000
         ? Math.floor(t.msLeft / 86400000) + 'd ' + Math.floor(t.msLeft % 86400000 / 3600000) + 'h left'
         : Math.max(1, Math.ceil(t.msLeft / 3600000)) + 'h left');
-  return `${t.emoji} <b>${esc(t.name)}</b> · ${t.coinsPerHour}/hr · ${life}` +
+  return `${t.emoji} <b>${esc(t.name)}</b> · ${t.coinsPerHour}/hr · 📈 ${money(t.priceCents || 0)} ${chgHtml(t.change24hPct)} · ${life}` +
     (t.frozen ? ' · 🧊 frozen' : '') +
     (t.ripeCoins ? ` · 🧺 ${t.ripeCoins.toLocaleString()} ripe` : '');
 }
@@ -2421,7 +2517,7 @@ function fillRulesInfo() {
   document.querySelectorAll('.cashout-cap').forEach(el => el.textContent = (state.dailyCashoutCapCents / 100));
   if (state.catalog) {
     setHtml('menu-catalog', state.catalog.map(s =>
-      `<tr><td>${s.emoji} ${esc(s.name)}</td><td>${money(s.priceCents)}</td><td>${s.coinsPerHour.toLocaleString()} coins/hr</td></tr>`).join(''));
+      `<tr><td>${s.emoji} ${esc(s.name)}</td><td>${money(s.priceCents)} ${chgHtml(s.change24hPct)}</td><td>${s.coinsPerHour.toLocaleString()} coins/hr</td></tr>`).join(''));
   }
 }
 let activeMenuTab = localStorage.getItem('bat-menu-tab') || 'rules';
@@ -2465,6 +2561,60 @@ document.addEventListener('keydown', e => {
 // localStorage are deliberately NOT touched — the player stays logged in
 // and keeps their settings.
 let refreshingApp = false;
+// ---------- 🆕 What's new (versioned changelog) ----------
+// Bump APP_VERSION + add a CHANGELOG entry on every release. On load, if
+// the stored last-seen version differs, the modal shows once; dismissing
+// stores the version so it never reappears until the next bump. Shown to
+// everyone once per version (new players get it as a welcome). Reopen
+// anytime from ☰ Menu → 🆕 What's new.
+const APP_VERSION = '2026.12.20-2';
+const CHANGELOG = [
+  {
+    version: '2026.12.20-2',
+    title: 'Trading + Tree Market update',
+    items: [
+      '🤝 <b>Trades tab</b> — trade money, coins and trees with other players, safely held in escrow (5% fee on completed trades).',
+      '📈 <b>Crypto tree market</b> — tree prices go up and down with buying, selling and trading volume. Check the live charts in the Trades tab!',
+      '🛡️ <b>Anti-cheat active</b> — trades are monitored. Alt accounts, exploits and scams may result in removal.',
+      '🔄 <b>Refresh button</b> — tap ☰ → 🔄 Refresh app anytime to load the latest version. You stay logged in.',
+    ],
+  },
+];
+const WHATSNEW_KEY = 'bat-last-seen-version';
+function openWhatsNew() {
+  const entry = CHANGELOG.find(e => e.version === APP_VERSION) || CHANGELOG[0];
+  $('whatsnew-version').textContent =
+    `Version ${APP_VERSION}` + (entry && entry.title ? ` · ${entry.title}` : '');
+  $('whatsnew-body').innerHTML = entry
+    ? '<ul>' + entry.items.map(i => `<li>${i}</li>`).join('') + '</ul>'
+    : '';
+  $('whatsnew-overlay').classList.remove('hidden');
+  const btn = $('whatsnew-dismiss');
+  if (btn) btn.focus();
+}
+function dismissWhatsNew() {
+  try { localStorage.setItem(WHATSNEW_KEY, APP_VERSION); } catch {}
+  $('whatsnew-overlay').classList.add('hidden');
+}
+$('whatsnew-dismiss').addEventListener('click', dismissWhatsNew);
+$('whatsnew-close').addEventListener('click', dismissWhatsNew);
+$('whatsnew-overlay').addEventListener('click', e => {
+  if (e.target === $('whatsnew-overlay')) dismissWhatsNew(); // tap outside closes
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('whatsnew-overlay').classList.contains('hidden'))
+    dismissWhatsNew();
+});
+$('menu-whatsnew').addEventListener('click', () => {
+  closeMenu();
+  openWhatsNew();
+});
+(function maybeShowWhatsNew() {
+  let seen = null;
+  try { seen = localStorage.getItem(WHATSNEW_KEY); } catch {}
+  if (seen !== APP_VERSION) setTimeout(openWhatsNew, 600);
+})();
+
 async function refreshApp() {
   if (refreshingApp) return;
   refreshingApp = true;
