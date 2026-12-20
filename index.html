@@ -32,6 +32,36 @@
     background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
   }
   button.skip { background: #e1306c; color: #fff; }
+  .card.roulette {
+    border: 2px solid #e8b93c; text-align: center;
+    background: linear-gradient(160deg, rgba(180,30,40,.35), rgba(20,90,50,.35));
+  }
+  .wheel-wrap { position: relative; width: 240px; height: 240px; margin: 14px auto; }
+  .wheel {
+    width: 240px; height: 240px; border-radius: 50%;
+    border: 6px solid #e8b93c; position: relative;
+    transition: transform 4s cubic-bezier(.12,.8,.08,1);
+    background: conic-gradient(
+      #c0392b 0deg 72deg, #1e8449 72deg 144deg, #b7950b 144deg 216deg,
+      #7d3c98 216deg 288deg, #2471a3 288deg 360deg);
+  }
+  .wheel .seg {
+    position: absolute; left: 50%; top: 50%; font-size: 1.7rem;
+    transform-origin: 0 0;
+  }
+  .wheel-pointer {
+    position: absolute; left: 50%; top: -8px; transform: translateX(-50%);
+    font-size: 1.6rem; z-index: 2; text-shadow: 0 2px 4px rgba(0,0,0,.6);
+  }
+  .wheel-center {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    background: #0e331f; border: 3px solid #e8b93c; border-radius: 50%;
+    width: 58px; height: 58px; display: flex; align-items: center;
+    justify-content: center; font-size: 1.7rem; z-index: 2;
+  }
+  .prize-list { text-align: left; max-width: 320px; margin: 10px auto; }
+  .prize-list li { margin: 4px 0 4px 18px; }
+  #roulette-spin { background: #c0392b; color: #fff; font-size: 1.15rem; padding: 14px 28px; }
   h2 { font-size: 1.25rem; margin-bottom: 12px; }
   label { display: block; font-size: .85rem; color: #a8d8b9; margin: 10px 0 4px; }
   input {
@@ -134,6 +164,21 @@
       <p id="promo-text" style="margin-bottom:14px">Get a <b>FREE 1-hour skip</b> for any tree! ⏩ One time only — just for you.</p>
       <a id="promo-visit" class="promo-btn" href="https://www.instagram.com/den4.pt" target="_blank" rel="noopener">📸 Visit Instagram</a>
       <p class="muted hidden" id="promo-booster" style="margin-top:10px">⏩ Booster unlocked! Tap <b>Skip 1h</b> on any tree below to make 1 hour of fruit ripe instantly.</p>
+    </section>
+
+    <!-- Christmas roulette (only the eligible player ever sees this) -->
+    <section id="roulette" class="card roulette hidden">
+      <h2>🎄 Christmas Roulette 🎡</h2>
+      <p id="roulette-text">One special Christmas spin — <b>every spin wins a prize!</b> 🎁</p>
+      <div class="wheel-wrap">
+        <div class="wheel-pointer">▼</div>
+        <div class="wheel" id="wheel"></div>
+        <div class="wheel-center">🎄</div>
+      </div>
+      <ul class="prize-list" id="roulette-prizes"></ul>
+      <button id="roulette-spin" type="button">🎡 Spin · $200</button>
+      <p class="msg" id="roulette-msg" style="font-size:1.1rem;font-weight:700"></p>
+      <p class="muted hidden" id="booster-note"></p>
     </section>
 
     <section class="card">
@@ -247,6 +292,35 @@ function render() {
     $('promo-booster').classList.toggle('hidden', !promo.boosterAvailable);
   }
 
+  const roulette = me.roulette;
+  $('roulette').classList.toggle('hidden', !roulette);
+  if (roulette) {
+    // Build wheel segment emojis once (72deg per prize, centered in segment).
+    if (!$('wheel').dataset.built) {
+      $('wheel').dataset.built = '1';
+      $('wheel').innerHTML = roulette.prizes.map((p, i) => {
+        const angle = i * 72 + 36;
+        return `<span class="seg" style="transform: rotate(${angle}deg) translate(0,-88px) translate(-50%,-50%) rotate(${-angle}deg)">${p.emoji}</span>`;
+      }).join('');
+      $('roulette-prizes').innerHTML = roulette.prizes.map(p => `<li>${p.emoji} ${esc(p.label)}</li>`).join('');
+    }
+    const spinBtn = $('roulette-spin');
+    if (roulette.spun) {
+      spinBtn.classList.add('hidden');
+      $('roulette-text').innerHTML = `🎁 Your Christmas prize: <b>${roulette.prizeWon.emoji} ${esc(roulette.prizeWon.label)}</b> — Merry Christmas! 🎄`;
+    } else {
+      spinBtn.classList.remove('hidden');
+      spinBtn.disabled = me.balanceCents < roulette.spinCostCents;
+      spinBtn.textContent = `🎡 Spin · ${money(roulette.spinCostCents)}`;
+      if (me.balanceCents < roulette.spinCostCents)
+        $('roulette-text').innerHTML = `You need <b>${money(roulette.spinCostCents)}</b> for your Christmas spin 🎄`;
+    }
+    const boosterActive = roulette.boosterUntil && roulette.boosterUntil > Date.now() + clockSkew;
+    $('booster-note').classList.toggle('hidden', !boosterActive);
+    if (boosterActive) $('booster-note').textContent =
+      '⚡ 2x Booster active until ' + new Date(roulette.boosterUntil).toLocaleTimeString() + ' — collect your doubled fruit!';
+  }
+
   $('orchard-empty').classList.toggle('hidden', me.trees.length > 0);
   $('orchard').innerHTML = me.trees.map(t => {
     const sellNet = t.sellCents - Math.round(t.sellCents * feeRate / 100);
@@ -287,7 +361,7 @@ function render() {
     $('by-player').innerHTML = owner.byPlayer.map(p => `<tr>
       <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join('');
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
-    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back' };
+    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette' };
     $('ledger').innerHTML = owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
@@ -337,6 +411,30 @@ $('grab').onclick = async () => {
 $('rate-save').onclick = async () => {
   try { applyState(await api('/api/owner/rate', { ratePercent: Number($('rate-input').value) }), 'Commission rate updated.'); }
   catch (err) { $('game-msg').textContent = err.message; }
+};
+
+let wheelTurns = 0;
+$('roulette-spin').onclick = async () => {
+  const btn = $('roulette-spin');
+  btn.disabled = true;
+  $('roulette-msg').textContent = '🎡 Spinning… good luck! 🍀';
+  try {
+    const s = await api('/api/roulette/spin', {});
+    const prizes = state.me.roulette.prizes;
+    const idx = prizes.findIndex(p => p.id === s.roulettePrize.id);
+    // Land the winning segment's center under the top pointer.
+    wheelTurns += 5;
+    const target = wheelTurns * 360 - (idx * 72 + 36);
+    $('wheel').style.transform = `rotate(${target}deg)`;
+    setTimeout(() => {
+      applyState(s);
+      $('roulette-msg').textContent = s.roulettePrize.message;
+      $('game-msg').textContent = s.roulettePrize.message;
+    }, 4200);
+  } catch (err) {
+    $('roulette-msg').textContent = err.message;
+    btn.disabled = false;
+  }
 };
 
 $('promo-visit').addEventListener('click', async () => {
