@@ -33,7 +33,7 @@ const CATALOG = [
 ];
 const speciesById = Object.fromEntries(CATALOG.map(s => [s.id, s]));
 
-// Special prize-only species (not in the shop): won on the Christmas roulette.
+// Special prize-only species (not in the shop): won on the roulettes.
 // priceCents is the nominal value; sell-back pays half, like shop trees.
 const SPECIAL_CATALOG = [
   { id: 'christmas-tree',        name: 'Christmas Tree',        emoji: '🎄', priceCents: 40000,  coinsPerHour: 120 },
@@ -43,56 +43,6 @@ const SPECIAL_CATALOG = [
   { id: 'diamond-pine',          name: 'Diamond Pine',          emoji: '💎', priceCents: 200000, coinsPerHour: 500 },
 ];
 for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
-
-// Christmas roulette, targeted at one player, ONE spin total. She always
-// wins a non-cash prize; the house margin (spin cost minus prize nominal
-// value, when positive) is recorded as owner commission, visible only in
-// the owner dashboard — never in her UI or API state.
-// Math: spin $200. Expected prize value =
-//   8%*$600 + 17%*$400 + 35%*$100 + 20%*$100 + 20%*$75 = $186 (< $200).
-// Expected owner commission per spin =
-//   35%*$100 + 20%*$100 + 20%*$125 = $80 (tree prizes pay $0 commission).
-const ROULETTE = {
-  username: 'Apryidun',
-  spinCostCents: 20000,
-  prizes: [
-    { id: 'golden-christmas-tree', label: 'Golden Christmas Tree', emoji: '🌟', weight: 8,  valueCents: 60000 },
-    { id: 'christmas-tree',        label: 'Christmas Tree',        emoji: '🎄', weight: 17, valueCents: 40000 },
-    { id: 'coins',                 label: '1,000 free coins',      emoji: '🪙', weight: 35, valueCents: 10000, coins: 1000 },
-    { id: 'booster',               label: '2x Booster for 1 hour', emoji: '⚡', weight: 20, valueCents: 10000 },
-    { id: 'skip',                  label: 'Skip 3 hours',          emoji: '⏩', weight: 20, valueCents: 7500 },
-  ],
-};
-function rouletteEligible(user) {
-  return !user.isOwner && user.username
-    && user.username.toLowerCase() === ROULETTE.username.toLowerCase();
-}
-function rouletteState(user) {
-  if (!rouletteEligible(user)) return null;
-  const r = user.roulette || {};
-  return {
-    spinCostCents: ROULETTE.spinCostCents,
-    prizes: ROULETTE.prizes.map(p => ({ id: p.id, label: p.label, emoji: p.emoji })),
-    spun: !!r.spunAt,
-    prizeWon: r.spunAt ? { id: r.prizeId, label: r.prizeLabel, emoji: r.prizeEmoji } : null,
-    boosterUntil: (user.booster && user.booster.until > now()) ? user.booster.until : null,
-  };
-}
-function pickRoulettePrize() {
-  // Test hook only: ROULETTE_TEST_PRIZE=<prize id> forces a prize.
-  // Never set this in production.
-  const forced = process.env.ROULETTE_TEST_PRIZE;
-  if (forced) {
-    const p = ROULETTE.prizes.find(p => p.id === forced);
-    if (p) return p;
-  }
-  let roll = crypto.randomInt(100);
-  for (const p of ROULETTE.prizes) {
-    if (roll < p.weight) return p;
-    roll -= p.weight;
-  }
-  return ROULETTE.prizes[ROULETTE.prizes.length - 1];
-}
 
 // Permanent roulette wheels for ALL players (repeatable spins, forever).
 // Always win a non-cash prize; house margin (spin cost minus prize nominal
@@ -437,7 +387,6 @@ function publicState(sess) {
     trees: u.trees.map(t => treeView(t, at, u)),
     promo: promoState(u),
     instagramDaily: igDailyState(u),
-    roulette: rouletteState(u),
     wheels: wheelsState(),
     boosterUntil: (u.booster && u.booster.until > at) ? u.booster.until : null,
     serverNow: at,
@@ -681,55 +630,6 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.instagramSkipMessage = message;
-    sendJson(res, 200, state);
-  },
-
-  'POST /api/roulette/spin': async (req, res) => {
-    const sess = sessionUser(req);
-    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
-    const u = sess.user;
-    if (!rouletteEligible(u)) return sendJson(res, 403, { error: 'This game is not available for your account.' });
-    if (u.roulette && u.roulette.spunAt)
-      return sendJson(res, 400, { error: 'You already used your one Christmas spin 🎄' });
-    if (u.balanceCents < ROULETTE.spinCostCents)
-      return sendJson(res, 400, { error: 'You need $200 to spin the Christmas roulette.' });
-    u.balanceCents -= ROULETTE.spinCostCents;
-    const prize = pickRoulettePrize();
-    let message;
-    if (prize.id === 'golden-christmas-tree' || prize.id === 'christmas-tree') {
-      u.trees.push({ id: db.nextTreeId++, species: prize.id, plantedAt: now(), lastCollectAt: now() });
-      message = `🎉 You won a ${prize.label}! It's planted in your orchard 🎄`;
-    } else if (prize.id === 'coins') {
-      u.coins += prize.coins;
-      message = `🎉 You won ${prize.coins.toLocaleString()} free coins! 🪙`;
-    } else if (prize.id === 'booster') {
-      u.booster = { startAt: now(), until: now() + HOUR };
-      message = '🎉 You won a 2x Booster! All your trees grow double fruit for 1 hour ⚡';
-    } else { // skip
-      if (u.trees.length > 0) {
-        for (const tree of u.trees) {
-          tree.lastCollectAt -= 3 * HOUR;
-          if (tree.plantedAt) tree.plantedAt -= 3 * HOUR;
-        }
-        message = '🎉 You won Skip 3 hours! All your trees just grew 3 hours of fruit ⏩';
-      } else {
-        u.coins += 750;
-        message = '🎉 You won 750 free coins! 🪙';
-      }
-    }
-    u.roulette = { spunAt: now(), prizeId: prize.id, prizeLabel: prize.label, prizeEmoji: prize.emoji };
-    // House margin -> owner commission (owner dashboard only, never shown to her).
-    const commissionCents = Math.max(0, ROULETTE.spinCostCents - prize.valueCents);
-    if (commissionCents > 0) {
-      db.commission.pendingCents += commissionCents;
-      db.commission.ledger.push({
-        username: u.username, type: 'roulette', tree: prize.label,
-        amountCents: ROULETTE.spinCostCents, commissionCents, at: now(),
-      });
-    }
-    await save();
-    const state = publicState(sess);
-    state.roulettePrize = { id: prize.id, label: prize.label, emoji: prize.emoji, message };
     sendJson(res, 200, state);
   },
 

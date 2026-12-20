@@ -32,10 +32,6 @@
     background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
   }
   button.skip { background: #e1306c; color: #fff; }
-  .card.roulette {
-    border: 2px solid #e8b93c; text-align: center;
-    background: linear-gradient(160deg, rgba(180,30,40,.35), rgba(20,90,50,.35));
-  }
   .wheel-wrap { position: relative; width: 240px; height: 240px; margin: 14px auto; }
   .wheel {
     width: 240px; height: 240px; border-radius: 50%;
@@ -61,7 +57,6 @@
   }
   .prize-list { text-align: left; max-width: 320px; margin: 10px auto; }
   .prize-list li { margin: 4px 0 4px 18px; }
-  #roulette-spin { background: #c0392b; color: #fff; font-size: 1.15rem; padding: 14px 28px; }
   h2 { font-size: 1.25rem; margin-bottom: 12px; }
   label { display: block; font-size: .85rem; color: #a8d8b9; margin: 10px 0 4px; }
   input {
@@ -134,6 +129,19 @@
   .card.wheels { border: 2px solid #e8b93c; text-align: center;
     background: linear-gradient(160deg, rgba(60,40,120,.35), rgba(20,90,50,.35)); }
   .tier-spin { background: #c0392b; color: #fff; font-size: 1.15rem; padding: 14px 28px; }
+  .game-tabs {
+    display: flex; gap: 8px; position: sticky; top: 0; z-index: 40;
+    padding: 10px 0; margin-top: 6px;
+    background: linear-gradient(180deg, rgba(11,46,26,.97), rgba(11,46,26,.88));
+    backdrop-filter: blur(4px);
+  }
+  .game-tabs button {
+    flex: 1; padding: 12px 4px; border-radius: 999px; font-size: .98rem;
+    background: rgba(255,255,255,.1); color: #cfe9d8;
+    border: 2px solid rgba(255,255,255,.14); white-space: nowrap;
+  }
+  .game-tabs button.active { background: #2fbf71; color: #06240f; border-color: #2fbf71; }
+  .tab-panel.hidden { display: none; }
 </style>
 </head>
 <body>
@@ -173,6 +181,13 @@
 
   <!-- Game -->
   <main id="game" class="hidden">
+    <nav class="game-tabs" id="game-tabs">
+      <button type="button" data-tab="orchard">🌳 Orchard</button>
+      <button type="button" data-tab="roulettes">🎡 Roulettes</button>
+      <button type="button" data-tab="instagram">📸 Instagram</button>
+      <button type="button" data-tab="owner" id="tab-btn-owner" class="hidden">👑 Owner</button>
+    </nav>
+    <div class="tab-panel" id="panel-orchard">
     <section class="card">
       <div class="row" style="align-items:center">
         <h2 id="hello" style="margin:0"></h2>
@@ -188,48 +203,8 @@
         <button id="cashout" class="gold" type="button">💵 Cash out coins</button>
       </div>
       <p class="muted hidden" id="fee-note" style="margin-top:8px"></p>
+      <p class="muted hidden" id="booster-note-all" style="margin-top:8px"></p>
       <p class="msg" id="game-msg"></p>
-    </section>
-
-    <!-- Targeted Instagram promo (only the eligible player ever sees this) -->
-    <section id="promo" class="card promo hidden">
-      <h2 id="promo-title">📸 Follow @den4.pt on Instagram</h2>
-      <p id="promo-text" style="margin-bottom:14px">Get a <b>FREE 1-hour skip</b> for any tree! ⏩ One time only — just for you.</p>
-      <a id="promo-visit" class="promo-btn" href="https://www.instagram.com/den4.pt" target="_blank" rel="noopener">📸 Visit Instagram</a>
-      <p class="muted hidden" id="promo-booster" style="margin-top:10px">⏩ Booster unlocked! Tap <b>Skip 1h</b> on any tree below to make 1 hour of fruit ripe instantly.</p>
-    </section>
-
-    <!-- Instagram follow reward for everyone: free 5-min skip, once per 24h -->
-    <section id="ig-daily" class="card promo">
-      <h2 id="ig-daily-title">📸 Follow @den4.pt on Instagram</h2>
-      <p id="ig-daily-text" style="margin-bottom:14px">Get a <b>FREE 5-minute time skip</b> for all your trees! ⏩ Once every 24 hours.</p>
-      <a id="ig-daily-visit" class="promo-btn" href="https://www.instagram.com/den4.pt" target="_blank" rel="noopener">📸 Visit Instagram</a>
-      <button id="ig-daily-apply" class="promo-btn hidden" type="button" style="border:0;cursor:pointer">⏩ Apply 5-min skip</button>
-      <p class="muted hidden" id="ig-daily-cooldown" style="margin-top:10px"></p>
-    </section>
-
-    <!-- Christmas roulette (only the eligible player ever sees this) -->
-    <section id="roulette" class="card roulette hidden">
-      <h2>🎄 Christmas Roulette 🎡</h2>
-      <p id="roulette-text">One special Christmas spin — <b>every spin wins a prize!</b> 🎁</p>
-      <div class="wheel-wrap">
-        <div class="wheel-pointer">▼</div>
-        <div class="wheel" id="wheel"></div>
-        <div class="wheel-center">🎄</div>
-      </div>
-      <ul class="prize-list" id="roulette-prizes"></ul>
-      <button id="roulette-spin" type="button">🎡 Spin · $200</button>
-      <p class="msg" id="roulette-msg" style="font-size:1.1rem;font-weight:700"></p>
-      <p class="muted hidden" id="booster-note"></p>
-    </section>
-
-    <!-- Permanent roulettes for everyone -->
-    <section id="wheels" class="card wheels">
-      <h2>🎡 Roulettes</h2>
-      <p class="muted">Pick a wheel — <b>every spin wins a prize!</b> 🎁</p>
-      <div class="wheel-icons" id="wheel-icons"></div>
-      <div id="wheel-panel"></div>
-      <p class="muted hidden" id="booster-note-all" style="margin-top:10px"></p>
     </section>
 
     <section class="card">
@@ -242,7 +217,38 @@
       <h2>🛒 Tree shop</h2>
       <div id="shop" class="grid"></div>
     </section>
+    </div>
 
+    <div class="tab-panel hidden" id="panel-roulettes">
+    <!-- Permanent roulettes for everyone -->
+    <section id="wheels" class="card wheels">
+      <h2>🎡 Roulettes</h2>
+      <p class="muted">Pick a wheel — <b>every spin wins a prize!</b> 🎁</p>
+      <div class="wheel-icons" id="wheel-icons"></div>
+      <div id="wheel-panel"></div>
+    </section>
+    </div>
+
+    <div class="tab-panel hidden" id="panel-instagram">
+    <!-- Targeted Instagram promo (only the eligible player ever sees this) -->
+    <section id="promo" class="card promo hidden">
+      <h2 id="promo-title">📸 Follow @den4.pt on Instagram</h2>
+      <p id="promo-text" style="margin-bottom:14px">Get a <b>FREE 1-hour skip</b> for any tree! ⏩ One time only — just for you.</p>
+      <a id="promo-visit" class="promo-btn" href="https://www.instagram.com/den4.pt" target="_blank" rel="noopener">📸 Visit Instagram</a>
+      <p class="muted hidden" id="promo-booster" style="margin-top:10px">⏩ Booster unlocked! Tap <b>Skip 1h</b> on any tree in the 🌳 Orchard tab to make 1 hour of fruit ripe instantly.</p>
+    </section>
+
+    <!-- Instagram follow reward for everyone: free 5-min skip, once per 24h -->
+    <section id="ig-daily" class="card promo">
+      <h2 id="ig-daily-title">📸 Follow @den4.pt on Instagram</h2>
+      <p id="ig-daily-text" style="margin-bottom:14px">Get a <b>FREE 5-minute time skip</b> for all your trees! ⏩ Once every 24 hours.</p>
+      <a id="ig-daily-visit" class="promo-btn" href="https://www.instagram.com/den4.pt" target="_blank" rel="noopener">📸 Visit Instagram</a>
+      <button id="ig-daily-apply" class="promo-btn hidden" type="button" style="border:0;cursor:pointer">⏩ Apply 5-min skip</button>
+      <p class="muted hidden" id="ig-daily-cooldown" style="margin-top:10px"></p>
+    </section>
+    </div>
+
+    <div class="tab-panel hidden" id="panel-owner">
     <!-- Owner dashboard -->
     <section id="owner" class="card owner hidden">
       <h2>👑 Owner dashboard</h2>
@@ -274,6 +280,7 @@
         <button id="rate-save" class="ghost" type="button">Save rate %</button>
       </div>
     </section>
+    </div>
   </main>
 </div>
 
@@ -346,7 +353,7 @@ function render() {
       ? '⏩ Your FREE 1-hour skip is ready!'
       : `📸 Follow ${promo.instagramHandle} on Instagram`;
     $('promo-text').innerHTML = promo.boosterAvailable
-      ? 'Thanks for visiting! Pick any tree below and skip <b>1 hour</b> of waiting. One time only.'
+      ? 'Thanks for visiting! Pick any tree in the 🌳 Orchard tab and skip <b>1 hour</b> of waiting. One time only.'
       : 'Get a <b>FREE 1-hour skip</b> for any tree! ⏩ One time only — just for you.';
     $('promo-visit').href = promo.instagramUrl;
     $('promo-visit').classList.toggle('hidden', promo.boosterAvailable);
@@ -375,35 +382,6 @@ function render() {
     }
   }
 
-  const roulette = me.roulette;
-  $('roulette').classList.toggle('hidden', !roulette);
-  if (roulette) {
-    // Build wheel segment emojis once (72deg per prize, centered in segment).
-    if (!$('wheel').dataset.built) {
-      $('wheel').dataset.built = '1';
-      $('wheel').innerHTML = roulette.prizes.map((p, i) => {
-        const angle = i * 72 + 36;
-        return `<span class="seg" style="transform: rotate(${angle}deg) translate(0,-88px) translate(-50%,-50%) rotate(${-angle}deg)">${p.emoji}</span>`;
-      }).join('');
-      $('roulette-prizes').innerHTML = roulette.prizes.map(p => `<li>${p.emoji} ${esc(p.label)}</li>`).join('');
-    }
-    const spinBtn = $('roulette-spin');
-    if (roulette.spun) {
-      spinBtn.classList.add('hidden');
-      $('roulette-text').innerHTML = `🎁 Your Christmas prize: <b>${roulette.prizeWon.emoji} ${esc(roulette.prizeWon.label)}</b> — Merry Christmas! 🎄`;
-    } else {
-      spinBtn.classList.remove('hidden');
-      spinBtn.disabled = me.balanceCents < roulette.spinCostCents;
-      spinBtn.textContent = `🎡 Spin · ${money(roulette.spinCostCents)}`;
-      if (me.balanceCents < roulette.spinCostCents)
-        $('roulette-text').innerHTML = `You need <b>${money(roulette.spinCostCents)}</b> for your Christmas spin 🎄`;
-    }
-    const boosterActive = roulette.boosterUntil && roulette.boosterUntil > Date.now() + clockSkew;
-    $('booster-note').classList.toggle('hidden', !boosterActive);
-    if (boosterActive) $('booster-note').textContent =
-      '⚡ 2x Booster active until ' + new Date(roulette.boosterUntil).toLocaleTimeString() + ' — collect your doubled fruit!';
-  }
-
   $('orchard-empty').classList.toggle('hidden', me.trees.length > 0);
   $('orchard').innerHTML = me.trees.map(t => {
     const sellNet = t.sellCents - Math.round(t.sellCents * feeRate / 100);
@@ -429,6 +407,8 @@ function render() {
 
   const owner = state.owner;
   $('owner').classList.toggle('hidden', !owner);
+  $('tab-btn-owner').classList.toggle('hidden', !owner);
+  if (!owner && activeTab === 'owner') showTab('orchard');
   if (owner) {
     $('owner-rate-label').textContent = owner.ratePercent;
     $('pending').textContent = money(owner.pendingCents);
@@ -454,8 +434,8 @@ function render() {
 }
 
 
-// ---------- audio: calm background music + roulette sounds (WebAudio, no files) ----------
-let audioCtx = null, masterGain = null, musicTimer = null, chordStep = 0;
+// ---------- audio: lofi hip-hop background music + roulette sounds (WebAudio, no files) ----------
+let audioCtx = null, masterGain = null, musicTimer = null;
 let soundOn = localStorage.getItem('bat-sound') !== 'off';
 function updateAudioToggle() { $('audio-toggle').textContent = soundOn ? '🔊' : '🔇'; }
 function ensureAudio() {
@@ -472,30 +452,128 @@ function ensureAudio() {
   if (!musicTimer) startMusic();
   return audioCtx;
 }
-const CHORDS = [ // Am – F – C – G, soft and slow
-  [220.00, 261.63, 329.63], [174.61, 220.00, 261.63],
-  [196.00, 261.63, 329.63], [196.00, 246.94, 293.66],
-];
-const MELODY = [440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 392.00, 440.00];
-function softNote(freq, at, dur, gain, type) {
-  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-  osc.type = type || 'sine'; osc.frequency.value = freq;
-  g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(gain, at + 0.4);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  osc.connect(g); g.connect(masterGain);
-  osc.start(at); osc.stop(at + dur + 0.1);
+// Lofi hip-hop loop: ~75 BPM boom-bap drums, jazzy Rhodes chords
+// (Fmaj7 – Em7 – Dm7 – Cmaj7), warm bass, vinyl crackle. All synthesized.
+const LOFI = {
+  bpm: 75,
+  // [root, chord tones...] per bar
+  bars: [
+    { bass: 87.31,  chord: [174.61, 220.00, 261.63, 329.63] }, // Fmaj7
+    { bass: 82.41,  chord: [164.81, 196.00, 246.94, 293.66] }, // Em7
+    { bass: 73.42,  chord: [146.83, 174.61, 220.00, 261.63] }, // Dm7
+    { bass: 65.41,  chord: [130.81, 164.81, 196.00, 246.94] }, // Cmaj7
+  ],
+};
+let musicGain = null, noiseBuffer = null, lofiStep = 0, nextStepAt = 0;
+function getNoise() {
+  if (!noiseBuffer) {
+    noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+    const d = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuffer;
 }
-function playChord() {
-  if (!audioCtx || !soundOn) return;
-  const at = audioCtx.currentTime + 0.05;
-  for (const f of CHORDS[chordStep % CHORDS.length]) softNote(f, at, 4.6, 0.035, 'triangle');
-  softNote(MELODY[chordStep % MELODY.length], at + 0.6, 2.2, 0.028, 'sine');
-  chordStep++;
+function noiseHit(at, dur, gain, filterType, freq) {
+  const src = audioCtx.createBufferSource(); src.buffer = getNoise();
+  src.loop = true;
+  const f = audioCtx.createBiquadFilter(); f.type = filterType; f.frequency.value = freq;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(gain, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  src.connect(f); f.connect(g); g.connect(musicGain);
+  src.start(at, Math.random()); src.stop(at + dur + 0.05);
+}
+function kick(at) {
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(130, at);
+  osc.frequency.exponentialRampToValueAtTime(42, at + 0.12);
+  g.gain.setValueAtTime(0.32, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.24);
+  osc.connect(g); g.connect(musicGain);
+  osc.start(at); osc.stop(at + 0.26);
+}
+function snare(at) { // soft, brushed
+  noiseHit(at, 0.14, 0.10, 'bandpass', 1900);
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = 'triangle'; osc.frequency.value = 185;
+  g.gain.setValueAtTime(0.05, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+  osc.connect(g); g.connect(musicGain);
+  osc.start(at); osc.stop(at + 0.1);
+}
+function hat(at, accent) { noiseHit(at, 0.045, accent ? 0.045 : 0.025, 'highpass', 7500); }
+function rhodes(freq, at, dur, gain) {
+  // Rhodes-ish: sine + soft harmonic through a mellow lowpass, gentle decay.
+  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(gain, at + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  f.connect(g); g.connect(musicGain);
+  for (const [mult, amt] of [[1, 1], [2, 0.35], [3.01, 0.08]]) {
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine'; osc.frequency.value = freq * mult;
+    const og = audioCtx.createGain(); og.gain.value = amt;
+    osc.connect(og); og.connect(f);
+    osc.start(at); osc.stop(at + dur + 0.05);
+  }
+}
+function bassNote(freq, at, dur) {
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
+  osc.type = 'triangle'; osc.frequency.value = freq;
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(0.16, at + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  osc.connect(f); f.connect(g); g.connect(musicGain);
+  osc.start(at); osc.stop(at + dur + 0.05);
+}
+function scheduleStep(step, at) {
+  const bar = LOFI.bars[Math.floor(step / 16) % LOFI.bars.length];
+  const s16 = step % 16;
+  const swing = (s16 % 2 === 1) ? 0.035 : 0; // lazy lofi swing on off-16ths
+  const t = at + swing;
+  // boom-bap pattern (16 steps per bar)
+  if (s16 === 0 || s16 === 7 || s16 === 10) kick(t);
+  if (s16 === 4 || s16 === 12) snare(t);
+  if (s16 % 2 === 0) hat(t, s16 % 4 === 2);
+  if (s16 === 15) hat(t, false);
+  // Rhodes chord on 1, soft stab on the "and of 3"
+  if (s16 === 0) for (const f of bar.chord) rhodes(f, t, 2.6, 0.045);
+  if (s16 === 10) for (const f of bar.chord) rhodes(f, t, 1.2, 0.026);
+  // warm bass line
+  if (s16 === 0) bassNote(bar.bass, t, 1.1);
+  if (s16 === 6) bassNote(bar.bass * 1.5, t, 0.5);
+  if (s16 === 10) bassNote(bar.bass, t, 0.7);
+  if (s16 === 14) bassNote(bar.bass * 2, t, 0.35);
+  // occasional vinyl pop
+  if (Math.random() < 0.06) noiseHit(t, 0.012, 0.05, 'highpass', 3000);
 }
 function startMusic() {
-  playChord();
-  musicTimer = setInterval(playChord, 4200);
+  if (!musicGain) {
+    musicGain = audioCtx.createGain();
+    musicGain.gain.value = 0.55; // keep it calm under the game sounds
+    musicGain.connect(masterGain);
+    // constant soft vinyl crackle bed
+    const src = audioCtx.createBufferSource(); src.buffer = getNoise(); src.loop = true;
+    const f = audioCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 4500;
+    const g = audioCtx.createGain(); g.gain.value = 0.0035;
+    src.connect(f); f.connect(g); g.connect(musicGain);
+    src.start();
+  }
+  const stepDur = 60 / LOFI.bpm / 4; // 16th note at 75 BPM = 0.2s
+  nextStepAt = audioCtx.currentTime + 0.08;
+  lofiStep = 0;
+  musicTimer = setInterval(() => {
+    if (!soundOn || !audioCtx) return;
+    if (nextStepAt < audioCtx.currentTime - 0.3) nextStepAt = audioCtx.currentTime + 0.05;
+    while (nextStepAt < audioCtx.currentTime + 0.35) {
+      scheduleStep(lofiStep, nextStepAt);
+      nextStepAt += stepDur;
+      lofiStep++;
+    }
+  }, 90);
 }
 function spinSound() {
   if (!ensureAudio()) return;
@@ -619,6 +697,22 @@ document.addEventListener('click', e => {
   if (icon && !tierSpinning) { selectedWheel = icon.dataset.wheel; tierTurns = 0; buildWheels(); }
 });
 
+// ---------- game tabs ----------
+let activeTab = localStorage.getItem('bat-tab') || 'orchard';
+if (!['orchard', 'roulettes', 'instagram', 'owner'].includes(activeTab)) activeTab = 'orchard';
+function showTab(name) {
+  activeTab = name;
+  localStorage.setItem('bat-tab', name);
+  for (const t of ['orchard', 'roulettes', 'instagram', 'owner']) {
+    $('panel-' + t).classList.toggle('hidden', t !== name);
+  }
+  document.querySelectorAll('#game-tabs [data-tab]').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === name));
+}
+document.querySelectorAll('#game-tabs [data-tab]').forEach(b =>
+  b.addEventListener('click', () => showTab(b.dataset.tab)));
+showTab(activeTab);
+
 // auth tabs
 function setMode(mode) {
   authMode = mode;
@@ -660,32 +754,6 @@ $('grab').onclick = async () => {
 $('rate-save').onclick = async () => {
   try { applyState(await api('/api/owner/rate', { ratePercent: Number($('rate-input').value) }), 'Commission rate updated.'); }
   catch (err) { $('game-msg').textContent = err.message; }
-};
-
-let wheelTurns = 0;
-$('roulette-spin').onclick = async () => {
-  const btn = $('roulette-spin');
-  btn.disabled = true;
-  spinSound();
-  $('roulette-msg').textContent = '🎡 Spinning… good luck! 🍀';
-  try {
-    const s = await api('/api/roulette/spin', {});
-    const prizes = state.me.roulette.prizes;
-    const idx = prizes.findIndex(p => p.id === s.roulettePrize.id);
-    // Land the winning segment's center under the top pointer.
-    wheelTurns += 5;
-    const target = wheelTurns * 360 - (idx * 72 + 36);
-    $('wheel').style.transform = `rotate(${target}deg)`;
-    setTimeout(() => {
-      winSound();
-      applyState(s);
-      $('roulette-msg').textContent = s.roulettePrize.message;
-      $('game-msg').textContent = s.roulettePrize.message;
-    }, 4200);
-  } catch (err) {
-    $('roulette-msg').textContent = err.message;
-    btn.disabled = false;
-  }
 };
 
 $('promo-visit').addEventListener('click', async () => {
