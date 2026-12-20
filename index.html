@@ -404,6 +404,10 @@
   .menu-subtabs::-webkit-scrollbar{display:none}
   .menu-subtabs button{flex:0 0 auto;padding:10px 14px}
   .menu-subpanel:not(.hidden){animation:panelIn .26s ease both}
+  /* Refresh app: always visible in the menu footer, every sub-tab, logged in or out */
+  .menu-footer{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);text-align:center}
+  #menu-refresh{width:100%;min-height:52px;font-size:1.05rem;border-radius:14px}
+  .menu-footer p{margin-top:8px;font-size:.85rem}
   .info-card ul{margin:6px 0 6px 20px}
   .info-card li{margin:5px 0;line-height:1.45}
   .info-card p{line-height:1.5;margin:6px 0}
@@ -630,6 +634,11 @@
       </div>
       <p class="muted hidden" id="menu-msg-login">Log in to send a message.</p>
       <p class="msg" id="menu-msg-status"></p>
+      </div>
+
+      <div class="menu-footer">
+        <button id="menu-refresh" type="button">🔄 Refresh app</button>
+        <p class="muted">Not seeing new updates? Tap to load the latest version. You'll stay logged in.</p>
       </div>
     </div>
   </div>
@@ -1844,6 +1853,38 @@ $('menu-overlay').addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeMenu();
 });
+// 🔄 Refresh app (menu footer, everyone): hard-refresh past stale caches so
+// players actually see new deploys. Clears Cache Storage and unregisters
+// the service worker, then reloads with a cache-busting query. Cookies and
+// localStorage are deliberately NOT touched — the player stays logged in
+// and keeps their settings.
+let refreshingApp = false;
+async function refreshApp() {
+  if (refreshingApp) return;
+  refreshingApp = true;
+  const btn = $('menu-refresh');
+  btn.disabled = true;
+  btn.textContent = '🔄 Refreshing…';
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+  } catch {}
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(async r => {
+        try { await r.update(); } catch {}
+        try { await r.unregister(); } catch {}
+      }));
+    }
+  } catch {}
+  const url = new URL(location.href);
+  url.searchParams.set('refresh', String(Date.now()));
+  location.replace(url.toString());
+}
+$('menu-refresh').onclick = refreshApp;
 $('menu-msg-text').addEventListener('input', () => {
   $('menu-msg-count').textContent = $('menu-msg-text').value.length + ' / 1000';
 });
@@ -2063,9 +2104,31 @@ api('/api/state').then(applyState).catch(() => { $('auth').classList.remove('hid
 // SW is network-first for pages/API (never stale game state); it only
 // provides the offline fallback + installability. Registration is
 // fire-and-forget so it can never block or break the game.
+// Clean the ?refresh=… cache-buster out of the address bar after a
+// menu Refresh, so the URL players see/share stays tidy.
+try {
+  const cleanUrl = new URL(location.href);
+  if (cleanUrl.searchParams.has('refresh')) {
+    cleanUrl.searchParams.delete('refresh');
+    history.replaceState(null, '', cleanUrl.toString());
+  }
+} catch {}
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('/sw.js').then(reg => {
+      // If a newer worker is already waiting (or finishes installing),
+      // activate it right away instead of leaving players on the old one.
+      const activate = w => { try { w && w.postMessage({ type: 'SKIP_WAITING' }); } catch {} };
+      activate(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        if (!w) return;
+        w.addEventListener('statechange', () => {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) activate(w);
+        });
+      });
+      reg.update().catch(() => {});
+    }).catch(() => {});
   });
 }
 (function installHint() {

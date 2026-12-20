@@ -7,7 +7,7 @@
 // deleted on activate, and skipWaiting + clients.claim take over at once.
 'use strict';
 
-const CACHE_VERSION = 'buy-a-tree-v1';
+const CACHE_VERSION = 'buy-a-tree-v2';
 const SHELL = [
   '/',
   '/manifest.webmanifest',
@@ -35,6 +35,11 @@ self.addEventListener('install', event => {
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting()) // install must not fail on one asset
   );
+});
+
+// Page asks a waiting worker to take over immediately (update check on load).
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
