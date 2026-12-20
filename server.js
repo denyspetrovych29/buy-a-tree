@@ -21,6 +21,7 @@ const USE_REDIS = !!(REDIS_URL && REDIS_TOKEN);
 const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 const HOUR = 3600 * 1000;
+const DAY = 24 * HOUR;
 
 // priceCents / coinsPerHour — all game math is server-side; client values are never trusted.
 const CATALOG = [
@@ -107,7 +108,7 @@ function applyBooster(user, hours) {
 function applyWheelPrize(user, prize) {
   if (prize.kind === 'tree') {
     const sp = speciesById[prize.species];
-    user.trees.push({ id: db.nextTreeId++, species: sp.id, plantedAt: now(), lastCollectAt: now() });
+    user.trees.push(newTree(sp.id));
     return `🎉 You won a ${sp.name}! It's planted in your orchard ${sp.emoji}`;
   }
   if (prize.kind === 'coins') {
@@ -118,9 +119,10 @@ function applyWheelPrize(user, prize) {
     applyBooster(user, prize.hours);
     return `🎉 You won a 2x Booster for ${prize.hours} hour${prize.hours > 1 ? 's' : ''}! All your trees grow double fruit ⚡`;
   }
-  // skip
-  if (user.trees.length > 0) {
-    for (const tree of user.trees) {
+  // skip (only trees still producing; expired trees can't grow)
+  const liveTrees = user.trees.filter(t => !treeExpired(t, now()));
+  if (liveTrees.length > 0) {
+    for (const tree of liveTrees) {
       tree.lastCollectAt -= prize.hours * HOUR;
       if (tree.plantedAt) tree.plantedAt -= prize.hours * HOUR;
     }
@@ -194,6 +196,10 @@ function freshDb() {
     users: {},        // key: username.toLowerCase()
     sessions: {},     // token -> username key
     commission: { ratePercent: 10, pendingCents: 0, collectedCents: 0, ledger: [] },
+    // Owner Vault: commission splits into payout pool (funds player
+    // cash-outs/sell-backs) and protected owner profit. Owner-only data.
+    vault: { payoutPoolCents: 0, profitCents: 0, splitPct: 70, totalPaidOutCents: 0, totalCommissionCents: 0 },
+    settings: { dailyCashoutCapCents: 5000, treeLifespanDays: 7 },
     nextTreeId: 1,
     grants: {},       // one-time grant key -> timestamp applied (idempotency flags)
     messages: [],     // player questions/concerns for the owner {id, username, text, at, read}
@@ -210,6 +216,51 @@ function ensureMessages() {
   if (typeof db.nextMessageId !== 'number') db.nextMessageId = 1;
 }
 let db = freshDb();
+// Normalize/migrate existing live state in place — never resets anything.
+// Returns true if anything changed (caller persists before serving).
+function normalizeState() {
+  let changed = false;
+  if (!db.commission || typeof db.commission !== 'object') { db.commission = freshDb().commission; changed = true; }
+  if (!Array.isArray(db.commission.ledger)) { db.commission.ledger = []; changed = true; }
+  if (typeof db.commission.ratePercent !== 'number') { db.commission.ratePercent = 10; changed = true; }
+  if (typeof db.commission.pendingCents !== 'number') { db.commission.pendingCents = 0; changed = true; }
+  if (typeof db.commission.collectedCents !== 'number') { db.commission.collectedCents = 0; changed = true; }
+  if (!db.vault || typeof db.vault !== 'object') { db.vault = freshDb().vault; changed = true; }
+  for (const k of ['payoutPoolCents','profitCents','totalPaidOutCents','totalCommissionCents'])
+    if (typeof db.vault[k] !== 'number' || db.vault[k] < 0) { db.vault[k] = 0; changed = true; }
+  if (typeof db.vault.splitPct !== 'number' || db.vault.splitPct < 0 || db.vault.splitPct > 100) { db.vault.splitPct = 70; changed = true; }
+  if (!db.settings || typeof db.settings !== 'object') { db.settings = freshDb().settings; changed = true; }
+  if (typeof db.settings.dailyCashoutCapCents !== 'number' || db.settings.dailyCashoutCapCents < 0) { db.settings.dailyCashoutCapCents = 5000; changed = true; }
+  if (typeof db.settings.treeLifespanDays !== 'number' || db.settings.treeLifespanDays <= 0) { db.settings.treeLifespanDays = 7; changed = true; }
+  // One-time migration: pending commission moves into the vault by split.
+  if (db.commission.pendingCents > 0) {
+    const pending = db.commission.pendingCents;
+    db.commission.pendingCents = 0;
+    if (db.vault.totalCommissionCents === 0)
+      db.vault.totalCommissionCents = db.commission.collectedCents + pending;
+    splitToVault(pending, false);
+    db.commission.ledger.push({
+      username: 'Owner', type: 'vault-move', tree: 'Pending commission moved to vault',
+      amountCents: pending, commissionCents: 0, at: now(),
+    });
+    changed = true;
+    console.log(`vault: migrated $${(pending/100).toFixed(2)} pending commission`);
+  }
+  // Existing trees: lifespan starts at deploy time (+lifespan days), so
+  // nobody loses production retroactively.
+  for (const user of Object.values(db.users)) {
+    if (!Array.isArray(user.trees)) { user.trees = []; changed = true; }
+    if (!Array.isArray(user.cashoutLog)) { user.cashoutLog = []; changed = true; }
+    for (const tree of user.trees) {
+      if (typeof tree.expiresAt !== 'number') {
+        tree.expiresAt = now() + lifespanMs();
+        changed = true;
+      }
+    }
+  }
+  ensureMessages();
+  return changed;
+}
 function validDb(obj) {
   return obj && obj.users && obj.sessions && obj.commission && typeof obj.nextTreeId === 'number';
 }
@@ -337,8 +388,18 @@ function sessionUser(req) {
   const key = db.sessions[match[1]];
   return key && db.users[key] ? { key, user: db.users[key], token: match[1] } : null;
 }
+function lifespanMs() { return (db.settings ? db.settings.treeLifespanDays : 7) * DAY; }
+function newTree(speciesId) {
+  const at = now();
+  return { id: db.nextTreeId++, species: speciesId, plantedAt: at, lastCollectAt: at, expiresAt: at + lifespanMs() };
+}
+function treeExpired(tree, at) {
+  return typeof tree.expiresAt === 'number' && at >= tree.expiresAt;
+}
 function ripeHours(tree, at) {
-  return Math.max(0, Math.floor((at - tree.lastCollectAt) / HOUR));
+  // Growth stops at expiry; fruit grown before expiry stays collectable.
+  const end = typeof tree.expiresAt === 'number' ? Math.min(at, tree.expiresAt) : at;
+  return Math.max(0, Math.floor((end - tree.lastCollectAt) / HOUR));
 }
 // Ripe coins including the 2x booster: growth time that fell inside the
 // booster window earns double. Bonus is proportional to the overlap
@@ -349,7 +410,8 @@ function ripeCoinsFor(user, tree, at) {
   let coins = hours * sp.coinsPerHour;
   const b = user.booster;
   if (b && hours > 0) {
-    const ripeEnd = tree.lastCollectAt + hours * HOUR;
+    const ripeEnd = Math.min(tree.lastCollectAt + hours * HOUR,
+      typeof tree.expiresAt === 'number' ? tree.expiresAt : Infinity);
     const overlapMs = Math.max(0, Math.min(ripeEnd, b.until) - Math.max(tree.lastCollectAt, b.startAt));
     coins += Math.floor(sp.coinsPerHour * overlapMs / HOUR);
   }
@@ -358,20 +420,34 @@ function ripeCoinsFor(user, tree, at) {
 function treeView(tree, at, user) {
   const sp = speciesById[tree.species];
   const hours = ripeHours(tree, at);
+  const expired = treeExpired(tree, at);
   return {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
     coinsPerHour: sp.coinsPerHour, sellCents: Math.floor(sp.priceCents / 2),
     ripeCoins: ripeCoinsFor(user, tree, at),
-    nextFruitAt: tree.lastCollectAt + (hours + 1) * HOUR,
+    nextFruitAt: expired ? null : tree.lastCollectAt + (hours + 1) * HOUR,
+    expiresAt: tree.expiresAt || null,
+    expired,
+    msLeft: expired ? 0 : Math.max(0, (tree.expiresAt || at) - at),
   };
 }
+// Split commission into the vault: splitPct% to the payout pool (funds
+// player payouts), the rest to protected owner profit.
+function splitToVault(cents, countTotal = true) {
+  const poolShare = Math.round(cents * db.vault.splitPct / 100);
+  db.vault.payoutPoolCents += poolShare;
+  db.vault.profitCents += cents - poolShare;
+  if (countTotal) db.vault.totalCommissionCents += cents;
+  return poolShare;
+}
 // Records owner commission on a non-owner money event (tree purchase, cash-out,
-// sell-back). Returns the commission in cents (0 for the owner / zero amounts).
+// sell-back). Commission flows straight into the vault split — no pending/Grab.
+// Returns the commission in cents (0 for the owner / zero amounts).
 function recordCommission(user, type, label, amountCents) {
   if (user.isOwner || amountCents <= 0) return 0;
   const commissionCents = Math.round(amountCents * db.commission.ratePercent / 100);
   if (commissionCents > 0) {
-    db.commission.pendingCents += commissionCents;
+    splitToVault(commissionCents);
     db.commission.ledger.push({
       username: user.username, type, tree: label,
       amountCents, commissionCents, at: now(),
@@ -379,11 +455,28 @@ function recordCommission(user, type, label, amountCents) {
   }
   return commissionCents;
 }
+const PAYOUT_PAUSED_MSG = '💸 Payouts are temporarily paused — the payout pool is refilling. Try again later.';
+// Pay a player out of the payout pool. Caller checks pool >= net first.
+function payFromPool(user, label, netCents) {
+  db.vault.payoutPoolCents -= netCents;
+  db.vault.totalPaidOutCents += netCents;
+  db.commission.ledger.push({
+    username: user.username, type: 'payout', tree: label,
+    amountCents: netCents, commissionCents: -netCents, at: now(),
+  });
+}
+function cashoutUsedCents(user, at) {
+  const dayAgo = at - DAY;
+  return (user.cashoutLog || []).filter(e => e.at > dayAgo)
+    .reduce((a, e) => a + e.netCents, 0);
+}
 function publicState(sess) {
   const at = now();
   const state = {
     catalog: CATALOG,
     commissionRatePercent: db.commission.ratePercent,
+    treeLifespanDays: db.settings.treeLifespanDays,
+    dailyCashoutCapCents: db.settings.dailyCashoutCapCents,
     christmasEventAt: CHRISTMAS_EVENT_AT,
     serverNow: at,
     me: null,
@@ -401,11 +494,18 @@ function publicState(sess) {
     instagramDaily: igDailyState(u),
     wheels: wheelsState(),
     boosterUntil: (u.booster && u.booster.until > at) ? u.booster.until : null,
+    // Daily cash-out cap status (owner exempt). No vault data for players.
+    dailyCashout: u.isOwner ? null : {
+      capCents: db.settings.dailyCashoutCapCents,
+      usedCents: cashoutUsedCents(u, at),
+      remainingCents: Math.max(0, db.settings.dailyCashoutCapCents - cashoutUsedCents(u, at)),
+    },
     serverNow: at,
   };
   if (u.isOwner) {
     const byPlayer = {};
     for (const entry of db.commission.ledger) {
+      if (!(entry.commissionCents > 0)) continue; // payouts/vault moves aren't commission
       const p = byPlayer[entry.username] || (byPlayer[entry.username] = { username: entry.username, events: 0, purchases: 0, commissionCents: 0 });
       p.events += 1;
       p.purchases += 1; // legacy field name, counts all commission events
@@ -424,6 +524,16 @@ function publicState(sess) {
         })),
       byPlayer: Object.values(byPlayer).sort((a, b) => b.commissionCents - a.commissionCents),
       ledger: db.commission.ledger.slice(-200).reverse(),
+      vault: {
+        payoutPoolCents: db.vault.payoutPoolCents,
+        profitCents: db.vault.profitCents,
+        splitPct: db.vault.splitPct,
+        totalPaidOutCents: db.vault.totalPaidOutCents,
+        totalCommissionCents: db.vault.totalCommissionCents,
+        dailyCashoutCapCents: db.settings.dailyCashoutCapCents,
+        treeLifespanDays: db.settings.treeLifespanDays,
+        recentPayouts: db.commission.ledger.filter(e => e.type === 'payout').slice(-20).reverse(),
+      },
       messages: (Array.isArray(db.messages) ? db.messages : []).slice(-200).reverse(),
       unreadMessages: (Array.isArray(db.messages) ? db.messages : []).filter(m => !m.read).length,
     };
@@ -493,7 +603,7 @@ const routes = {
     const salt = crypto.randomBytes(16).toString('hex');
     db.users[key] = {
       username: name, salt, passHash: hashPassword(password, salt),
-      balanceCents: 100000, coins: 0, trees: [],
+      balanceCents: 100000, coins: 0, trees: [], cashoutLog: [],
       joinedAt: now(), isOwner: wantsOwner,
     };
     const token = newSession(key);
@@ -529,7 +639,7 @@ const routes = {
     const u = sess.user;
     if (u.balanceCents < sp.priceCents) return sendJson(res, 400, { error: 'Not enough money for that tree.' });
     u.balanceCents -= sp.priceCents;
-    u.trees.push({ id: db.nextTreeId++, species: sp.id, plantedAt: now(), lastCollectAt: now() });
+    u.trees.push(newTree(sp.id));
     recordCommission(u, 'purchase', sp.name, sp.priceCents);
     await save();
     sendJson(res, 200, publicState(sess));
@@ -559,14 +669,41 @@ const routes = {
   'POST /api/cashout': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
-    const dollars = Math.floor(sess.user.coins / 10);
+    const u = sess.user;
+    let dollars = Math.floor(u.coins / 10);
+    if (dollars <= 0) {
+      const state = publicState(sess);
+      state.cashedOutCents = 0; state.cashOutGrossCents = 0; state.cashOutCommissionCents = 0;
+      return sendJson(res, 200, state);
+    }
+    const feeFor = gross => u.isOwner ? 0 : Math.round(gross * db.commission.ratePercent / 100);
+    if (!u.isOwner) {
+      // Daily cap: cash out only up to the remaining cap (partial), so a
+      // player with lots of coins is never permanently blocked.
+      const remaining = db.settings.dailyCashoutCapCents - cashoutUsedCents(u, now());
+      if (remaining <= 0)
+        return sendJson(res, 400, { error: `💵 Daily cash-out limit reached ($${(db.settings.dailyCashoutCapCents/100).toFixed(0)}/day). Try again tomorrow.` });
+      while (dollars > 0 && dollars * 100 - feeFor(dollars * 100) > remaining) dollars--;
+      if (dollars <= 0)
+        return sendJson(res, 400, { error: `💵 Only $${(remaining/100).toFixed(2)} of today's cash-out limit left — try again tomorrow.` });
+    }
     const grossCents = dollars * 100;
-    sess.user.coins -= dollars * 10;
-    const commissionCents = recordCommission(sess.user, 'cashout', 'Coins cash-out', grossCents);
-    sess.user.balanceCents += grossCents - commissionCents;
+    const commissionCents = feeFor(grossCents);
+    const netCents = grossCents - commissionCents;
+    if (!u.isOwner && db.vault.payoutPoolCents < netCents)
+      return sendJson(res, 400, { error: PAYOUT_PAUSED_MSG }); // coins unchanged
+    u.coins -= dollars * 10;
+    if (!u.isOwner) {
+      payFromPool(u, 'Coins cash-out payout', netCents);
+      recordCommission(u, 'cashout', 'Coins cash-out', grossCents); // fee splits into vault
+      if (!Array.isArray(u.cashoutLog)) u.cashoutLog = [];
+      u.cashoutLog.push({ at: now(), netCents });
+      u.cashoutLog = u.cashoutLog.filter(e => e.at > now() - 2 * DAY);
+    }
+    u.balanceCents += netCents;
     await save();
     const state = publicState(sess);
-    state.cashedOutCents = grossCents - commissionCents; // net amount the player received
+    state.cashedOutCents = netCents;
     state.cashOutGrossCents = grossCents;
     state.cashOutCommissionCents = commissionCents;
     sendJson(res, 200, state);
@@ -576,16 +713,26 @@ const routes = {
     const sess = sessionUser(req);
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
     const { treeId } = await readBody(req);
-    const idx = sess.user.trees.findIndex(t => t.id === treeId);
+    const u = sess.user;
+    const idx = u.trees.findIndex(t => t.id === treeId);
     if (idx < 0) return sendJson(res, 404, { error: 'Tree not found.' });
-    const [tree] = sess.user.trees.splice(idx, 1);
+    const tree = u.trees[idx];
     const sp = speciesById[tree.species];
     const refundCents = Math.floor(sp.priceCents / 2);
-    const commissionCents = recordCommission(sess.user, 'sellback', sp.name, refundCents);
-    sess.user.balanceCents += refundCents - commissionCents;
+    const commissionCents = u.isOwner ? 0 : Math.round(refundCents * db.commission.ratePercent / 100);
+    const netCents = refundCents - commissionCents;
+    // Sell-back money leaves the game, so it pays from the payout pool too.
+    if (!u.isOwner && db.vault.payoutPoolCents < netCents)
+      return sendJson(res, 400, { error: PAYOUT_PAUSED_MSG }); // tree kept
+    u.trees.splice(idx, 1);
+    if (!u.isOwner) {
+      payFromPool(u, `Sell-back payout: ${sp.name}`, netCents);
+      recordCommission(u, 'sellback', sp.name, refundCents);
+    }
+    u.balanceCents += netCents;
     await save();
     const state = publicState(sess);
-    state.soldCents = refundCents - commissionCents; // net amount the player received
+    state.soldCents = netCents;
     state.sellRefundCents = refundCents;
     state.sellCommissionCents = commissionCents;
     sendJson(res, 200, state);
@@ -612,6 +759,8 @@ const routes = {
     const { treeId } = await readBody(req);
     const tree = sess.user.trees.find(t => t.id === treeId);
     if (!tree) return sendJson(res, 404, { error: 'Tree not found.' });
+    if (treeExpired(tree, now()))
+      return sendJson(res, 400, { error: 'That tree has expired 💤 Pick a tree that is still growing.' });
     // Advance this tree by one hour of growth: shifting its timestamps back
     // makes exactly one extra hour of fruit ripe under the existing math.
     tree.lastCollectAt -= HOUR;
@@ -650,9 +799,10 @@ const routes = {
       return sendJson(res, 400, { error: `Your next free Instagram skip is in about ${hrs} hour${hrs === 1 ? '' : 's'}.` });
     }
     let message;
-    if (u.trees.length > 0) {
-      // Advance every tree by 5 minutes of growth under the existing math.
-      for (const tree of u.trees) {
+    const liveTrees = u.trees.filter(t => !treeExpired(t, now()));
+    if (liveTrees.length > 0) {
+      // Advance every growing tree by 5 minutes under the existing math.
+      for (const tree of liveTrees) {
         tree.lastCollectAt -= IG_DAILY.skipMs;
         if (tree.plantedAt) tree.plantedAt -= IG_DAILY.skipMs;
       }
@@ -685,7 +835,7 @@ const routes = {
     if (!u.isOwner) {
       const commissionCents = Math.max(0, wheel.spinCostCents - prize.valueCents);
       if (commissionCents > 0) {
-        db.commission.pendingCents += commissionCents;
+        splitToVault(commissionCents);
         db.commission.ledger.push({
           username: u.username, type: 'roulette',
           tree: `${wheel.name}: ${prize.label}`,
@@ -747,17 +897,55 @@ const routes = {
     sendJson(res, 200, publicState(sess));
   },
 
-  'POST /api/owner/grab': async (req, res) => {
+  'POST /api/owner/vault/move': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
-    const amount = db.commission.pendingCents;
-    db.commission.pendingCents = 0;
-    db.commission.collectedCents += amount;
-    sess.user.balanceCents += amount;
+    const { direction, amountCents } = await readBody(req);
+    if (!['pool-to-profit', 'profit-to-pool'].includes(direction))
+      return sendJson(res, 400, { error: 'Unknown move direction.' });
+    if (!Number.isInteger(amountCents) || amountCents <= 0)
+      return sendJson(res, 400, { error: 'Enter an amount above $0.' });
+    if (direction === 'pool-to-profit') {
+      if (db.vault.payoutPoolCents < amountCents)
+        return sendJson(res, 400, { error: 'Not enough in the payout pool.' });
+      db.vault.payoutPoolCents -= amountCents;
+      db.vault.profitCents += amountCents;
+    } else {
+      if (db.vault.profitCents < amountCents)
+        return sendJson(res, 400, { error: 'Not enough in your profit.' });
+      db.vault.profitCents -= amountCents;
+      db.vault.payoutPoolCents += amountCents;
+    }
+    db.commission.ledger.push({
+      username: sess.user.username, type: 'vault-move',
+      tree: direction === 'pool-to-profit' ? 'Payout pool → My profit' : 'My profit → Payout pool',
+      amountCents, commissionCents: 0, at: now(),
+    });
     await save();
-    const state = publicState(sess);
-    state.grabbedCents = amount;
-    sendJson(res, 200, state);
+    sendJson(res, 200, publicState(sess));
+  },
+
+  'POST /api/owner/vault/settings': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
+    const body = await readBody(req);
+    if (body.splitPct !== undefined) {
+      if (typeof body.splitPct !== 'number' || body.splitPct < 0 || body.splitPct > 100)
+        return sendJson(res, 400, { error: 'Split must be between 0 and 100%.' });
+      db.vault.splitPct = body.splitPct;
+    }
+    if (body.dailyCashoutCapCents !== undefined) {
+      if (!Number.isInteger(body.dailyCashoutCapCents) || body.dailyCashoutCapCents < 0 || body.dailyCashoutCapCents > 10000000)
+        return sendJson(res, 400, { error: 'Daily cap must be between $0 and $100,000.' });
+      db.settings.dailyCashoutCapCents = body.dailyCashoutCapCents;
+    }
+    if (body.treeLifespanDays !== undefined) {
+      if (typeof body.treeLifespanDays !== 'number' || body.treeLifespanDays <= 0 || body.treeLifespanDays > 365)
+        return sendJson(res, 400, { error: 'Tree lifespan must be between 0 and 365 days.' });
+      db.settings.treeLifespanDays = body.treeLifespanDays;
+    }
+    await save();
+    sendJson(res, 200, publicState(sess));
   },
 
   'POST /api/owner/rate': async (req, res) => {
@@ -810,7 +998,7 @@ const server = http.createServer(async (req, res) => {
 (async () => {
   try {
     await loadDb();
-    ensureMessages();
+    if (normalizeState()) await save(); // vault/tree-lifespan migration, no reset
     await applyOneTimeGrants();
   } catch (err) {
     // Never start empty over existing data: exit so the host restarts us.
