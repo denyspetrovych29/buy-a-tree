@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buy a Tree 🌳</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(180deg, #0b2e1a 0%, #123d24 60%, #0e331f 100%);
+    color: #eaf7ee; min-height: 100vh; padding: 16px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  header { text-align: center; padding: 18px 0 8px; }
+  header h1 { font-size: 2.2rem; }
+  header p { color: #a8d8b9; margin-top: 4px; }
+  .card {
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 16px; padding: 18px; margin: 14px 0;
+  }
+  .card.owner { border-color: #e8b93c; }
+  h2 { font-size: 1.25rem; margin-bottom: 12px; }
+  label { display: block; font-size: .85rem; color: #a8d8b9; margin: 10px 0 4px; }
+  input {
+    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2);
+    background: rgba(0,0,0,.25); color: #fff; font-size: 1rem;
+  }
+  button {
+    border: 0; border-radius: 10px; padding: 12px 18px; font-size: 1rem; font-weight: 600;
+    cursor: pointer; background: #2fbf71; color: #06240f;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.gold { background: #e8b93c; color: #3a2a00; }
+  button.ghost { background: rgba(255,255,255,.12); color: #eaf7ee; }
+  button.small { padding: 8px 12px; font-size: .9rem; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 6px; }
+  .tabs button { flex: 1; background: rgba(255,255,255,.1); color: #cfe9d8; }
+  .tabs button.active { background: #2fbf71; color: #06240f; }
+  .wallet { display: flex; gap: 10px; }
+  .wallet .box {
+    flex: 1; background: rgba(0,0,0,.25); border-radius: 12px; padding: 12px; text-align: center;
+  }
+  .wallet .big { font-size: 1.5rem; font-weight: 700; }
+  .wallet .lbl { font-size: .8rem; color: #a8d8b9; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tree {
+    background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.1);
+    border-radius: 14px; padding: 14px; text-align: center;
+  }
+  .tree .emoji { font-size: 2.4rem; }
+  .tree .name { font-weight: 700; margin: 6px 0 2px; }
+  .tree .meta { font-size: .85rem; color: #a8d8b9; margin-bottom: 10px; }
+  .tree button { width: 100%; }
+  .err { color: #ffb3b3; margin-top: 10px; min-height: 1.2em; }
+  .msg { color: #9be7bb; margin-top: 10px; min-height: 1.2em; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid rgba(255,255,255,.1); }
+  th { color: #a8d8b9; font-weight: 600; }
+  .badge {
+    background: #e8b93c; color: #3a2a00; font-size: .7rem; font-weight: 800;
+    border-radius: 6px; padding: 2px 6px; vertical-align: middle;
+  }
+  .pending { font-size: 2rem; font-weight: 800; }
+  .muted { color: #a8d8b9; font-size: .9rem; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🌳 Buy a Tree</h1>
+    <p>Beta orchard game — fake money, real fruit every hour.</p>
+  </header>
+
+  <!-- Auth -->
+  <section id="auth" class="card hidden">
+    <div class="tabs">
+      <button id="tab-login" class="active" type="button">Log in</button>
+      <button id="tab-register" type="button">Register</button>
+    </div>
+    <form id="auth-form">
+      <label for="username">Username</label>
+      <input id="username" autocomplete="username" maxlength="24" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <div id="owner-code-wrap" class="hidden">
+        <label for="owner-code">Owner code (only if you're the owner — players leave blank)</label>
+        <input id="owner-code" autocomplete="off">
+      </div>
+      <div style="margin-top:16px"><button id="auth-submit" type="submit" style="width:100%">Log in</button></div>
+      <p class="err" id="auth-err"></p>
+    </form>
+    <p class="muted">New players start with $1,000. Buy trees, collect fruit coins every hour, cash out 10 coins = $1.</p>
+  </section>
+
+  <!-- Game -->
+  <main id="game" class="hidden">
+    <section class="card">
+      <div class="row" style="align-items:center">
+        <h2 id="hello" style="margin:0"></h2>
+        <button id="logout" class="ghost small" type="button" style="flex:0">Log out</button>
+      </div>
+      <div class="wallet" style="margin-top:14px">
+        <div class="box"><div class="big" id="balance">$0</div><div class="lbl">balance</div></div>
+        <div class="box"><div class="big" id="coins">0 🪙</div><div class="lbl">coins</div></div>
+        <div class="box"><div class="big" id="rate">0/hr</div><div class="lbl">fruit income</div></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="collect-all" type="button">🧺 Collect all fruit</button>
+        <button id="cashout" class="gold" type="button">💵 Cash out coins</button>
+      </div>
+      <p class="msg" id="game-msg"></p>
+    </section>
+
+    <section class="card">
+      <h2>🌱 My orchard</h2>
+      <div id="orchard" class="grid"></div>
+      <p class="muted hidden" id="orchard-empty">No trees yet — buy your first one below. An apple tree is $20 and pays 15 coins every hour.</p>
+    </section>
+
+    <section class="card">
+      <h2>🛒 Tree shop</h2>
+      <div id="shop" class="grid"></div>
+    </section>
+
+    <!-- Owner dashboard -->
+    <section id="owner" class="card owner hidden">
+      <h2>👑 Owner dashboard</h2>
+      <p class="muted">You earn <span id="owner-rate-label">10</span>% commission on every tree players buy — automatically.</p>
+      <p class="lbl muted" style="margin-top:12px">PENDING COMMISSION</p>
+      <p class="pending" id="pending">$0</p>
+      <div class="row" style="margin-top:10px">
+        <button id="grab" class="gold" type="button">Grab commission</button>
+      </div>
+      <p class="muted" id="owner-stats" style="margin-top:12px"></p>
+
+      <h2 style="margin-top:20px">Players</h2>
+      <table><thead><tr><th>Username</th><th>Balance</th><th>Coins</th><th>Trees</th><th>Joined</th></tr></thead>
+      <tbody id="players"></tbody></table>
+
+      <h2 style="margin-top:20px">Commission by player</h2>
+      <table><thead><tr><th>Username</th><th>Purchases</th><th>Commission</th></tr></thead>
+      <tbody id="by-player"></tbody></table>
+      <p class="muted hidden" id="by-player-empty">No commission yet.</p>
+
+      <h2 style="margin-top:20px">Commission ledger</h2>
+      <table><thead><tr><th>When</th><th>Player</th><th>Tree</th><th>Paid</th><th>Your cut</th></tr></thead>
+      <tbody id="ledger"></tbody></table>
+      <p class="muted hidden" id="ledger-empty">Nothing here yet — it fills in automatically when players buy trees.</p>
+
+      <h2 style="margin-top:20px">Commission rate</h2>
+      <div class="row">
+        <input id="rate-input" type="number" min="0" max="50" step="1">
+        <button id="rate-save" class="ghost" type="button">Save rate %</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+'use strict';
+let state = null;
+let authMode = 'login';
+let clockSkew = 0; // serverNow - Date.now()
+
+const $ = id => document.getElementById(id);
+const money = cents => '$' + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+  return data;
+}
+
+function applyState(next, msg) {
+  state = next;
+  if (state.me) clockSkew = state.me.serverNow - Date.now();
+  render();
+  if (msg) $('game-msg').textContent = msg;
+}
+
+function countdown(nextFruitAt) {
+  const ms = nextFruitAt - (Date.now() + clockSkew);
+  if (ms <= 0) return 'fruit ready!';
+  const s = Math.floor(ms / 1000);
+  return 'next fruit in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+function render() {
+  const me = state.me;
+  $('auth').classList.toggle('hidden', !!me);
+  $('game').classList.toggle('hidden', !me);
+  if (!me) return;
+
+  $('hello').innerHTML = '👋 ' + esc(me.username) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
+  $('balance').textContent = money(me.balanceCents);
+  $('coins').textContent = me.coins.toLocaleString() + ' 🪙';
+  $('rate').textContent = me.trees.reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
+
+  $('orchard-empty').classList.toggle('hidden', me.trees.length > 0);
+  $('orchard').innerHTML = me.trees.map(t => `
+    <div class="tree">
+      <div class="emoji">${t.emoji}</div>
+      <div class="name">${esc(t.name)}</div>
+      <div class="meta">${t.coinsPerHour} coins/hr<br>
+        ${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : countdown(t.nextFruitAt)}</div>
+      <button class="small" data-collect="${t.id}" ${t.ripeCoins ? '' : 'disabled'}>Collect</button>
+      <button class="small ghost" data-sell="${t.id}" style="margin-top:6px">Sell for ${money(t.sellCents)}</button>
+    </div>`).join('');
+
+  $('shop').innerHTML = state.catalog.map(s => `
+    <div class="tree">
+      <div class="emoji">${s.emoji}</div>
+      <div class="name">${esc(s.name)}</div>
+      <div class="meta">${s.coinsPerHour.toLocaleString()} coins every hour</div>
+      <button data-buy="${s.id}" ${me.balanceCents < s.priceCents ? 'disabled' : ''}>Buy · ${money(s.priceCents)}</button>
+    </div>`).join('');
+
+  const owner = state.owner;
+  $('owner').classList.toggle('hidden', !owner);
+  if (owner) {
+    $('owner-rate-label').textContent = owner.ratePercent;
+    $('pending').textContent = money(owner.pendingCents);
+    $('grab').disabled = owner.pendingCents === 0;
+    const playerCount = owner.players.filter(p => !p.isOwner).length;
+    $('owner-stats').textContent =
+      `${owner.players.length} accounts (${playerCount} players) · ${money(owner.collectedCents)} commission collected all-time`;
+    $('players').innerHTML = owner.players.map(p => `<tr>
+      <td>${esc(p.username)}${p.isOwner ? ' <span class="badge">OWNER</span>' : ''}</td>
+      <td>${money(p.balanceCents)}</td><td>${p.coins.toLocaleString()}</td>
+      <td>${p.treeCount}</td><td>${new Date(p.joinedAt).toLocaleDateString()}</td></tr>`).join('');
+    $('by-player-empty').classList.toggle('hidden', owner.byPlayer.length > 0);
+    $('by-player').innerHTML = owner.byPlayer.map(p => `<tr>
+      <td>${esc(p.username)}</td><td>${p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join('');
+    $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
+    $('ledger').innerHTML = owner.ledger.map(e => `<tr>
+      <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
+      <td>${esc(e.tree)}</td><td>${money(e.amountCents)}</td><td>${money(e.commissionCents)}</td></tr>`).join('');
+    if (document.activeElement !== $('rate-input')) $('rate-input').value = owner.ratePercent;
+  }
+}
+
+// auth tabs
+function setMode(mode) {
+  authMode = mode;
+  $('tab-login').classList.toggle('active', mode === 'login');
+  $('tab-register').classList.toggle('active', mode === 'register');
+  $('owner-code-wrap').classList.toggle('hidden', mode !== 'register');
+  $('auth-submit').textContent = mode === 'login' ? 'Log in' : 'Create account — start with $1,000';
+  $('auth-err').textContent = '';
+}
+$('tab-login').onclick = () => setMode('login');
+$('tab-register').onclick = () => setMode('register');
+
+$('auth-form').onsubmit = async e => {
+  e.preventDefault();
+  $('auth-err').textContent = '';
+  try {
+    const body = { username: $('username').value, password: $('password').value };
+    if (authMode === 'register') body.ownerCode = $('owner-code').value.trim();
+    applyState(await api('/api/' + authMode, body));
+  } catch (err) { $('auth-err').textContent = err.message; }
+};
+
+$('logout').onclick = async () => { await api('/api/logout', {}); applyState(await api('/api/state')); };
+$('collect-all').onclick = async () => {
+  const s = await api('/api/collect', {});
+  applyState(s, s.collectedCoins ? `Collected ${s.collectedCoins.toLocaleString()} coins 🪙` : 'No ripe fruit yet — trees pay out every hour.');
+};
+$('cashout').onclick = async () => {
+  const s = await api('/api/cashout', {});
+  applyState(s, s.cashedOutCents ? `Cashed out ${money(s.cashedOutCents)} 💵` : 'You need at least 10 coins to cash out.');
+};
+$('grab').onclick = async () => {
+  const s = await api('/api/owner/grab', {});
+  applyState(s, s.grabbedCents ? `Grabbed ${money(s.grabbedCents)} commission 👑` : 'No pending commission.');
+};
+$('rate-save').onclick = async () => {
+  try { applyState(await api('/api/owner/rate', { ratePercent: Number($('rate-input').value) }), 'Commission rate updated.'); }
+  catch (err) { $('game-msg').textContent = err.message; }
+};
+
+document.addEventListener('click', async e => {
+  const buy = e.target.closest('[data-buy]');
+  const collect = e.target.closest('[data-collect]');
+  const sell = e.target.closest('[data-sell]');
+  try {
+    if (buy) applyState(await api('/api/buy', { species: buy.dataset.buy }), 'Tree planted 🌱 First fruit in 1 hour.');
+    else if (collect) {
+      const s = await api('/api/collect', { treeId: Number(collect.dataset.collect) });
+      applyState(s, `Collected ${s.collectedCoins.toLocaleString()} coins 🪙`);
+    } else if (sell) applyState(await api('/api/sell', { treeId: Number(sell.dataset.sell) }), 'Tree sold.');
+  } catch (err) { $('game-msg').textContent = err.message; }
+});
+
+// live countdowns + periodic refresh so commission appears automatically
+setInterval(() => { if (state && state.me) render(); }, 1000);
+setInterval(async () => { if (state && state.me) applyState(await api('/api/state')); }, 30000);
+
+api('/api/state').then(applyState).catch(() => { $('auth').classList.remove('hidden'); });
+</script>
+</body>
+</html>

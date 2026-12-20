@@ -1,0 +1,1 @@
+{"description":"Buy a Tree — beta orchard game with player accounts and automatic owner commission","engines":{"node":">=18"},"name":"buy-a-tree","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
