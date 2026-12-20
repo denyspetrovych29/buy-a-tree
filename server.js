@@ -1,8 +1,11 @@
 // Buy a Tree — standalone web game. Node.js standard library only, no dependencies.
 // Run: node server.js   (PORT env var respected, default 3000)
-// Data persists to data.json next to this file (override with DATA_FILE env var).
+// Persistence: if UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN are set, the
+// whole game state is stored in Upstash Redis (survives host restarts/redeploys).
+// Otherwise it falls back to data.json next to this file (DATA_FILE env override).
 'use strict';
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -11,6 +14,10 @@ const PORT = process.env.PORT || 3000;
 // Fail closed: no default owner code in source. Set OWNER_CODE in the host env.
 const OWNER_CODE = process.env.OWNER_CODE || '';
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
+const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const USE_REDIS = !!(REDIS_URL && REDIS_TOKEN);
+const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 const HOUR = 3600 * 1000;
 
@@ -35,24 +42,83 @@ function freshDb() {
     nextTreeId: 1,
   };
 }
-let db;
-try {
-  db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-  if (!db.users || !db.sessions || !db.commission) db = freshDb();
-} catch { db = freshDb(); }
+let db = freshDb();
+function validDb(obj) {
+  return obj && obj.users && obj.sessions && obj.commission && typeof obj.nextTreeId === 'number';
+}
 
-let saveQueued = false;
-function save() {
-  if (saveQueued) return;
-  saveQueued = true;
-  setImmediate(() => {
-    saveQueued = false;
-    const tmp = DATA_FILE + '.tmp';
-    fs.writeFile(tmp, JSON.stringify(db), err => {
-      if (err) return console.error('save failed:', err.message);
-      fs.rename(tmp, DATA_FILE, err2 => { if (err2) console.error('save failed:', err2.message); });
+// Upstash Redis REST: POST a command array, e.g. ["GET","key"] / ["SET","key","value"],
+// with a Bearer token; response is { result: ... }.
+function redisCommand(args) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(REDIS_URL);
+    const body = JSON.stringify(args);
+    const lib = url.protocol === 'http:' ? http : https;
+    const req = lib.request({
+      hostname: url.hostname,
+      port: url.port || (url.protocol === 'http:' ? 80 : 443),
+      path: url.pathname === '/' ? '/' : url.pathname,
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${REDIS_TOKEN}`,
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(body),
+      },
+      timeout: 10000,
+    }, res => {
+      let data = '';
+      res.on('data', chunk => { data += chunk; });
+      res.on('end', () => {
+        let parsed;
+        try { parsed = JSON.parse(data); } catch { return reject(new Error(`Redis: bad response (HTTP ${res.statusCode})`)); }
+        if (res.statusCode !== 200 || parsed.error)
+          return reject(new Error(`Redis error: ${parsed.error || 'HTTP ' + res.statusCode}`));
+        resolve(parsed.result);
+      });
     });
+    req.on('timeout', () => req.destroy(new Error('Redis request timed out')));
+    req.on('error', reject);
+    req.end(body);
   });
+}
+
+async function loadDb() {
+  if (USE_REDIS) {
+    // Throws on failure: caller exits rather than starting empty and
+    // overwriting real accounts on the first save.
+    const raw = await redisCommand(['GET', REDIS_KEY]);
+    if (raw == null) { db = freshDb(); await save(); return; }
+    const parsed = JSON.parse(raw);
+    if (!validDb(parsed)) throw new Error('Redis state has unexpected shape; refusing to overwrite it.');
+    db = parsed;
+    return;
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    if (validDb(parsed)) db = parsed;
+  } catch { /* no data file yet: start fresh */ }
+}
+
+// Writes are serialized through a chain so concurrent mutations can't
+// interleave or lose updates. Each save snapshots the state at call time
+// and resolves only after the write lands; handlers await it and a
+// failure surfaces as HTTP 500 (state stays in memory, next save retries
+// the full state, so it self-heals once the store is back).
+let writeChain = Promise.resolve();
+function save() {
+  const snapshot = JSON.stringify(db);
+  const write = USE_REDIS
+    ? () => redisCommand(['SET', REDIS_KEY, snapshot])
+    : () => new Promise((resolve, reject) => {
+        const tmp = DATA_FILE + '.tmp';
+        fs.writeFile(tmp, snapshot, err => {
+          if (err) return reject(err);
+          fs.rename(tmp, DATA_FILE, err2 => err2 ? reject(err2) : resolve());
+        });
+      });
+  const result = writeChain.then(write, write);
+  writeChain = result.catch(err => console.error('save failed:', err.message));
+  return result;
 }
 
 // ---------- helpers ----------
@@ -67,8 +133,7 @@ function passwordMatches(password, user) {
 }
 function newSession(userKey) {
   const token = crypto.randomBytes(32).toString('hex');
-  db.sessions[token] = userKey;
-  save();
+  db.sessions[token] = userKey; // caller persists via await save()
   return token;
 }
 function sessionUser(req) {
@@ -193,6 +258,7 @@ const routes = {
       joinedAt: now(), isOwner: wantsOwner,
     };
     const token = newSession(key);
+    await save();
     sendJson(res, 200, publicState({ key, user: db.users[key] }), { 'Set-Cookie': sessionCookie(token) });
   },
 
@@ -205,12 +271,13 @@ const routes = {
     if (!user || !passwordMatches(password, user))
       return sendJson(res, 401, { error: 'Wrong username or password.' });
     const token = newSession(key);
+    await save();
     sendJson(res, 200, publicState({ key, user }), { 'Set-Cookie': sessionCookie(token) });
   },
 
-  'POST /api/logout': (req, res) => {
+  'POST /api/logout': async (req, res) => {
     const sess = sessionUser(req);
-    if (sess) { delete db.sessions[sess.token]; save(); }
+    if (sess) { delete db.sessions[sess.token]; await save(); }
     sendJson(res, 200, { ok: true }, { 'Set-Cookie': 'session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0' });
   },
 
@@ -225,7 +292,7 @@ const routes = {
     u.balanceCents -= sp.priceCents;
     u.trees.push({ id: db.nextTreeId++, species: sp.id, plantedAt: now(), lastCollectAt: now() });
     recordCommission(u, 'purchase', sp.name, sp.priceCents);
-    save();
+    await save();
     sendJson(res, 200, publicState(sess));
   },
 
@@ -244,13 +311,13 @@ const routes = {
       }
     }
     sess.user.coins += gained;
-    save();
+    await save();
     const state = publicState(sess);
     state.collectedCoins = gained;
     sendJson(res, 200, state);
   },
 
-  'POST /api/cashout': (req, res) => {
+  'POST /api/cashout': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
     const dollars = Math.floor(sess.user.coins / 10);
@@ -258,7 +325,7 @@ const routes = {
     sess.user.coins -= dollars * 10;
     const commissionCents = recordCommission(sess.user, 'cashout', 'Coins cash-out', grossCents);
     sess.user.balanceCents += grossCents - commissionCents;
-    save();
+    await save();
     const state = publicState(sess);
     state.cashedOutCents = grossCents - commissionCents; // net amount the player received
     state.cashOutGrossCents = grossCents;
@@ -277,7 +344,7 @@ const routes = {
     const refundCents = Math.floor(sp.priceCents / 2);
     const commissionCents = recordCommission(sess.user, 'sellback', sp.name, refundCents);
     sess.user.balanceCents += refundCents - commissionCents;
-    save();
+    await save();
     const state = publicState(sess);
     state.soldCents = refundCents - commissionCents; // net amount the player received
     state.sellRefundCents = refundCents;
@@ -285,14 +352,14 @@ const routes = {
     sendJson(res, 200, state);
   },
 
-  'POST /api/owner/grab': (req, res) => {
+  'POST /api/owner/grab': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
     const amount = db.commission.pendingCents;
     db.commission.pendingCents = 0;
     db.commission.collectedCents += amount;
     sess.user.balanceCents += amount;
-    save();
+    await save();
     const state = publicState(sess);
     state.grabbedCents = amount;
     sendJson(res, 200, state);
@@ -305,7 +372,7 @@ const routes = {
     if (typeof ratePercent !== 'number' || ratePercent < 0 || ratePercent > 50)
       return sendJson(res, 400, { error: 'Rate must be between 0 and 50%.' });
     db.commission.ratePercent = ratePercent;
-    save();
+    await save();
     sendJson(res, 200, publicState(sess));
   },
 };
@@ -330,4 +397,14 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`Buy a Tree running on port ${PORT}, data file: ${DATA_FILE}`));
+(async () => {
+  try {
+    await loadDb();
+  } catch (err) {
+    // Never start empty over existing data: exit so the host restarts us.
+    console.error('Failed to load game state:', err.message);
+    process.exit(1);
+  }
+  server.listen(PORT, () => console.log(
+    `Buy a Tree running on port ${PORT}, storage: ${USE_REDIS ? 'Upstash Redis' : DATA_FILE}`));
+})();

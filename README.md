@@ -3,10 +3,12 @@
 Beta orchard game with real player accounts and automatic owner commission.
 Fake money only. Players start with $1,000, buy trees, collect fruit coins
 every real hour, and cash out 10 coins = $1. The owner earns 10% commission
-on every tree players buy — recorded automatically at purchase time.
+on tree purchases, coin cash-outs, and tree sell-backs — recorded automatically.
 
 Single Node.js app, **standard library only** (no npm dependencies, nothing
-to install). Data persists to `data.json` next to `server.js`.
+to install). Game state persists to **Upstash Redis** when configured
+(recommended — survives host restarts/redeploys), otherwise to a local
+`data.json` file.
 
 ## Run locally
 
@@ -15,14 +17,15 @@ node server.js
 # open http://localhost:3000
 ```
 
-Optional env vars: `PORT` (default 3000), `OWNER_CODE`, `DATA_FILE`.
+Optional env vars: `PORT` (default 3000), `OWNER_CODE`, `DATA_FILE`,
+`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (see Persistence).
 
 ## Claim the owner dashboard (do this first!)
 
 1. Open the site, tap **Register**.
 2. Pick your username and password.
-3. In the **Owner code** field enter your owner code
-   (default `ORCHARD-9AF231`, or whatever you set in the `OWNER_CODE` env var).
+3. In the **Owner code** field enter the secret code you set in the
+   `OWNER_CODE` env var on your host. Never commit that code to the repo.
 4. You're the owner: you get the dashboard with all players, pending
    commission + Grab button, commission by player, and the full ledger.
    Only one owner account can ever be created, so register yours before
@@ -39,7 +42,8 @@ Optional env vars: `PORT` (default 3000), `OWNER_CODE`, `DATA_FILE`.
    - **Start command:** `node server.js`
    - **Instance type:** Free
 4. Environment variables:
-   - `OWNER_CODE` = your secret owner code (pick your own, don't reuse the default)
+   - `OWNER_CODE` = your secret owner code (pick your own; there is no default)
+   - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (see Persistence)
    - `PORT` is set automatically by Render — don't set it yourself.
 5. Deploy. Render gives you a public URL like `https://buy-a-tree.onrender.com`.
    Open it, register your owner account first (above), then send the link to players.
@@ -47,18 +51,33 @@ Optional env vars: `PORT` (default 3000), `OWNER_CODE`, `DATA_FILE`.
 Same recipe works on Railway / Fly.io / any Node host: start command
 `node server.js`, set `OWNER_CODE`.
 
-### ⚠️ Persistence warning (important)
+### Persistence (important — read before sharing the link)
 
-The game saves accounts/orchards/commission to a JSON file (`data.json`).
-**Free-tier filesystems are usually wiped on every deploy/restart**, which
-would erase all players. To keep data permanently on Render:
+**Free-tier filesystems are wiped on every deploy/restart.** If the game
+saves to a local file, all accounts/orchards/commission disappear whenever
+the host restarts the service. The free fix is an external database:
 
-- Add a **Persistent Disk** to the service (paid plans), mount it e.g. at
-  `/data`, and set env var `DATA_FILE=/data/data.json`.
-- Or accept resets while it's a beta with friends — just know accounts
-  disappear when the service restarts/redeploys. (Free Render services also
-  sleep after inactivity and wake on the next visit; fruit keeps growing
-  by real clock time either way.)
+**Upstash Redis (free tier, recommended):**
+
+1. Create a free account at [upstash.com](https://upstash.com) and create a
+   **Redis** database (any region; the free plan is plenty for this game).
+2. On the database page, copy the **REST URL** and **REST Token**
+   (shown under "REST API").
+3. On your host (e.g. Render → your service → Environment), set:
+   - `UPSTASH_REDIS_REST_URL` = the REST URL (starts with `https://`)
+   - `UPSTASH_REDIS_REST_TOKEN` = the REST token
+4. Redeploy/restart. The startup log should say `storage: Upstash Redis`.
+
+With those two env vars set, the whole game state lives in Redis under one
+key (`buyatree:state`), every change is written before the player gets a
+response, and **accounts survive restarts, redeploys, and free-tier
+sleep/wake**. If Redis is unreachable at startup the server exits (so the
+host restarts it) instead of starting empty over your data.
+
+Without the env vars the game falls back to a local `data.json` file
+(override path with `DATA_FILE`) — fine for local development, but on a
+free host it will reset. (Alternative on paid plans: attach a persistent
+disk and set `DATA_FILE` to a path on it.)
 
 ## Game rules
 
@@ -74,7 +93,7 @@ would erase all players. To keep data permanently on Render:
 
 - Fruit ripens once per real hour per tree and stacks while you're away. No time-skip.
 - Cash out: 10 coins = $1. Sell a tree back for half price.
-- Owner commission: 10% of every non-owner purchase (owner can change 0–50%
+- Owner commission: 10% of every non-owner tree purchase, coin cash-out, and tree sell-back (owner can change 0–50%
   in the dashboard), pending until the owner grabs it into their balance.
 
 ## Security notes
