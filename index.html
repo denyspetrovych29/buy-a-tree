@@ -2357,7 +2357,9 @@ function sparklineSvg(history, up) {
   return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${coords}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 function renderMarket() {
-  const market = (state && state.market) || [];
+  // 🔫 CS2 trees never show in the trading market (server already excludes
+  // them; this is a belt-and-braces guard for list + ticker + charts).
+  const market = ((state && state.market) || []).filter(m => !m.cs2);
   setHtml('market-ticker', market.filter(m => m.inShop).map(m =>
     `<span>${m.emoji} <b>${money(m.priceCents)}</b> ${chgHtml(m.change24hPct)}</span>`).join(''));
   setHtml('market-list', market.length ? market.map(m => `
@@ -3017,8 +3019,15 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.20-5';
+const APP_VERSION = '2026.12.20-6';
 const CHANGELOG = [
+  {
+    version: '2026.12.20-6',
+    title: 'Market fix update',
+    items: [
+      '🔫 <b>Fix:</b> CS2 trees (Knife, Agents, Galil, AWP, AK-47) no longer appear in the trading market, price ticker or charts — they were made for one specific player.',
+    ],
+  },
   {
     version: '2026.12.20-5',
     title: 'Limit orders update',

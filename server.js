@@ -77,9 +77,11 @@ const SPECIAL_CATALOG = [
 ];
 for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
 // 🔫 CS2 species were made for one specific user (Artemthakilla123): they
-// can never be player-traded or put in limit orders. They stay in the
-// orchard, market charts and roulette prizes, and sell-back to the game
-// is still allowed.
+// can never be player-traded or put in limit orders, and they are hidden
+// from the trading market display (market list, ticker, charts) for
+// everyone, owner included. They stay in the orchard and roulette prizes,
+// internal price tracking continues for sell-back value, and sell-back to
+// the game is still allowed.
 const CS2_SPECIES_IDS = new Set([
   'galil-gun-tree', 'knife-tree', 'agents-tree', 'awp-tree', 'ak47-tree',
 ]);
@@ -303,7 +305,10 @@ function applyMarketReversion() {
 function marketState() {
   ensureMarket();
   const dayAgo = now() - DAY;
-  return ALL_SPECIES.map(sp => {
+  // 🔫 CS2 species are never exposed in the trading market (owner too —
+  // identical view). Internal tracking in db.market continues untouched
+  // so sell-back value still follows the live price.
+  return ALL_SPECIES.filter(sp => !isCs2Species(sp.id)).map(sp => {
     const m = db.market.species[sp.id];
     const vol = m.volume.filter(v => v.at > dayAgo);
     return {
