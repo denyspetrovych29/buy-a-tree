@@ -5,159 +5,272 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Buy a Tree 🌳</title>
 <style>
+  :root{
+    --bg:#050807; --panel:rgba(16,26,18,.88); --panel2:rgba(10,18,12,.92);
+    --lime:#a3e635; --lime2:#84cc16; --emerald:#34d399; --gold:#fbbf24;
+    --text:#f4fff0; --muted:#a7c4a0; --line:rgba(163,230,53,.28);
+    --glow:0 0 18px rgba(163,230,53,.35),0 0 42px rgba(132,204,22,.14);
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html{scroll-behavior:smooth}
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: linear-gradient(180deg, #0b2e1a 0%, #123d24 60%, #0e331f 100%);
-    color: #eaf7ee; min-height: 100vh; padding: 16px;
+    background:
+      radial-gradient(900px 520px at 85% -10%, rgba(163,230,53,.20), transparent 60%),
+      radial-gradient(760px 520px at -10% 30%, rgba(52,211,153,.14), transparent 60%),
+      linear-gradient(180deg,#050807 0%,#07120a 55%,#030604 100%);
+    color: var(--text); min-height: 100vh; padding: 16px; overflow-x:hidden;
   }
-  .wrap { max-width: 720px; margin: 0 auto; }
-  header { text-align: center; padding: 18px 0 8px; }
-  header h1 { font-size: 2.2rem; }
-  header p { color: #a8d8b9; margin-top: 4px; }
+  /* slow drifting lime aurora + faint futuristic grid (transform/opacity only) */
+  body::before{
+    content:""; position:fixed; inset:-30%; z-index:-2; pointer-events:none;
+    background:
+      radial-gradient(420px 300px at 25% 30%, rgba(163,230,53,.16), transparent 65%),
+      radial-gradient(520px 360px at 78% 68%, rgba(52,211,153,.13), transparent 65%),
+      radial-gradient(300px 240px at 60% 15%, rgba(132,204,22,.10), transparent 65%);
+    animation: aurora 22s ease-in-out infinite alternate;
+    will-change: transform, opacity;
+  }
+  body::after{
+    content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+    background:
+      linear-gradient(rgba(163,230,53,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(163,230,53,.045) 1px, transparent 1px);
+    background-size:44px 44px;
+    -webkit-mask-image:linear-gradient(180deg,black,transparent 78%);
+            mask-image:linear-gradient(180deg,black,transparent 78%);
+  }
+  @keyframes aurora{from{transform:translate3d(-2%,-1%,0) scale(1);opacity:.75}
+                    to{transform:translate3d(2.5%,2%,0) scale(1.08);opacity:1}}
+  @keyframes panelIn{from{opacity:0;transform:translateY(14px) scale(.992)}
+                     to{opacity:1;transform:translateY(0) scale(1)}}
+  @keyframes popIn{0%{opacity:0;transform:scale(.92) translateY(10px)}
+                   70%{opacity:1;transform:scale(1.015) translateY(0)}
+                   100%{opacity:1;transform:scale(1) translateY(0)}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes glowPulse{0%,100%{box-shadow:0 0 12px rgba(163,230,53,.28),0 0 30px rgba(132,204,22,.10)}
+                       50%{box-shadow:0 0 22px rgba(163,230,53,.5),0 0 52px rgba(132,204,22,.2)}}
+  @keyframes sparkle{0%,100%{opacity:.25;transform:scale(.8) rotate(0deg)}
+                     50%{opacity:1;transform:scale(1.25) rotate(24deg)}}
+  @keyframes prizeBurst{0%{opacity:0;transform:scale(.7)}
+                        55%{opacity:1;transform:scale(1.12)}
+                        100%{opacity:1;transform:scale(1)}}
+  @keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  .wrap { max-width: 720px; margin: 0 auto; position:relative; }
+  header { text-align: center; padding: 18px 0 8px; animation:panelIn .45s ease both; }
+  header h1 {
+    font-size: 2.3rem; letter-spacing:.01em;
+    background:linear-gradient(92deg,#fff 10%,var(--lime) 55%,var(--emerald) 95%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 14px rgba(163,230,53,.35));
+  }
+  header p { color: var(--muted); margin-top: 4px; }
   .card {
-    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
-    border-radius: 16px; padding: 18px; margin: 14px 0;
+    background: linear-gradient(165deg, rgba(163,230,53,.07), rgba(255,255,255,.025) 45%), var(--panel);
+    border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 14px 0;
+    box-shadow: 0 10px 34px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
   }
-  .card.owner { border-color: #e8b93c; }
+  .card.owner { border-color: rgba(251,191,36,.65); box-shadow:0 0 20px rgba(251,191,36,.16),0 10px 34px rgba(0,0,0,.5); }
   .card.promo {
-    border: 2px solid #e1306c;
-    background: linear-gradient(135deg, rgba(240,148,51,.22), rgba(225,48,108,.22), rgba(88,81,219,.22));
-    text-align: center;
+    border: 2px solid rgba(225,48,108,.8); text-align: center;
+    background: linear-gradient(135deg, rgba(240,148,51,.20), rgba(225,48,108,.20), rgba(88,81,219,.20)), var(--panel2);
+    box-shadow:0 0 22px rgba(225,48,108,.25),0 10px 34px rgba(0,0,0,.5);
   }
   .card.promo h2 { font-size: 1.35rem; }
   .card.promo .promo-btn {
-    display: inline-block; text-decoration: none; border-radius: 10px;
+    display: inline-block; text-decoration: none; border-radius: 12px;
     padding: 13px 22px; font-size: 1.05rem; font-weight: 700; color: #fff;
     background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+    box-shadow:0 6px 20px rgba(220,39,67,.4);
+    transition:transform .15s ease, box-shadow .15s ease;
   }
+  .card.promo .promo-btn:hover,.card.promo .promo-btn:active{transform:scale(1.04);box-shadow:0 8px 26px rgba(220,39,67,.55)}
   button.skip { background: #e1306c; color: #fff; }
   .wheel-wrap { position: relative; width: 240px; height: 240px; margin: 14px auto; }
+  .wheel-wrap::before{
+    content:""; position:absolute; inset:-14px; border-radius:50%;
+    background:radial-gradient(circle, rgba(163,230,53,.28), transparent 68%);
+    animation:glowPulse 2.6s ease-in-out infinite; pointer-events:none;
+  }
   .wheel {
     width: 240px; height: 240px; border-radius: 50%;
-    border: 6px solid #e8b93c; position: relative;
+    border: 6px solid var(--lime); position: relative;
+    box-shadow: var(--glow), inset 0 0 34px rgba(0,0,0,.55);
     transition: transform 4s cubic-bezier(.12,.8,.08,1);
     background: conic-gradient(
-      #c0392b 0deg 72deg, #1e8449 72deg 144deg, #b7950b 144deg 216deg,
-      #7d3c98 216deg 288deg, #2471a3 288deg 360deg);
+      #365314 0deg 72deg, #166534 72deg 144deg, #713f12 144deg 216deg,
+      #3b0764 216deg 288deg, #0c4a6e 288deg 360deg);
   }
   .wheel .seg {
     position: absolute; left: 50%; top: 50%; font-size: 1.7rem;
-    transform-origin: 0 0;
+    transform-origin: 0 0; filter:drop-shadow(0 2px 6px rgba(0,0,0,.7));
   }
   .wheel-pointer {
-    position: absolute; left: 50%; top: -8px; transform: translateX(-50%);
-    font-size: 1.6rem; z-index: 2; text-shadow: 0 2px 4px rgba(0,0,0,.6);
+    position: absolute; left: 50%; top: -10px; transform: translateX(-50%);
+    font-size: 1.6rem; z-index: 2; color:var(--lime);
+    text-shadow: 0 0 12px rgba(163,230,53,.9), 0 2px 4px rgba(0,0,0,.6);
   }
   .wheel-center {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
-    background: #0e331f; border: 3px solid #e8b93c; border-radius: 50%;
+    background: #07120a; border: 3px solid var(--lime); border-radius: 50%;
     width: 58px; height: 58px; display: flex; align-items: center;
     justify-content: center; font-size: 1.7rem; z-index: 2;
+    box-shadow:var(--glow);
   }
   .prize-list { text-align: left; max-width: 320px; margin: 10px auto; }
   .prize-list li { margin: 4px 0 4px 18px; }
+  .prize-pop{animation:prizeBurst .55s cubic-bezier(.2,1.4,.4,1) both;
+             color:var(--lime); text-shadow:0 0 16px rgba(163,230,53,.65)}
   h2 { font-size: 1.25rem; margin-bottom: 12px; }
-  label { display: block; font-size: .85rem; color: #a8d8b9; margin: 10px 0 4px; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
   input {
-    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2);
-    background: rgba(0,0,0,.25); color: #fff; font-size: 1rem;
+    width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgba(0,0,0,.45); color: #fff; font-size: 1rem; outline:none;
+    transition:border-color .15s ease, box-shadow .15s ease;
   }
+  input:focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(163,230,53,.22)}
   button {
-    border: 0; border-radius: 10px; padding: 12px 18px; font-size: 1rem; font-weight: 600;
-    cursor: pointer; background: #2fbf71; color: #06240f;
+    border: 0; border-radius: 12px; padding: 12px 18px; font-size: 1rem; font-weight: 700;
+    cursor: pointer; color: #0a1a05;
+    background: linear-gradient(135deg,#d9f99d,var(--lime) 45%,var(--lime2));
+    box-shadow:0 5px 18px rgba(132,204,22,.35), inset 0 1px 0 rgba(255,255,255,.55);
+    transition:transform .14s ease, box-shadow .14s ease, opacity .14s ease;
+    -webkit-tap-highlight-color:transparent;
   }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  button.gold { background: #e8b93c; color: #3a2a00; }
-  button.ghost { background: rgba(255,255,255,.12); color: #eaf7ee; }
+  button:hover:not(:disabled){transform:translateY(-1px) scale(1.02);box-shadow:0 8px 24px rgba(132,204,22,.5)}
+  button:active:not(:disabled){transform:scale(.97)}
+  button:disabled { opacity: .42; cursor: not-allowed; box-shadow:none; }
+  button.gold { background: linear-gradient(135deg,#fde68a,var(--gold) 55%,#d97706); color: #3a2a00;
+                box-shadow:0 5px 18px rgba(251,191,36,.35); }
+  button.ghost { background: rgba(163,230,53,.10); color: #e9ffd2;
+                 border:1px solid var(--line); box-shadow:none; }
   button.small { padding: 8px 12px; font-size: .9rem; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .row > * { flex: 1; }
   .tabs { display: flex; gap: 8px; margin-bottom: 6px; }
-  .tabs button { flex: 1; background: rgba(255,255,255,.1); color: #cfe9d8; }
-  .tabs button.active { background: #2fbf71; color: #06240f; }
+  .tabs button { flex: 1; background: rgba(255,255,255,.07); color: #d7e8cf; box-shadow:none;
+                 border:1px solid rgba(163,230,53,.2); }
+  .tabs button.active { background: linear-gradient(135deg,#d9f99d,var(--lime) 50%,var(--lime2));
+                        color: #0a1a05; box-shadow:var(--glow); }
   .wallet { display: flex; gap: 10px; }
   .wallet .box {
-    flex: 1; background: rgba(0,0,0,.25); border-radius: 12px; padding: 12px; text-align: center;
+    flex: 1; border-radius: 14px; padding: 12px; text-align: center;
+    background: linear-gradient(170deg, rgba(163,230,53,.10), rgba(0,0,0,.35));
+    border:1px solid var(--line);
   }
-  .wallet .big { font-size: 1.5rem; font-weight: 700; }
-  .wallet .lbl { font-size: .8rem; color: #a8d8b9; }
+  .wallet .big { font-size: 1.5rem; font-weight: 800; }
+  .wallet .lbl { font-size: .8rem; color: var(--muted); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .tree {
-    background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.1);
-    border-radius: 14px; padding: 14px; text-align: center;
+    position:relative; border-radius: 16px; padding: 14px; text-align: center;
+    background: linear-gradient(170deg, rgba(163,230,53,.08), rgba(0,0,0,.38));
+    border: 1px solid rgba(163,230,53,.22);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    transition:transform .16s ease, border-color .16s ease, box-shadow .16s ease;
   }
-  .tree .emoji { font-size: 2.4rem; }
+  .tree:hover{transform:translateY(-2px);border-color:rgba(163,230,53,.55);
+              box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 16px rgba(163,230,53,.22)}
+  .tree .emoji { font-size: 2.4rem; display:inline-block;
+                 filter:drop-shadow(0 0 10px rgba(163,230,53,.45));
+                 animation:floatY 4.5s ease-in-out infinite; }
+  .tree.ripe{border-color:var(--lime);box-shadow:var(--glow)}
+  .tree.ripe::after{content:"✨";position:absolute;top:8px;right:10px;font-size:1rem;
+                    animation:sparkle 1.4s ease-in-out infinite;pointer-events:none}
   .tree .name { font-weight: 700; margin: 6px 0 2px; }
-  .tree .meta { font-size: .85rem; color: #a8d8b9; margin-bottom: 10px; }
+  .tree .meta { font-size: .85rem; color: var(--muted); margin-bottom: 10px; }
   .tree button { width: 100%; }
-  .err { color: #ffb3b3; margin-top: 10px; min-height: 1.2em; }
-  .msg { color: #9be7bb; margin-top: 10px; min-height: 1.2em; }
+  .err { color: #fca5a5; margin-top: 10px; min-height: 1.2em; }
+  .msg { color: #bef264; margin-top: 10px; min-height: 1.2em; }
   table { width: 100%; border-collapse: collapse; font-size: .92rem; }
-  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid rgba(255,255,255,.1); }
-  th { color: #a8d8b9; font-weight: 600; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid rgba(163,230,53,.14); }
+  th { color: var(--muted); font-weight: 600; }
   .badge {
-    background: #e8b93c; color: #3a2a00; font-size: .7rem; font-weight: 800;
-    border-radius: 6px; padding: 2px 6px; vertical-align: middle;
+    background: linear-gradient(135deg,#fde68a,var(--gold)); color: #3a2a00;
+    font-size: .7rem; font-weight: 800; border-radius: 6px; padding: 2px 6px; vertical-align: middle;
+    box-shadow:0 0 10px rgba(251,191,36,.45);
   }
-  .pending { font-size: 2rem; font-weight: 800; }
-  .muted { color: #a8d8b9; font-size: .9rem; }
+  .pending { font-size: 2rem; font-weight: 800; color:var(--gold);
+             text-shadow:0 0 18px rgba(251,191,36,.45); }
+  .muted { color: var(--muted); font-size: .9rem; }
   .hidden { display: none; }
   .event-banner {
-    text-align: center; border: 2px solid #e8b93c; border-radius: 16px;
+    text-align: center; border: 2px solid rgba(163,230,53,.7); border-radius: 18px;
     padding: 14px; margin: 14px 0;
-    background: linear-gradient(160deg, rgba(180,30,40,.45), rgba(20,90,50,.45));
+    background:
+      radial-gradient(420px 140px at 50% 0%, rgba(163,230,53,.22), transparent 70%),
+      linear-gradient(160deg, rgba(127,29,29,.5), rgba(5,46,22,.55));
+    animation:glowPulse 3.2s ease-in-out infinite;
   }
   .event-banner .title { font-size: 1.3rem; font-weight: 800; }
-  .event-banner .count { font-size: 1.6rem; font-weight: 800; letter-spacing: .04em; margin-top: 4px; }
-  .event-banner .sub { color: #cfe9d8; font-size: .9rem; }
+  .event-banner .count {
+    font-size: 1.7rem; font-weight: 800; letter-spacing: .06em; margin-top: 4px;
+    color:var(--lime); text-shadow:0 0 16px rgba(163,230,53,.75);
+    font-variant-numeric:tabular-nums;
+  }
+  .event-banner .sub { color: #d7e8cf; font-size: .9rem; }
   #audio-toggle {
     position: fixed; right: 14px; bottom: 14px; z-index: 50;
     width: 52px; height: 52px; border-radius: 50%; font-size: 1.4rem;
-    background: rgba(14,51,31,.92); border: 2px solid #e8b93c; color: #fff;
+    background: rgba(7,18,10,.94); border: 2px solid var(--lime); color: #fff;
     display: flex; align-items: center; justify-content: center; padding: 0;
+    box-shadow:var(--glow);
   }
   .wheel-icons { display: flex; gap: 10px; justify-content: center; margin: 12px 0; }
   .wheel-icon {
-    flex: 1; max-width: 150px; padding: 14px 8px; border-radius: 14px;
-    background: rgba(0,0,0,.25); color: #eaf7ee; border: 2px solid rgba(255,255,255,.15);
+    flex: 1; max-width: 150px; padding: 14px 8px; border-radius: 16px;
+    background: linear-gradient(170deg, rgba(163,230,53,.08), rgba(0,0,0,.4));
+    color: var(--text); border: 2px solid rgba(163,230,53,.22); box-shadow:none;
   }
-  .wheel-icon .ico { font-size: 2.2rem; display: block; }
+  .wheel-icon .ico { font-size: 2.2rem; display: block;
+                     filter:drop-shadow(0 0 10px rgba(163,230,53,.4)); }
   .wheel-icon .nm { font-weight: 700; display: block; margin-top: 4px; }
-  .wheel-icon .pr { color: #a8d8b9; font-size: .9rem; }
-  .wheel-icon.active { border-color: #e8b93c; background: rgba(232,185,60,.16); }
-  .card.wheels { border: 2px solid #e8b93c; text-align: center;
-    background: linear-gradient(160deg, rgba(60,40,120,.35), rgba(20,90,50,.35)); }
-  .tier-spin { background: #c0392b; color: #fff; font-size: 1.15rem; padding: 14px 28px; }
+  .wheel-icon .pr { color: var(--muted); font-size: .9rem; }
+  .wheel-icon.active { border-color: var(--lime); background: rgba(163,230,53,.16);
+                       box-shadow:var(--glow); transform:translateY(-2px); }
+  .card.wheels { border: 2px solid rgba(163,230,53,.6); text-align: center;
+    background:
+      radial-gradient(520px 240px at 50% 0%, rgba(163,230,53,.16), transparent 70%),
+      linear-gradient(160deg, rgba(46,16,101,.4), rgba(5,46,22,.45)), var(--panel2); }
+  .tier-spin { background: linear-gradient(135deg,#fda4af,#e11d48 55%,#9f1239); color: #fff;
+               font-size: 1.15rem; padding: 14px 28px;
+               box-shadow:0 6px 22px rgba(225,29,72,.45); }
   .game-tabs {
     display: flex; gap: 8px; position: sticky; top: 0; z-index: 40;
     padding: 10px 0; margin-top: 6px;
-    background: linear-gradient(180deg, #0b2e1a, #0d3520);
+    background: linear-gradient(180deg, rgba(5,8,7,.97), rgba(7,18,10,.94));
   }
   .game-tabs button {
     flex: 1; padding: 12px 4px; border-radius: 999px; font-size: .98rem;
-    background: rgba(255,255,255,.1); color: #cfe9d8;
-    border: 2px solid rgba(255,255,255,.14); white-space: nowrap;
+    background: rgba(255,255,255,.06); color: #d7e8cf;
+    border: 2px solid rgba(163,230,53,.22); white-space: nowrap; box-shadow:none;
   }
-  .game-tabs button.active { background: #2fbf71; color: #06240f; border-color: #2fbf71; }
+  .game-tabs button.active {
+    background: linear-gradient(135deg,#d9f99d,var(--lime) 50%,var(--lime2));
+    color: #0a1a05; border-color: var(--lime); box-shadow:var(--glow);
+  }
   .tab-panel.hidden { display: none; }
+  .tab-panel:not(.hidden){animation:panelIn .26s ease both}
   #menu-btn {
     position: fixed; right: 14px; top: 14px; z-index: 60;
     width: 52px; height: 52px; border-radius: 50%; font-size: 1.35rem;
-    background: rgba(14,51,31,.94); border: 2px solid #2fbf71; color: #fff;
+    background: rgba(7,18,10,.94); border: 2px solid var(--lime); color: #fff;
     display: flex; align-items: center; justify-content: center; padding: 0;
+    box-shadow:var(--glow);
   }
   #menu-overlay {
-    position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.62);
+    position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.72);
     display: flex; align-items: flex-start; justify-content: center;
     padding: 14px; overflow-y: auto;
   }
   #menu-overlay.hidden { display: none; }
+  #menu-overlay:not(.hidden){animation:fadeIn .2s ease both}
   .menu-panel {
-    background: #123d24; border: 1px solid rgba(255,255,255,.18);
-    border-radius: 18px; max-width: 640px; width: 100%;
-    padding: 20px; margin: auto 0; position: relative;
+    background: linear-gradient(170deg, rgba(163,230,53,.08), rgba(255,255,255,.02) 40%), #0a140c;
+    border: 1px solid rgba(163,230,53,.45); border-radius: 20px;
+    max-width: 640px; width: 100%; padding: 20px; margin: auto 0; position: relative;
+    box-shadow:0 24px 60px rgba(0,0,0,.65), var(--glow);
   }
+  #menu-overlay:not(.hidden) .menu-panel{animation:popIn .28s cubic-bezier(.2,1.3,.4,1) both}
   .menu-panel h2 { margin-top: 18px; }
   .menu-panel h2:first-of-type { margin-top: 4px; }
   .menu-panel ul { margin: 6px 0 6px 20px; }
@@ -166,20 +279,25 @@
   #menu-close {
     position: absolute; right: 12px; top: 12px; width: 40px; height: 40px;
     border-radius: 50%; padding: 0; font-size: 1.1rem;
-    background: rgba(255,255,255,.12); color: #eaf7ee;
+    background: rgba(163,230,53,.12); color: #e9ffd2; border:1px solid var(--line); box-shadow:none;
   }
   .menu-panel textarea {
-    width: 100%; min-height: 110px; padding: 12px; border-radius: 10px;
-    border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25);
-    color: #fff; font-size: 1rem; font-family: inherit; resize: vertical;
+    width: 100%; min-height: 110px; padding: 12px; border-radius: 12px;
+    border: 1px solid var(--line); background: rgba(0,0,0,.45);
+    color: #fff; font-size: 1rem; font-family: inherit; resize: vertical; outline:none;
   }
+  .menu-panel textarea:focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(163,230,53,.22)}
   .msg-item {
-    background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.1);
-    border-radius: 12px; padding: 12px; margin: 10px 0;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(163,230,53,.2);
+    border-radius: 14px; padding: 12px; margin: 10px 0;
   }
-  .msg-item.unread { border-color: #e8b93c; }
+  .msg-item.unread { border-color: rgba(251,191,36,.7); box-shadow:0 0 14px rgba(251,191,36,.18); }
   .msg-item .msg-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .msg-item .msg-text { margin-top: 8px; white-space: pre-wrap; word-break: break-word; line-height: 1.45; }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none !important;transition:none !important}
+    html{scroll-behavior:auto}
+  }
 </style>
 </head>
 <body>
@@ -501,7 +619,7 @@ function render() {
   setHtml('orchard', me.trees.map(t => {
     const sellNet = t.sellCents - Math.round(t.sellCents * feeRate / 100);
     return `
-    <div class="tree">
+    <div class="tree${t.ripeCoins > 0 ? ' ripe' : '' }">
       <div class="emoji">${t.emoji}</div>
       <div class="name">${esc(t.name)}</div>
       <div class="meta">${t.coinsPerHour} coins/hr<br>
@@ -566,7 +684,7 @@ function render() {
 }
 
 
-// ---------- audio: lofi hip-hop background music + roulette sounds (WebAudio, no files) ----------
+// ---------- audio: deep/chill house background music + roulette sounds (WebAudio, no files) ----------
 let audioCtx = null, masterGain = null, musicTimer = null;
 let soundOn = localStorage.getItem('bat-sound') !== 'off';
 function updateAudioToggle() { $('audio-toggle').textContent = soundOn ? '🔊' : '🔇'; }
@@ -584,19 +702,19 @@ function ensureAudio() {
   if (!musicTimer) startMusic();
   return audioCtx;
 }
-// Lofi hip-hop loop: ~75 BPM boom-bap drums, jazzy Rhodes chords
-// (Fmaj7 – Em7 – Dm7 – Cmaj7), warm bass, vinyl crackle. All synthesized.
-const LOFI = {
-  bpm: 75,
-  // [root, chord tones...] per bar
+// Deep/chill house loop: ~115 BPM (not fast), soft four-on-the-floor kick,
+// warm offbeat hats, smooth bassline, jazzy deep chord stabs + airy pad.
+// Original synthesized progression Am9 – Fmaj9 – Cmaj9 – G9. No samples.
+const HOUSE = {
+  bpm: 115,
   bars: [
-    { bass: 87.31,  chord: [174.61, 220.00, 261.63, 329.63] }, // Fmaj7
-    { bass: 82.41,  chord: [164.81, 196.00, 246.94, 293.66] }, // Em7
-    { bass: 73.42,  chord: [146.83, 174.61, 220.00, 261.63] }, // Dm7
-    { bass: 65.41,  chord: [130.81, 164.81, 196.00, 246.94] }, // Cmaj7
+    { bass: 55.00,  chord: [220.00, 261.63, 329.63, 493.88] }, // Am9
+    { bass: 43.65,  chord: [174.61, 220.00, 261.63, 392.00] }, // Fmaj9
+    { bass: 65.41,  chord: [196.00, 246.94, 293.66, 329.63] }, // Cmaj9 (G B D E)
+    { bass: 49.00,  chord: [196.00, 246.94, 293.66, 440.00] }, // G9
   ],
 };
-let musicGain = null, noiseBuffer = null, lofiStep = 0, nextStepAt = 0;
+let musicGain = null, noiseBuffer = null, houseStep = 0, nextStepAt = 0;
 function getNoise() {
   if (!noiseBuffer) {
     noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
@@ -605,107 +723,121 @@ function getNoise() {
   }
   return noiseBuffer;
 }
-function noiseHit(at, dur, gain, filterType, freq) {
+function noiseHit(at, dur, gain, filterType, freq, q) {
   const src = audioCtx.createBufferSource(); src.buffer = getNoise();
   src.loop = true;
   const f = audioCtx.createBiquadFilter(); f.type = filterType; f.frequency.value = freq;
+  if (q) f.Q.value = q;
   const g = audioCtx.createGain();
   g.gain.setValueAtTime(gain, at);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   src.connect(f); f.connect(g); g.connect(musicGain);
   src.start(at, Math.random()); src.stop(at + dur + 0.05);
 }
-function kick(at) {
+function houseKick(at) { // soft, round four-on-the-floor
   const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
   osc.type = 'sine';
-  osc.frequency.setValueAtTime(130, at);
-  osc.frequency.exponentialRampToValueAtTime(42, at + 0.12);
-  g.gain.setValueAtTime(0.32, at);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.24);
+  osc.frequency.setValueAtTime(118, at);
+  osc.frequency.exponentialRampToValueAtTime(44, at + 0.11);
+  g.gain.setValueAtTime(0.30, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.26);
   osc.connect(g); g.connect(musicGain);
-  osc.start(at); osc.stop(at + 0.26);
+  osc.start(at); osc.stop(at + 0.28);
 }
-function snare(at) { // soft, brushed
-  noiseHit(at, 0.14, 0.10, 'bandpass', 1900);
-  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-  osc.type = 'triangle'; osc.frequency.value = 185;
-  g.gain.setValueAtTime(0.05, at);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
-  osc.connect(g); g.connect(musicGain);
-  osc.start(at); osc.stop(at + 0.1);
+function houseClap(at) { // gentle layered clap on 2 & 4
+  for (const off of [0, 0.012, 0.024]) noiseHit(at + off, 0.11, 0.045, 'bandpass', 1500, 1.1);
+  noiseHit(at + 0.03, 0.2, 0.03, 'bandpass', 1300, 0.9);
 }
-function hat(at, accent) { noiseHit(at, 0.045, accent ? 0.045 : 0.025, 'highpass', 7500); }
-function rhodes(freq, at, dur, gain) {
-  // Rhodes-ish: sine + soft harmonic through a mellow lowpass, gentle decay.
-  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
+function houseHat(at, open, accent) {
+  noiseHit(at, open ? 0.24 : 0.05, accent ? 0.05 : 0.028, 'highpass', 7800);
+}
+function chordTone(freq, at, dur, gain, cutoff) {
+  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff;
   const g = audioCtx.createGain();
   g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(gain, at + 0.015);
+  g.gain.linearRampToValueAtTime(gain, at + 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   f.connect(g); g.connect(musicGain);
-  for (const [mult, amt] of [[1, 1], [2, 0.35], [3.01, 0.08]]) {
+  for (const [type, mult, amt] of [['sawtooth', 1, 0.5], ['sine', 1, 1], ['sine', 2, 0.22]]) {
     const osc = audioCtx.createOscillator();
-    osc.type = 'sine'; osc.frequency.value = freq * mult;
+    osc.type = type; osc.frequency.value = freq * mult;
+    osc.detune.value = (Math.random() * 6 - 3);
     const og = audioCtx.createGain(); og.gain.value = amt;
     osc.connect(og); og.connect(f);
     osc.start(at); osc.stop(at + dur + 0.05);
   }
 }
-function bassNote(freq, at, dur) {
-  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
-  osc.type = 'triangle'; osc.frequency.value = freq;
+function padChord(chord, at, dur) { // airy sustained pad under each bar
+  for (const freq of chord) {
+    for (const det of [-6, 6]) {
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 950;
+      osc.type = 'sawtooth'; osc.frequency.value = freq; osc.detune.value = det;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(0.011, at + 0.5);
+      g.gain.setValueAtTime(0.011, at + dur - 0.5);
+      g.gain.linearRampToValueAtTime(0, at + dur);
+      osc.connect(f); f.connect(g); g.connect(musicGain);
+      osc.start(at); osc.stop(at + dur + 0.05);
+    }
+  }
+}
+function houseBass(freq, at, dur) { // smooth rolling bassline
+  const osc = audioCtx.createOscillator(), sub = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520; f.Q.value = 2;
+  osc.type = 'sawtooth'; osc.frequency.value = freq * 2;
+  sub.type = 'sine'; sub.frequency.value = freq;
+  const sg = audioCtx.createGain(); sg.gain.value = 0.8;
   g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(0.16, at + 0.02);
+  g.gain.linearRampToValueAtTime(0.13, at + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  osc.connect(f); f.connect(g); g.connect(musicGain);
+  osc.connect(f); sub.connect(sg); sg.connect(f); f.connect(g); g.connect(musicGain);
   osc.start(at); osc.stop(at + dur + 0.05);
+  sub.start(at); sub.stop(at + dur + 0.05);
 }
 function scheduleStep(step, at) {
-  const bar = LOFI.bars[Math.floor(step / 16) % LOFI.bars.length];
+  const barDur = 60 / HOUSE.bpm * 4;
+  const bar = HOUSE.bars[Math.floor(step / 16) % HOUSE.bars.length];
   const s16 = step % 16;
-  const swing = (s16 % 2 === 1) ? 0.035 : 0; // lazy lofi swing on off-16ths
-  const t = at + swing;
-  // boom-bap pattern (16 steps per bar)
-  if (s16 === 0 || s16 === 7 || s16 === 10) kick(t);
-  if (s16 === 4 || s16 === 12) snare(t);
-  if (s16 % 2 === 0) hat(t, s16 % 4 === 2);
-  if (s16 === 15) hat(t, false);
-  // Rhodes chord on 1, soft stab on the "and of 3"
-  if (s16 === 0) for (const f of bar.chord) rhodes(f, t, 2.6, 0.045);
-  if (s16 === 10) for (const f of bar.chord) rhodes(f, t, 1.2, 0.026);
-  // warm bass line
-  if (s16 === 0) bassNote(bar.bass, t, 1.1);
-  if (s16 === 6) bassNote(bar.bass * 1.5, t, 0.5);
-  if (s16 === 10) bassNote(bar.bass, t, 0.7);
-  if (s16 === 14) bassNote(bar.bass * 2, t, 0.35);
-  // occasional vinyl pop
-  if (Math.random() < 0.06) noiseHit(t, 0.012, 0.05, 'highpass', 3000);
+  if (s16 % 4 === 0) houseKick(at);                       // four-on-the-floor
+  if (s16 === 4 || s16 === 12) houseClap(at);             // beats 2 & 4
+  if (s16 % 4 === 2) houseHat(at, true, true);            // warm offbeat open hats
+  else if (s16 % 2 === 0) houseHat(at, false, false);     // soft closed hats
+  if (s16 === 0) padChord(bar.chord, at, barDur + 0.2);   // airy pad
+  if (s16 === 6 || s16 === 14)                           // jazzy deep stabs
+    for (const fq of bar.chord) chordTone(fq, at, 0.42, 0.032, 1800);
+  if (s16 === 2 || s16 === 6 || s16 === 10 || s16 === 14) // offbeat bass groove
+    houseBass(bar.bass, at, 0.24);
+  if (s16 === 11) houseBass(bar.bass * 1.5, at, 0.18);    // little lift
 }
 function startMusic() {
   if (!musicGain) {
     musicGain = audioCtx.createGain();
-    musicGain.gain.value = 0.55; // keep it calm under the game sounds
+    musicGain.gain.value = 0.5; // low-moderate, calm under game sounds
     musicGain.connect(masterGain);
-    // constant soft vinyl crackle bed
-    const src = audioCtx.createBufferSource(); src.buffer = getNoise(); src.loop = true;
-    const f = audioCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 4500;
-    const g = audioCtx.createGain(); g.gain.value = 0.0035;
-    src.connect(f); f.connect(g); g.connect(musicGain);
-    src.start();
   }
-  const stepDur = 60 / LOFI.bpm / 4; // 16th note at 75 BPM = 0.2s
+  const stepDur = 60 / HOUSE.bpm / 4; // 16th note at 115 BPM ≈ 0.130s
   nextStepAt = audioCtx.currentTime + 0.08;
-  lofiStep = 0;
+  houseStep = 0;
   musicTimer = setInterval(() => {
     if (!soundOn || !audioCtx) return;
     if (nextStepAt < audioCtx.currentTime - 0.3) nextStepAt = audioCtx.currentTime + 0.05;
     while (nextStepAt < audioCtx.currentTime + 0.35) {
-      scheduleStep(lofiStep, nextStepAt);
+      scheduleStep(houseStep, nextStepAt);
       nextStepAt += stepDur;
-      lofiStep++;
+      houseStep++;
     }
-  }, 140);
+  }, 120);
+}
+function softNote(freq, at, dur, gain, type) {
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = type || 'sine'; osc.frequency.value = freq;
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(gain, at + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(at); osc.stop(at + dur + 0.05);
 }
 function spinSound() {
   if (!ensureAudio()) return;
@@ -713,8 +845,8 @@ function spinSound() {
   let t = 0, gap = 0.055;
   while (t < 3.9) { // ticks that slow down as the wheel stops
     const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-    osc.type = 'square'; osc.frequency.value = 1400;
-    g.gain.setValueAtTime(0.045, start + t);
+    osc.type = 'square'; osc.frequency.value = 1560;
+    g.gain.setValueAtTime(0.04, start + t);
     g.gain.exponentialRampToValueAtTime(0.0001, start + t + 0.03);
     osc.connect(g); g.connect(masterGain);
     osc.start(start + t); osc.stop(start + t + 0.04);
@@ -724,8 +856,8 @@ function spinSound() {
 function winSound() {
   if (!ensureAudio()) return;
   const at = audioCtx.currentTime + 0.02;
-  [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => softNote(f, at + i * 0.14, 1.1, 0.09, 'triangle'));
-  softNote(1318.51, at + 0.6, 1.4, 0.06, 'sine');
+  [659.25, 783.99, 987.77, 1318.51].forEach((f, i) => softNote(f, at + i * 0.13, 1.1, 0.085, 'triangle'));
+  softNote(1567.98, at + 0.56, 1.4, 0.055, 'sine');
 }
 $('audio-toggle').onclick = () => {
   soundOn = !soundOn;
@@ -816,7 +948,7 @@ async function spinTierWheel() {
       winSound();
       applyState(s, s.wheelPrize.message);
       const msg = $('tier-msg');
-      if (msg) msg.textContent = s.wheelPrize.message;
+      if (msg) { msg.textContent = s.wheelPrize.message; msg.classList.remove('prize-pop'); void msg.offsetWidth; msg.classList.add('prize-pop'); }
     }, 4200);
   } catch (err) {
     tierSpinning = false;
