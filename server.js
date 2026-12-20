@@ -23,6 +23,17 @@ const INDEX_FILE = path.join(__dirname, 'index.html');
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
+// Targeted gifts/grants match usernames forgivingly: case-insensitive and
+// ignoring trailing periods, so "Artemthakilla123." (the account's actual
+// username, with a trailing dot) matches the "Artemthakilla123" target.
+function normalizeUsername(username) {
+  return String(username || '').trim().toLowerCase().replace(/\.+$/, '');
+}
+function usernameMatches(a, b) {
+  const na = normalizeUsername(a);
+  return !!na && na === normalizeUsername(b);
+}
+
 // priceCents / coinsPerHour — all game math is server-side; client values are never trusted.
 // Economy v2 (2026-12-20): new trees yield ~11% of price in coins/hour, so
 // over a 7-day life gross fruit ≈1.7-1.9x price (10 coins = $1). After the
@@ -240,8 +251,8 @@ const GOLDEN_ROULETTE = {
   ],
 };
 function goldenEligible(user) {
-  return !!user && !user.isOwner && !!user.username
-    && user.username.toLowerCase() === GOLDEN_ROULETTE.username.toLowerCase();
+  return !!user && !user.isOwner
+    && usernameMatches(user.username, GOLDEN_ROULETTE.username);
 }
 function goldenState(user) {
   if (!goldenEligible(user)) return null;
@@ -702,22 +713,39 @@ const ONE_TIME_GRANTS = [
   // Owner-approved grant: $10,000 to player "Artemthakilla123" (2026-12-20).
   { key: 'artemthakilla123-10000-2026-12-20', username: 'Artemthakilla123', amountCents: 1000000 },
 ];
+// Has this grant already paid out? The ledger is the proof of payment
+// (new entries carry grantKey; legacy entries match by normalized username
+// + amount). A db.grants flag WITHOUT a ledger entry means the grant was
+// only marked pending — e.g. the Artemthakilla123 grant, whose target
+// missed the account's actual dotted username "Artemthakilla123." — so it
+// must still pay out, exactly once.
+function grantAlreadyPaid(grant) {
+  const ledger = (db.commission && db.commission.ledger) || [];
+  return ledger.some(e => e && e.type === 'grant' && (
+    e.grantKey === grant.key
+    || (!e.grantKey && e.amountCents === grant.amountCents
+      && usernameMatches(e.username, grant.username))));
+}
 // Apply one grant to a specific user if it hasn't been applied yet.
-// Returns true when money moved. Caller persists via save().
+// Username matching is normalized (case-insensitive, trailing periods
+// ignored). Returns true when state changed. Caller persists via save().
 function applyGrantToUser(grant, user) {
   if (!db.grants || typeof db.grants !== 'object') db.grants = {};
-  if (db.grants[grant.key]) return false; // already applied — never grant twice
-  if (!user || !user.username
-      || user.username.toLowerCase() !== grant.username.toLowerCase()) return false;
+  if (!user || !usernameMatches(user.username, grant.username)) return false;
+  if (grantAlreadyPaid(grant)) {
+    // Already paid — never grant twice; just make sure the flag is set.
+    if (!db.grants[grant.key]) { db.grants[grant.key] = Date.now(); return true; }
+    return false;
+  }
   user.balanceCents += grant.amountCents;
   db.grants[grant.key] = Date.now();
   // Owner visibility only; a gift, never touches the vault/commission.
   db.commission.ledger.push({
-    username: user.username, type: 'grant',
+    username: user.username, type: 'grant', grantKey: grant.key,
     tree: `Owner grant +$${(grant.amountCents / 100).toLocaleString('en-US')}`,
     amountCents: grant.amountCents, commissionCents: 0, at: Date.now(),
   });
-  console.log(`grant: ${grant.username} +$${(grant.amountCents / 100).toLocaleString('en-US')}`);
+  console.log(`grant: ${user.username} +$${(grant.amountCents / 100).toLocaleString('en-US')}`);
   return true;
 }
 // Pending grants for an account that registers after the grant was set up.
@@ -730,9 +758,9 @@ async function applyOneTimeGrants() {
   if (!db.grants || typeof db.grants !== 'object') db.grants = {};
   let changed = false;
   for (const grant of ONE_TIME_GRANTS) {
-    if (db.grants[grant.key]) continue; // already applied — never grant twice
-    const user = db.users[grant.username.toLowerCase()]
-      || Object.values(db.users).find(u => u.username && u.username.toLowerCase() === grant.username.toLowerCase());
+    if (grantAlreadyPaid(grant)) continue; // already paid — never grant twice
+    const user = Object.values(db.users)
+      .find(u => usernameMatches(u.username, grant.username));
     if (!user) {
       console.log(`grant pending: ${grant.username} not found`);
       continue;
