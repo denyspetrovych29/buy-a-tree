@@ -243,11 +243,13 @@
                box-shadow:0 6px 22px rgba(225,29,72,.45); }
   .game-tabs {
     display: flex; gap: 8px; position: sticky; top: 0; z-index: 40;
-    padding: 10px 0; margin-top: 6px;
+    padding: 10px 2px; margin-top: 6px; overflow-x: auto; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
     background: linear-gradient(180deg, rgba(5,8,7,.97), rgba(7,18,10,.94));
   }
+  .game-tabs::-webkit-scrollbar { display: none; }
   .game-tabs button {
-    flex: 1; padding: 12px 4px; border-radius: 999px; font-size: .98rem;
+    flex: 0 0 auto; padding: 12px 16px; border-radius: 999px; font-size: .98rem;
     background: rgba(255,255,255,.06); color: #d7e8cf;
     border: 2px solid rgba(163,230,53,.22); white-space: nowrap; box-shadow:none;
   }
@@ -334,11 +336,15 @@
   #avatar-btn{display:flex;align-items:center;gap:10px;background:none;border:0;box-shadow:none;
     color:var(--text);padding:0;text-align:left}
   #avatar-btn:hover{transform:none;box-shadow:none}
-  #avatar-overlay{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.72);
-    display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow-y:auto}
-  #avatar-overlay.hidden{display:none}
-  #avatar-overlay:not(.hidden){animation:fadeIn .2s ease both}
-  #avatar-overlay:not(.hidden) .menu-panel{animation:popIn .28s cubic-bezier(.2,1.3,.4,1) both}
+  .avatar.big{width:88px;height:88px;font-size:2.8rem;border-width:4px}
+  .settings-head{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+  .menu-subtabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:12px 0 6px}
+  .menu-subtabs::-webkit-scrollbar{display:none}
+  .menu-subtabs button{flex:0 0 auto;padding:10px 14px}
+  .menu-subpanel:not(.hidden){animation:panelIn .26s ease both}
+  .info-card ul{margin:6px 0 6px 20px}
+  .info-card li{margin:5px 0;line-height:1.45}
+  .info-card p{line-height:1.5;margin:6px 0}
   .avatar-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:12px 0}
   .avatar-grid button{background:rgba(0,0,0,.45);border:2px solid rgba(163,230,53,.22);
     border-radius:50%;aspect-ratio:1;font-size:1.5rem;padding:0;box-shadow:none;color:#fff}
@@ -385,13 +391,21 @@
     <div class="sub" id="event-sub">Something big is coming to the orchard… 🎁</div>
   </section>
   <button id="audio-toggle" type="button" title="Music & sounds on/off">🔊</button>
-  <button id="menu-btn" type="button" title="Menu — rules, game info, questions" aria-label="Open menu">☰</button>
+  <button id="menu-btn" type="button" title="Menu — rules, game info, settings, questions" aria-label="Open menu">☰</button>
 
-  <!-- Menu: rules, game info, questions/concerns -->
+  <!-- Menu: 📜 Rules | ℹ️ Game info | ⚙️ Settings | 💬 Questions -->
   <div id="menu-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Game menu">
     <div class="menu-panel">
       <button id="menu-close" type="button" aria-label="Close menu">✕</button>
+      <h2>☰ Menu</h2>
+      <nav class="owner-subtabs menu-subtabs" id="menu-subtabs" aria-label="Menu sections">
+        <button type="button" data-menu-tab="rules">📜 Rules</button>
+        <button type="button" data-menu-tab="info">ℹ️ Game info</button>
+        <button type="button" data-menu-tab="settings">⚙️ Settings</button>
+        <button type="button" data-menu-tab="questions">💬 Questions</button>
+      </nav>
 
+      <div class="menu-subpanel info-card" id="menu-panel-rules">
       <h2>📜 Rules</h2>
       <ul>
         <li>🌳 <b>Buy a Tree</b> is a beta game with <b>fake money</b> — nothing here is real currency, and prizes can't be exchanged for real money.</li>
@@ -408,7 +422,9 @@
         <li>👤 <b>One account per player.</b> Don't exploit bugs or try to cheat the game — accounts that do may be removed.</li>
         <li>🛠️ This is a beta: the owner may adjust prices, prizes, balance, and events as the game grows.</li>
       </ul>
+      </div>
 
+      <div class="menu-subpanel info-card hidden" id="menu-panel-info">
       <h2>ℹ️ Game info</h2>
       <p><b>🌱 Tree shop</b> — buy trees, they pay fruit coins every hour:</p>
       <table><thead><tr><th>Tree</th><th>Price</th><th>Fruit</th></tr></thead>
@@ -430,10 +446,36 @@
       </ul>
       <p><b>⚡ Boosters</b> double the fruit your trees grow while active. <b>⏩ Skips</b> instantly grow hours of fruit on your trees. Both can be won on roulettes and through Instagram rewards. Boosters and skips only affect trees that are still growing.</p>
       <p><b>⏳ Tree lifespan:</b> every tree produces for <b><span class="lifespan-days">7</span> days</b> from planting, then expires. <b>💵 Cash-outs:</b> 10 coins = $1, up to $<span class="cashout-cap">50</span>/day, paid from the payout pool (payouts may pause while it refills).</p>
-      <p><b>🔥 Daily streak:</b> claim a reward every day — coins, skips, a booster, and a free Bronze spin on day 7. <b>🎯 Quests</b> pay bonus coins for milestones like collecting fruit and spinning roulettes. <b>🏆 Leaderboard</b> ranks the richest players, most trees, and biggest orchards — tap your avatar to pick your icon and ring color.</p>
+      <p><b>🔥 Daily streak:</b> claim a reward every day — coins, skips, a booster, and a free Bronze spin on day 7. <b>🎯 Quests</b> pay bonus coins for milestones like collecting fruit and spinning roulettes. <b>🏆 Leaderboard</b> ranks the richest players, most trees, and biggest orchards — change your avatar icon and ring color in ⚙️ Settings.</p>
       <p><b>🎄 Big Christmas Event</b> arrives <b>December 25</b> — watch the countdown at the top of the game! 🎁</p>
       <p class="muted">Beta version — updated December 2026. New features and events are added over time; your account, trees, and balance carry over with every update.</p>
+      </div>
 
+      <div class="menu-subpanel hidden" id="menu-panel-settings">
+        <p class="muted hidden" id="settings-login">Log in to change your avatar and account settings.</p>
+        <div id="settings-body">
+      <h2>⚙️ Settings</h2>
+      <div class="settings-head">
+        <span class="avatar big" id="settings-avatar">🌳</span>
+        <div>
+          <div id="settings-username" style="font-size:1.2rem;font-weight:800"></div>
+          <div class="muted" id="settings-meta"></div>
+        </div>
+      </div>
+      <h2 style="margin-top:20px">🎭 Your avatar</h2>
+      <p class="muted">Pick an icon and a ring color — it shows on the leaderboard next to your name. Saves on tap.</p>
+      <div class="avatar-grid" id="avatar-grid"></div>
+      <p class="muted" style="text-align:center">Ring color</p>
+      <div class="ring-row" id="ring-row"></div>
+      <p class="msg" id="avatar-status" style="text-align:center"></p>
+      <h2 style="margin-top:20px">🔊 Sound</h2>
+      <button id="settings-sound" class="ghost" type="button" style="width:100%">🔊 Music &amp; sounds: On</button>
+      <h2 style="margin-top:20px">👤 Account</h2>
+      <button id="settings-logout" class="ghost" type="button" style="width:100%">Log out</button>
+        </div>
+      </div>
+
+      <div class="menu-subpanel hidden" id="menu-panel-questions">
       <h2>💬 Questions or concerns</h2>
       <p>Something broken, confusing, or an idea for the game? Leave a message and the owner will see it. (Up to 5 messages a day.)</p>
       <div id="menu-msg-form">
@@ -445,22 +487,10 @@
       </div>
       <p class="muted hidden" id="menu-msg-login">Log in to send a message.</p>
       <p class="msg" id="menu-msg-status"></p>
+      </div>
     </div>
   </div>
 
-  <!-- Avatar picker: preset icons + ring colors, no photo uploads -->
-  <div id="avatar-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Choose your avatar">
-    <div class="menu-panel">
-      <button id="avatar-close" type="button" aria-label="Close avatar picker"
-        style="position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:50%;padding:0;font-size:1.1rem;background:rgba(163,230,53,.12);color:#e9ffd2;border:1px solid var(--line);box-shadow:none">✕</button>
-      <h2>🎭 Your avatar</h2>
-      <p class="muted">Pick an icon and a ring color — it shows on the leaderboard next to your name.</p>
-      <div class="avatar-grid" id="avatar-grid"></div>
-      <p class="muted" style="text-align:center">Ring color</p>
-      <div class="ring-row" id="ring-row"></div>
-      <p class="msg" id="avatar-status" style="text-align:center"></p>
-    </div>
-  </div>
 
   <!-- Auth -->
   <section id="auth" class="card hidden">
@@ -495,7 +525,7 @@
     <div class="tab-panel" id="panel-orchard">
     <section class="card">
       <div class="row" style="align-items:center">
-        <button id="avatar-btn" type="button" title="Tap to change your avatar">
+        <button id="avatar-btn" type="button" title="Tap to open Settings — change your avatar">
           <span class="avatar" id="my-avatar">🌳</span>
           <h2 id="hello" style="margin:0"></h2>
         </button>
@@ -580,6 +610,7 @@
       <p class="muted hidden" id="ig-daily-cooldown" style="margin-top:10px"></p>
     </section>
     </div>
+
 
     <div class="tab-panel hidden" id="panel-owner">
     <!-- Owner dashboard -->
@@ -753,6 +784,27 @@ function renderRetention(me) {
     av.style.borderColor = ringHex(me, me.avatar.ring);
     av.style.boxShadow = `0 0 12px ${ringHex(me, me.avatar.ring)}66`;
   }
+  // account settings: big preview, meta, avatar picker (diff-guarded)
+  const sav = $('settings-avatar');
+  if (sav && me.avatar) {
+    sav.textContent = me.avatar.icon;
+    sav.style.borderColor = ringHex(me, me.avatar.ring);
+    sav.style.boxShadow = `0 0 22px ${ringHex(me, me.avatar.ring)}88`;
+    $('settings-username').innerHTML = esc(me.username) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
+    const stMeta = me.streak;
+    $('settings-meta').textContent =
+      'Joined ' + new Date(me.joinedAt).toLocaleDateString() +
+      (stMeta ? ` · 🔥 streak ${stMeta.count} day${stMeta.count === 1 ? '' : 's'} (best ${stMeta.best})` : '');
+    const opts = me.avatarOptions;
+    if (opts) {
+      setHtml('avatar-grid', opts.icons.map(icon =>
+        `<button type="button" data-avatar-icon="${icon}" class="${icon === me.avatar.icon ? 'selected' : ''}">${icon}</button>`).join(''));
+      setHtml('ring-row', opts.rings.map(r =>
+        `<button type="button" data-avatar-ring="${r.id}" title="${esc(r.label)}"
+          class="${r.id === me.avatar.ring ? 'selected' : ''}"
+          style="border:4px solid ${r.hex}"></button>`).join(''));
+    }
+  }
   // daily streak card
   const st = me.streak;
   if (st) {
@@ -826,6 +878,7 @@ function render() {
 
   $('hello').innerHTML = '👋 ' + esc(me.username) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
   renderRetention(me);
+  fillRulesInfo();
   $('balance').textContent = money(me.balanceCents);
   $('coins').textContent = me.coins.toLocaleString() + ' 🪙';
   $('rate').textContent = me.trees.filter(t => !t.expired).reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
@@ -982,7 +1035,11 @@ function render() {
 // ---------- audio: deep/chill house background music + roulette sounds (WebAudio, no files) ----------
 let audioCtx = null, masterGain = null, musicTimer = null;
 let soundOn = localStorage.getItem('bat-sound') !== 'off';
-function updateAudioToggle() { $('audio-toggle').textContent = soundOn ? '🔊' : '🔇'; }
+function updateAudioToggle() {
+  $('audio-toggle').textContent = soundOn ? '🔊' : '🔇';
+  const sb = $('settings-sound');
+  if (sb) sb.textContent = soundOn ? '🔊 Music & sounds: On' : '🔇 Music & sounds: Off';
+}
 function ensureAudio() {
   if (!soundOn) return null;
   if (!audioCtx) {
@@ -1207,13 +1264,15 @@ function winSound() {
   [659.25, 783.99, 987.77, 1318.51].forEach((f, i) => softNote(f, at + i * 0.13, 1.1, 0.085, 'triangle'));
   softNote(1567.98, at + 0.56, 1.4, 0.055, 'sine');
 }
-$('audio-toggle').onclick = () => {
+function toggleSound() {
   soundOn = !soundOn;
   localStorage.setItem('bat-sound', soundOn ? 'on' : 'off');
   updateAudioToggle();
   if (soundOn) ensureAudio();
   else if (audioCtx) audioCtx.suspend();
-};
+}
+$('audio-toggle').onclick = toggleSound;
+$('settings-sound').onclick = toggleSound;
 updateAudioToggle();
 // Autoplay policy: music starts after the first interaction anywhere.
 document.addEventListener('pointerdown', () => ensureAudio(), { once: false });
@@ -1319,8 +1378,11 @@ function showTab(name) {
   for (const t of ['orchard', 'roulettes', 'leaderboard', 'instagram', 'owner']) {
     $('panel-' + t).classList.toggle('hidden', t !== name);
   }
-  document.querySelectorAll('#game-tabs [data-tab]').forEach(b =>
-    b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('#game-tabs [data-tab]').forEach(b => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle('active', on);
+    if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
 }
 document.querySelectorAll('#game-tabs [data-tab]').forEach(b =>
   b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -1371,61 +1433,60 @@ document.addEventListener('click', async e => {
     }
   } catch (err) { $('game-msg').textContent = err.message; }
 });
-let avatarDraft = null;
-function openAvatarPicker() {
-  if (!state || !state.me) return;
-  avatarDraft = { ...state.me.avatar };
-  const opts = state.me.avatarOptions;
-  $('avatar-grid').innerHTML = opts.icons.map(icon =>
-    `<button type="button" data-avatar-icon="${icon}" class="${icon === avatarDraft.icon ? 'selected' : ''}">${icon}</button>`).join('');
-  $('ring-row').innerHTML = opts.rings.map(r =>
-    `<button type="button" data-avatar-ring="${r.id}" title="${esc(r.label)}"
-      class="${r.id === avatarDraft.ring ? 'selected' : ''}"
-      style="border:4px solid ${r.hex}"></button>`).join('');
-  $('avatar-status').textContent = '';
-  $('avatar-overlay').classList.remove('hidden');
-}
-function closeAvatarPicker() { $('avatar-overlay').classList.add('hidden'); }
-$('avatar-btn').onclick = openAvatarPicker;
-$('avatar-close').onclick = closeAvatarPicker;
-$('avatar-overlay').addEventListener('click', e => {
-  if (e.target === $('avatar-overlay')) closeAvatarPicker();
-});
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAvatarPicker(); });
+// Avatar changing lives in ☰ Menu → ⚙️ Settings; header avatar opens it.
+$('avatar-btn').onclick = () => openMenu('settings');
 document.addEventListener('click', async e => {
   const iconBtn = e.target.closest('[data-avatar-icon]');
   const ringBtn = e.target.closest('[data-avatar-ring]');
-  if (!iconBtn && !ringBtn) return;
-  if (iconBtn) avatarDraft.icon = iconBtn.dataset.avatarIcon;
-  if (ringBtn) avatarDraft.ring = ringBtn.dataset.avatarRing;
-  document.querySelectorAll('[data-avatar-icon]').forEach(b =>
-    b.classList.toggle('selected', b.dataset.avatarIcon === avatarDraft.icon));
-  document.querySelectorAll('[data-avatar-ring]').forEach(b =>
-    b.classList.toggle('selected', b.dataset.avatarRing === avatarDraft.ring));
+  if ((!iconBtn && !ringBtn) || !state || !state.me) return;
+  const draft = { ...state.me.avatar };
+  if (iconBtn) draft.icon = iconBtn.dataset.avatarIcon;
+  if (ringBtn) draft.ring = ringBtn.dataset.avatarRing;
   try {
-    applyState(await api('/api/avatar', avatarDraft));
+    applyState(await api('/api/avatar', draft));
     $('avatar-status').textContent = '✅ Avatar saved!';
   } catch (err) { $('avatar-status').textContent = err.message; }
 });
 
-// ---------- menu: rules, game info, questions/concerns ----------
-function openMenu() {
-  // Fill the tree catalog from live state (falls back to nothing pre-load).
-  if (state) {
-    document.querySelectorAll('.lifespan-days').forEach(el => el.textContent = state.treeLifespanDays);
-    document.querySelectorAll('.cashout-cap').forEach(el => el.textContent = (state.dailyCashoutCapCents / 100));
+// ---------- menu: 📜 Rules | ℹ️ Game info | ⚙️ Settings | 💬 Questions ----------
+// Fill live values (lifespan/cap/catalog) on render.
+function fillRulesInfo() {
+  if (!state) return;
+  document.querySelectorAll('.lifespan-days').forEach(el => el.textContent = state.treeLifespanDays);
+  document.querySelectorAll('.cashout-cap').forEach(el => el.textContent = (state.dailyCashoutCapCents / 100));
+  if (state.catalog) {
+    setHtml('menu-catalog', state.catalog.map(s =>
+      `<tr><td>${s.emoji} ${esc(s.name)}</td><td>${money(s.priceCents)}</td><td>${s.coinsPerHour.toLocaleString()} coins/hr</td></tr>`).join(''));
   }
-  if (state && state.catalog) {
-    $('menu-catalog').innerHTML = state.catalog.map(s =>
-      `<tr><td>${s.emoji} ${esc(s.name)}</td><td>${money(s.priceCents)}</td><td>${s.coinsPerHour.toLocaleString()} coins/hr</td></tr>`).join('');
+}
+let activeMenuTab = localStorage.getItem('bat-menu-tab') || 'rules';
+if (!['rules', 'info', 'settings', 'questions'].includes(activeMenuTab)) activeMenuTab = 'rules';
+function showMenuTab(name) {
+  activeMenuTab = name;
+  localStorage.setItem('bat-menu-tab', name);
+  for (const t of ['rules', 'info', 'settings', 'questions']) {
+    $('menu-panel-' + t).classList.toggle('hidden', t !== name);
   }
+  document.querySelectorAll('#menu-subtabs [data-menu-tab]').forEach(b => {
+    const on = b.dataset.menuTab === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+}
+document.querySelectorAll('#menu-subtabs [data-menu-tab]').forEach(b =>
+  b.addEventListener('click', () => showMenuTab(b.dataset.menuTab)));
+function openMenu(section) {
   const loggedIn = !!(state && state.me);
+  $('settings-body').classList.toggle('hidden', !loggedIn);
+  $('settings-login').classList.toggle('hidden', loggedIn);
   $('menu-msg-form').classList.toggle('hidden', !loggedIn);
   $('menu-msg-login').classList.toggle('hidden', loggedIn);
+  showMenuTab(section || activeMenuTab);
   $('menu-overlay').classList.remove('hidden');
 }
 function closeMenu() { $('menu-overlay').classList.add('hidden'); }
-$('menu-btn').onclick = openMenu;
+$('menu-btn').onclick = () => openMenu();
 $('menu-close').onclick = closeMenu;
 $('menu-overlay').addEventListener('click', e => {
   if (e.target === $('menu-overlay')) closeMenu(); // tap outside closes
@@ -1483,7 +1544,9 @@ $('auth-form').onsubmit = async e => {
   } catch (err) { $('auth-err').textContent = err.message; }
 };
 
-$('logout').onclick = async () => { await api('/api/logout', {}); applyState(await api('/api/state')); };
+async function doLogout() { closeMenu(); await api('/api/logout', {}); applyState(await api('/api/state')); }
+$('logout').onclick = doLogout;
+$('settings-logout').onclick = doLogout;
 $('collect-all').onclick = async () => {
   const s = await api('/api/collect', {});
   applyState(s, s.collectedCoins ? `Collected ${s.collectedCoins.toLocaleString()} coins 🪙` : 'No ripe fruit yet — trees pay out every hour.');
