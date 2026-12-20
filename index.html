@@ -112,6 +112,7 @@
         <button id="collect-all" type="button">🧺 Collect all fruit</button>
         <button id="cashout" class="gold" type="button">💵 Cash out coins</button>
       </div>
+      <p class="muted hidden" id="fee-note" style="margin-top:8px"></p>
       <p class="msg" id="game-msg"></p>
     </section>
 
@@ -129,7 +130,7 @@
     <!-- Owner dashboard -->
     <section id="owner" class="card owner hidden">
       <h2>👑 Owner dashboard</h2>
-      <p class="muted">You earn <span id="owner-rate-label">10</span>% commission on every tree players buy — automatically.</p>
+      <p class="muted">You earn <span id="owner-rate-label">10</span>% commission on tree purchases, coin cash-outs, and tree sell-backs — automatically.</p>
       <p class="lbl muted" style="margin-top:12px">PENDING COMMISSION</p>
       <p class="pending" id="pending">$0</p>
       <div class="row" style="margin-top:10px">
@@ -142,14 +143,14 @@
       <tbody id="players"></tbody></table>
 
       <h2 style="margin-top:20px">Commission by player</h2>
-      <table><thead><tr><th>Username</th><th>Purchases</th><th>Commission</th></tr></thead>
+      <table><thead><tr><th>Username</th><th>Events</th><th>Commission</th></tr></thead>
       <tbody id="by-player"></tbody></table>
       <p class="muted hidden" id="by-player-empty">No commission yet.</p>
 
       <h2 style="margin-top:20px">Commission ledger</h2>
-      <table><thead><tr><th>When</th><th>Player</th><th>Tree</th><th>Paid</th><th>Your cut</th></tr></thead>
+      <table><thead><tr><th>When</th><th>Player</th><th>Type</th><th>Detail</th><th>Amount</th><th>Your cut</th></tr></thead>
       <tbody id="ledger"></tbody></table>
-      <p class="muted hidden" id="ledger-empty">Nothing here yet — it fills in automatically when players buy trees.</p>
+      <p class="muted hidden" id="ledger-empty">Nothing here yet — it fills in automatically when players buy trees, cash out, or sell trees back.</p>
 
       <h2 style="margin-top:20px">Commission rate</h2>
       <div class="row">
@@ -206,16 +207,24 @@ function render() {
   $('coins').textContent = me.coins.toLocaleString() + ' 🪙';
   $('rate').textContent = me.trees.reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
 
+  const feeRate = me.isOwner ? 0 : state.commissionRatePercent;
+  $('fee-note').classList.toggle('hidden', feeRate <= 0);
+  if (feeRate > 0) $('fee-note').textContent =
+    `💵 Cash-outs and tree sales include a ${feeRate}% owner commission — you receive the rest.`;
+
   $('orchard-empty').classList.toggle('hidden', me.trees.length > 0);
-  $('orchard').innerHTML = me.trees.map(t => `
+  $('orchard').innerHTML = me.trees.map(t => {
+    const sellNet = t.sellCents - Math.round(t.sellCents * feeRate / 100);
+    return `
     <div class="tree">
       <div class="emoji">${t.emoji}</div>
       <div class="name">${esc(t.name)}</div>
       <div class="meta">${t.coinsPerHour} coins/hr<br>
         ${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : countdown(t.nextFruitAt)}</div>
       <button class="small" data-collect="${t.id}" ${t.ripeCoins ? '' : 'disabled'}>Collect</button>
-      <button class="small ghost" data-sell="${t.id}" style="margin-top:6px">Sell for ${money(t.sellCents)}</button>
-    </div>`).join('');
+      <button class="small ghost" data-sell="${t.id}" style="margin-top:6px">Sell · get ${money(sellNet)}${feeRate > 0 ? ` (${feeRate}% fee)` : ''}</button>
+    </div>`;
+  }).join('');
 
   $('shop').innerHTML = state.catalog.map(s => `
     <div class="tree">
@@ -240,10 +249,12 @@ function render() {
       <td>${p.treeCount}</td><td>${new Date(p.joinedAt).toLocaleDateString()}</td></tr>`).join('');
     $('by-player-empty').classList.toggle('hidden', owner.byPlayer.length > 0);
     $('by-player').innerHTML = owner.byPlayer.map(p => `<tr>
-      <td>${esc(p.username)}</td><td>${p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join('');
+      <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join('');
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
+    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back' };
     $('ledger').innerHTML = owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
+      <td>${typeLabel[e.type] || typeLabel.purchase}</td>
       <td>${esc(e.tree)}</td><td>${money(e.amountCents)}</td><td>${money(e.commissionCents)}</td></tr>`).join('');
     if (document.activeElement !== $('rate-input')) $('rate-input').value = owner.ratePercent;
   }
@@ -278,7 +289,10 @@ $('collect-all').onclick = async () => {
 };
 $('cashout').onclick = async () => {
   const s = await api('/api/cashout', {});
-  applyState(s, s.cashedOutCents ? `Cashed out ${money(s.cashedOutCents)} 💵` : 'You need at least 10 coins to cash out.');
+  applyState(s, s.cashOutGrossCents
+    ? `Cashed out ${money(s.cashOutGrossCents)} 💵 — you received ${money(s.cashedOutCents)}` +
+      (s.cashOutCommissionCents ? ` (${money(s.cashOutCommissionCents)} owner commission)` : '')
+    : 'You need at least 10 coins to cash out.');
 };
 $('grab').onclick = async () => {
   const s = await api('/api/owner/grab', {});
@@ -298,7 +312,11 @@ document.addEventListener('click', async e => {
     else if (collect) {
       const s = await api('/api/collect', { treeId: Number(collect.dataset.collect) });
       applyState(s, `Collected ${s.collectedCoins.toLocaleString()} coins 🪙`);
-    } else if (sell) applyState(await api('/api/sell', { treeId: Number(sell.dataset.sell) }), 'Tree sold.');
+    } else if (sell) {
+      const s = await api('/api/sell', { treeId: Number(sell.dataset.sell) });
+      applyState(s, `Tree sold for ${money(s.sellRefundCents)} — you received ${money(s.soldCents)}` +
+        (s.sellCommissionCents ? ` (${money(s.sellCommissionCents)} owner commission)` : ''));
+    }
   } catch (err) { $('game-msg').textContent = err.message; }
 });
 

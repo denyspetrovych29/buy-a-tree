@@ -8,7 +8,8 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
-const OWNER_CODE = process.env.OWNER_CODE || 'ORCHARD-9AF231';
+// Fail closed: no default owner code in source. Set OWNER_CODE in the host env.
+const OWNER_CODE = process.env.OWNER_CODE || '';
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
 const INDEX_FILE = path.join(__dirname, 'index.html');
 const HOUR = 3600 * 1000;
@@ -90,6 +91,20 @@ function treeView(tree, at) {
     nextFruitAt: tree.lastCollectAt + (hours + 1) * HOUR,
   };
 }
+// Records owner commission on a non-owner money event (tree purchase, cash-out,
+// sell-back). Returns the commission in cents (0 for the owner / zero amounts).
+function recordCommission(user, type, label, amountCents) {
+  if (user.isOwner || amountCents <= 0) return 0;
+  const commissionCents = Math.round(amountCents * db.commission.ratePercent / 100);
+  if (commissionCents > 0) {
+    db.commission.pendingCents += commissionCents;
+    db.commission.ledger.push({
+      username: user.username, type, tree: label,
+      amountCents, commissionCents, at: now(),
+    });
+  }
+  return commissionCents;
+}
 function publicState(sess) {
   const at = now();
   const state = {
@@ -111,8 +126,9 @@ function publicState(sess) {
   if (u.isOwner) {
     const byPlayer = {};
     for (const entry of db.commission.ledger) {
-      const p = byPlayer[entry.username] || (byPlayer[entry.username] = { username: entry.username, purchases: 0, commissionCents: 0 });
-      p.purchases += 1;
+      const p = byPlayer[entry.username] || (byPlayer[entry.username] = { username: entry.username, events: 0, purchases: 0, commissionCents: 0 });
+      p.events += 1;
+      p.purchases += 1; // legacy field name, counts all commission events
       p.commissionCents += entry.commissionCents;
     }
     state.owner = {
@@ -208,16 +224,7 @@ const routes = {
     if (u.balanceCents < sp.priceCents) return sendJson(res, 400, { error: 'Not enough money for that tree.' });
     u.balanceCents -= sp.priceCents;
     u.trees.push({ id: db.nextTreeId++, species: sp.id, plantedAt: now(), lastCollectAt: now() });
-    if (!u.isOwner) {
-      const commissionCents = Math.round(sp.priceCents * db.commission.ratePercent / 100);
-      if (commissionCents > 0) {
-        db.commission.pendingCents += commissionCents;
-        db.commission.ledger.push({
-          username: u.username, tree: sp.name,
-          amountCents: sp.priceCents, commissionCents, at: now(),
-        });
-      }
-    }
+    recordCommission(u, 'purchase', sp.name, sp.priceCents);
     save();
     sendJson(res, 200, publicState(sess));
   },
@@ -247,11 +254,15 @@ const routes = {
     const sess = sessionUser(req);
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
     const dollars = Math.floor(sess.user.coins / 10);
+    const grossCents = dollars * 100;
     sess.user.coins -= dollars * 10;
-    sess.user.balanceCents += dollars * 100;
+    const commissionCents = recordCommission(sess.user, 'cashout', 'Coins cash-out', grossCents);
+    sess.user.balanceCents += grossCents - commissionCents;
     save();
     const state = publicState(sess);
-    state.cashedOutCents = dollars * 100;
+    state.cashedOutCents = grossCents - commissionCents; // net amount the player received
+    state.cashOutGrossCents = grossCents;
+    state.cashOutCommissionCents = commissionCents;
     sendJson(res, 200, state);
   },
 
@@ -262,9 +273,16 @@ const routes = {
     const idx = sess.user.trees.findIndex(t => t.id === treeId);
     if (idx < 0) return sendJson(res, 404, { error: 'Tree not found.' });
     const [tree] = sess.user.trees.splice(idx, 1);
-    sess.user.balanceCents += Math.floor(speciesById[tree.species].priceCents / 2);
+    const sp = speciesById[tree.species];
+    const refundCents = Math.floor(sp.priceCents / 2);
+    const commissionCents = recordCommission(sess.user, 'sellback', sp.name, refundCents);
+    sess.user.balanceCents += refundCents - commissionCents;
     save();
-    sendJson(res, 200, publicState(sess));
+    const state = publicState(sess);
+    state.soldCents = refundCents - commissionCents; // net amount the player received
+    state.sellRefundCents = refundCents;
+    state.sellCommissionCents = commissionCents;
+    sendJson(res, 200, state);
   },
 
   'POST /api/owner/grab': (req, res) => {
