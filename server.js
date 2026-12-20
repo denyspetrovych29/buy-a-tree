@@ -36,8 +36,11 @@ const speciesById = Object.fromEntries(CATALOG.map(s => [s.id, s]));
 // Special prize-only species (not in the shop): won on the Christmas roulette.
 // priceCents is the nominal value; sell-back pays half, like shop trees.
 const SPECIAL_CATALOG = [
-  { id: 'christmas-tree',        name: 'Christmas Tree',        emoji: '🎄', priceCents: 40000, coinsPerHour: 120 },
-  { id: 'golden-christmas-tree', name: 'Golden Christmas Tree', emoji: '🌟', priceCents: 60000, coinsPerHour: 200 },
+  { id: 'christmas-tree',        name: 'Christmas Tree',        emoji: '🎄', priceCents: 40000,  coinsPerHour: 120 },
+  { id: 'golden-christmas-tree', name: 'Golden Christmas Tree', emoji: '🌟', priceCents: 60000,  coinsPerHour: 200 },
+  { id: 'pine-tree',             name: 'Pine Tree',             emoji: '🌲', priceCents: 12000,  coinsPerHour: 40 },
+  { id: 'frost-pine',            name: 'Frost Pine',            emoji: '❄️', priceCents: 45000,  coinsPerHour: 150 },
+  { id: 'diamond-pine',          name: 'Diamond Pine',          emoji: '💎', priceCents: 200000, coinsPerHour: 500 },
 ];
 for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
 
@@ -90,6 +93,95 @@ function pickRoulettePrize() {
   }
   return ROULETTE.prizes[ROULETTE.prizes.length - 1];
 }
+
+// Permanent roulette wheels for ALL players (repeatable spins, forever).
+// Always win a non-cash prize; house margin (spin cost minus prize nominal
+// value, when positive) is owner commission — owner dashboard only, never
+// mentioned in player UI/API. Owner may spin too, paying no commission.
+// Math (expected prize value / expected commission per spin):
+//   Bronze $50:   EV $33.20 / commission $22.40
+//   Silver $250:  EV $188.75 / commission $103.75
+//   Gold   $1000: EV $587.50 / commission $512.50
+const WHEELS = [
+  { id: 'bronze', name: 'Bronze Roulette', emoji: '🥉', spinCostCents: 5000, prizes: [
+    { id: 'pine-tree', label: 'Pine Tree (40 coins/hr)', emoji: '🌲', weight: 8,  valueCents: 12000, kind: 'tree', species: 'pine-tree' },
+    { id: 'coins-300', label: '300 free coins',          emoji: '🪙', weight: 32, valueCents: 3000,  kind: 'coins', coins: 300 },
+    { id: 'booster-1h', label: '2x Booster for 1 hour',  emoji: '⚡', weight: 20, valueCents: 3000,  kind: 'booster', hours: 1 },
+    { id: 'skip-1h',   label: 'Skip 1 hour (all trees)', emoji: '⏩', weight: 20, valueCents: 2500,  kind: 'skip', hours: 1 },
+    { id: 'coins-150', label: '150 free coins',          emoji: '🪙', weight: 20, valueCents: 1500,  kind: 'coins', coins: 150 },
+  ]},
+  { id: 'silver', name: 'Silver Roulette', emoji: '🥈', spinCostCents: 25000, prizes: [
+    { id: 'frost-pine',     label: 'Frost Pine (150 coins/hr)', emoji: '❄️', weight: 10, valueCents: 45000, kind: 'tree', species: 'frost-pine' },
+    { id: 'christmas-tree', label: 'Christmas Tree (120 coins/hr)', emoji: '🎄', weight: 15, valueCents: 40000, kind: 'tree', species: 'christmas-tree' },
+    { id: 'coins-1500',     label: '1,500 free coins', emoji: '🪙', weight: 30, valueCents: 15000, kind: 'coins', coins: 1500 },
+    { id: 'booster-3h',     label: '2x Booster for 3 hours', emoji: '⚡', weight: 20, valueCents: 10000, kind: 'booster', hours: 3 },
+    { id: 'skip-3h',        label: 'Skip 3 hours (all trees)', emoji: '⏩', weight: 25, valueCents: 7500, kind: 'skip', hours: 3 },
+  ]},
+  { id: 'gold', name: 'Gold Roulette', emoji: '🥇', spinCostCents: 100000, prizes: [
+    { id: 'diamond-pine',          label: 'Diamond Pine (500 coins/hr)', emoji: '💎', weight: 10, valueCents: 200000, kind: 'tree', species: 'diamond-pine' },
+    { id: 'golden-christmas-tree', label: 'Golden Christmas Tree (200 coins/hr)', emoji: '🌟', weight: 20, valueCents: 60000, kind: 'tree', species: 'golden-christmas-tree' },
+    { id: 'coins-6000',            label: '6,000 free coins', emoji: '🪙', weight: 30, valueCents: 60000, kind: 'coins', coins: 6000 },
+    { id: 'booster-6h',            label: '2x Booster for 6 hours', emoji: '⚡', weight: 15, valueCents: 25000, kind: 'booster', hours: 6 },
+    { id: 'skip-6h',               label: 'Skip 6 hours (all trees)', emoji: '⏩', weight: 25, valueCents: 20000, kind: 'skip', hours: 6 },
+  ]},
+];
+function wheelsState() {
+  return WHEELS.map(w => ({
+    id: w.id, name: w.name, emoji: w.emoji, spinCostCents: w.spinCostCents,
+    prizes: w.prizes.map(p => ({ id: p.id, label: p.label, emoji: p.emoji })),
+  }));
+}
+function pickWheelPrize(wheel) {
+  // Test hook only: WHEEL_TEST_PRIZE=<tierId>:<prizeId>. Never set in production.
+  const forced = process.env.WHEEL_TEST_PRIZE;
+  if (forced) {
+    const [tierId, prizeId] = forced.split(':');
+    if (tierId === wheel.id) {
+      const p = wheel.prizes.find(p => p.id === prizeId);
+      if (p) return p;
+    }
+  }
+  let roll = crypto.randomInt(100);
+  for (const p of wheel.prizes) {
+    if (roll < p.weight) return p;
+    roll -= p.weight;
+  }
+  return wheel.prizes[wheel.prizes.length - 1];
+}
+function applyBooster(user, hours) {
+  const at = now();
+  if (user.booster && user.booster.until > at) user.booster.until += hours * HOUR;
+  else user.booster = { startAt: at, until: at + hours * HOUR };
+}
+function applyWheelPrize(user, prize) {
+  if (prize.kind === 'tree') {
+    const sp = speciesById[prize.species];
+    user.trees.push({ id: db.nextTreeId++, species: sp.id, plantedAt: now(), lastCollectAt: now() });
+    return `🎉 You won a ${sp.name}! It's planted in your orchard ${sp.emoji}`;
+  }
+  if (prize.kind === 'coins') {
+    user.coins += prize.coins;
+    return `🎉 You won ${prize.coins.toLocaleString()} free coins! 🪙`;
+  }
+  if (prize.kind === 'booster') {
+    applyBooster(user, prize.hours);
+    return `🎉 You won a 2x Booster for ${prize.hours} hour${prize.hours > 1 ? 's' : ''}! All your trees grow double fruit ⚡`;
+  }
+  // skip
+  if (user.trees.length > 0) {
+    for (const tree of user.trees) {
+      tree.lastCollectAt -= prize.hours * HOUR;
+      if (tree.plantedAt) tree.plantedAt -= prize.hours * HOUR;
+    }
+    return `🎉 You won Skip ${prize.hours} hour${prize.hours > 1 ? 's' : ''}! All your trees just grew ${prize.hours}h of fruit ⏩`;
+  }
+  const fallback = prize.hours * 250;
+  user.coins += fallback;
+  return `🎉 You won ${fallback.toLocaleString()} free coins! 🪙`;
+}
+
+// Big Christmas Event: Dec 25, 2026 00:00 America/Los_Angeles = 08:00 UTC.
+const CHRISTMAS_EVENT_AT = Date.UTC(2026, 11, 25, 8, 0, 0);
 
 // Targeted promo for one player: visit the owner's Instagram, unlock a
 // one-time 1-hour waiting-time skip for any one tree. Eligibility, click,
@@ -300,6 +392,8 @@ function publicState(sess) {
   const state = {
     catalog: CATALOG,
     commissionRatePercent: db.commission.ratePercent,
+    christmasEventAt: CHRISTMAS_EVENT_AT,
+    serverNow: at,
     me: null,
   };
   if (!sess) return state;
@@ -313,6 +407,8 @@ function publicState(sess) {
     trees: u.trees.map(t => treeView(t, at, u)),
     promo: promoState(u),
     roulette: rouletteState(u),
+    wheels: wheelsState(),
+    boosterUntil: (u.booster && u.booster.until > at) ? u.booster.until : null,
     serverNow: at,
   };
   if (u.isOwner) {
@@ -558,6 +654,36 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.roulettePrize = { id: prize.id, label: prize.label, emoji: prize.emoji, message };
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/wheel/spin': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const { tier } = await readBody(req);
+    const wheel = WHEELS.find(w => w.id === tier);
+    if (!wheel) return sendJson(res, 400, { error: 'Unknown roulette.' });
+    const u = sess.user;
+    if (u.balanceCents < wheel.spinCostCents)
+      return sendJson(res, 400, { error: `You need $${wheel.spinCostCents / 100} to spin the ${wheel.name}.` });
+    u.balanceCents -= wheel.spinCostCents;
+    const prize = pickWheelPrize(wheel);
+    const message = applyWheelPrize(u, prize);
+    // House margin -> owner commission (dashboard only). Owner pays none.
+    if (!u.isOwner) {
+      const commissionCents = Math.max(0, wheel.spinCostCents - prize.valueCents);
+      if (commissionCents > 0) {
+        db.commission.pendingCents += commissionCents;
+        db.commission.ledger.push({
+          username: u.username, type: 'roulette',
+          tree: `${wheel.name}: ${prize.label}`,
+          amountCents: wheel.spinCostCents, commissionCents, at: now(),
+        });
+      }
+    }
+    await save();
+    const state = publicState(sess);
+    state.wheelPrize = { tier: wheel.id, id: prize.id, label: prize.label, emoji: prize.emoji, message };
     sendJson(res, 200, state);
   },
 

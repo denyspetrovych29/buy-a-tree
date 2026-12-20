@@ -108,6 +108,32 @@
   .pending { font-size: 2rem; font-weight: 800; }
   .muted { color: #a8d8b9; font-size: .9rem; }
   .hidden { display: none; }
+  .event-banner {
+    text-align: center; border: 2px solid #e8b93c; border-radius: 16px;
+    padding: 14px; margin: 14px 0;
+    background: linear-gradient(160deg, rgba(180,30,40,.45), rgba(20,90,50,.45));
+  }
+  .event-banner .title { font-size: 1.3rem; font-weight: 800; }
+  .event-banner .count { font-size: 1.6rem; font-weight: 800; letter-spacing: .04em; margin-top: 4px; }
+  .event-banner .sub { color: #cfe9d8; font-size: .9rem; }
+  #audio-toggle {
+    position: fixed; right: 14px; bottom: 14px; z-index: 50;
+    width: 52px; height: 52px; border-radius: 50%; font-size: 1.4rem;
+    background: rgba(14,51,31,.92); border: 2px solid #e8b93c; color: #fff;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .wheel-icons { display: flex; gap: 10px; justify-content: center; margin: 12px 0; }
+  .wheel-icon {
+    flex: 1; max-width: 150px; padding: 14px 8px; border-radius: 14px;
+    background: rgba(0,0,0,.25); color: #eaf7ee; border: 2px solid rgba(255,255,255,.15);
+  }
+  .wheel-icon .ico { font-size: 2.2rem; display: block; }
+  .wheel-icon .nm { font-weight: 700; display: block; margin-top: 4px; }
+  .wheel-icon .pr { color: #a8d8b9; font-size: .9rem; }
+  .wheel-icon.active { border-color: #e8b93c; background: rgba(232,185,60,.16); }
+  .card.wheels { border: 2px solid #e8b93c; text-align: center;
+    background: linear-gradient(160deg, rgba(60,40,120,.35), rgba(20,90,50,.35)); }
+  .tier-spin { background: #c0392b; color: #fff; font-size: 1.15rem; padding: 14px 28px; }
 </style>
 </head>
 <body>
@@ -116,6 +142,13 @@
     <h1>🌳 Buy a Tree</h1>
     <p>Beta orchard game — fake money, real fruit every hour.</p>
   </header>
+
+  <section class="event-banner" id="event-banner">
+    <div class="title">🎄 Big Christmas Event — December 25 🎄</div>
+    <div class="count" id="event-count">…</div>
+    <div class="sub" id="event-sub">Something big is coming to the orchard… 🎁</div>
+  </section>
+  <button id="audio-toggle" type="button" title="Music & sounds on/off">🔊</button>
 
   <!-- Auth -->
   <section id="auth" class="card hidden">
@@ -179,6 +212,15 @@
       <button id="roulette-spin" type="button">🎡 Spin · $200</button>
       <p class="msg" id="roulette-msg" style="font-size:1.1rem;font-weight:700"></p>
       <p class="muted hidden" id="booster-note"></p>
+    </section>
+
+    <!-- Permanent roulettes for everyone -->
+    <section id="wheels" class="card wheels">
+      <h2>🎡 Roulettes</h2>
+      <p class="muted">Pick a wheel — <b>every spin wins a prize!</b> 🎁</p>
+      <div class="wheel-icons" id="wheel-icons"></div>
+      <div id="wheel-panel"></div>
+      <p class="muted hidden" id="booster-note-all" style="margin-top:10px"></p>
     </section>
 
     <section class="card">
@@ -277,6 +319,16 @@ function render() {
   if (feeRate > 0) $('fee-note').textContent =
     `💵 Cash-outs and tree sales include a ${feeRate}% owner commission — you receive the rest.`;
 
+  if (!$('wheel-icons').dataset.built && me.wheels) {
+    $('wheel-icons').dataset.built = '1';
+    buildWheels();
+  }
+  updateWheelAffordability();
+  const boosterAll = me.boosterUntil && me.boosterUntil > Date.now() + clockSkew;
+  $('booster-note-all').classList.toggle('hidden', !boosterAll);
+  if (boosterAll) $('booster-note-all').textContent =
+    '⚡ 2x Booster active until ' + new Date(me.boosterUntil).toLocaleTimeString() + ' — collect your doubled fruit!';
+
   const promo = me.promo;
   const showPromo = !!promo && !promo.used;
   $('promo').classList.toggle('hidden', !showPromo);
@@ -370,6 +422,172 @@ function render() {
   }
 }
 
+
+// ---------- audio: calm background music + roulette sounds (WebAudio, no files) ----------
+let audioCtx = null, masterGain = null, musicTimer = null, chordStep = 0;
+let soundOn = localStorage.getItem('bat-sound') !== 'off';
+function updateAudioToggle() { $('audio-toggle').textContent = soundOn ? '🔊' : '🔇'; }
+function ensureAudio() {
+  if (!soundOn) return null;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.9;
+    masterGain.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (!musicTimer) startMusic();
+  return audioCtx;
+}
+const CHORDS = [ // Am – F – C – G, soft and slow
+  [220.00, 261.63, 329.63], [174.61, 220.00, 261.63],
+  [196.00, 261.63, 329.63], [196.00, 246.94, 293.66],
+];
+const MELODY = [440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 392.00, 440.00];
+function softNote(freq, at, dur, gain, type) {
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = type || 'sine'; osc.frequency.value = freq;
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(gain, at + 0.4);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(at); osc.stop(at + dur + 0.1);
+}
+function playChord() {
+  if (!audioCtx || !soundOn) return;
+  const at = audioCtx.currentTime + 0.05;
+  for (const f of CHORDS[chordStep % CHORDS.length]) softNote(f, at, 4.6, 0.035, 'triangle');
+  softNote(MELODY[chordStep % MELODY.length], at + 0.6, 2.2, 0.028, 'sine');
+  chordStep++;
+}
+function startMusic() {
+  playChord();
+  musicTimer = setInterval(playChord, 4200);
+}
+function spinSound() {
+  if (!ensureAudio()) return;
+  const start = audioCtx.currentTime;
+  let t = 0, gap = 0.055;
+  while (t < 3.9) { // ticks that slow down as the wheel stops
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = 'square'; osc.frequency.value = 1400;
+    g.gain.setValueAtTime(0.045, start + t);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + t + 0.03);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(start + t); osc.stop(start + t + 0.04);
+    t += gap; gap *= 1.045;
+  }
+}
+function winSound() {
+  if (!ensureAudio()) return;
+  const at = audioCtx.currentTime + 0.02;
+  [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => softNote(f, at + i * 0.14, 1.1, 0.09, 'triangle'));
+  softNote(1318.51, at + 0.6, 1.4, 0.06, 'sine');
+}
+$('audio-toggle').onclick = () => {
+  soundOn = !soundOn;
+  localStorage.setItem('bat-sound', soundOn ? 'on' : 'off');
+  updateAudioToggle();
+  if (soundOn) ensureAudio();
+  else if (audioCtx) audioCtx.suspend();
+};
+updateAudioToggle();
+// Autoplay policy: music starts after the first interaction anywhere.
+document.addEventListener('pointerdown', () => ensureAudio(), { once: false });
+
+// ---------- Christmas event countdown ----------
+const EVENT_FALLBACK = Date.UTC(2026, 11, 25, 8, 0, 0); // Dec 25 00:00 Los Angeles
+function updateCountdown() {
+  const target = (state && state.christmasEventAt) || EVENT_FALLBACK;
+  const ms = target - (Date.now() + clockSkew);
+  if (ms <= 0) {
+    $('event-count').textContent = '🎄 Christmas Event is LIVE! 🎄';
+    $('event-sub').textContent = 'Merry Christmas! The big event has arrived 🎁';
+    return;
+  }
+  const sec = Math.floor(ms / 1000);
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600),
+        m = Math.floor(sec % 3600 / 60), s2 = sec % 60;
+  $('event-count').textContent =
+    `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s2).padStart(2, '0')}s`;
+}
+updateCountdown();
+
+// ---------- permanent roulettes ----------
+let selectedWheel = 'bronze';
+const WHEEL_COLORS = ['#c0392b', '#1e8449', '#b7950b', '#7d3c98', '#2471a3', '#ca6f1e'];
+function buildWheels() {
+  const wheels = state.me.wheels || [];
+  $('wheel-icons').innerHTML = wheels.map(w => `
+    <button type="button" class="wheel-icon ${w.id === selectedWheel ? 'active' : ''}" data-wheel="${w.id}">
+      <span class="ico">${w.emoji}</span><span class="nm">${esc(w.name.replace(' Roulette', ''))}</span>
+      <span class="pr">${money(w.spinCostCents)} / spin</span>
+    </button>`).join('');
+  const w = wheels.find(x => x.id === selectedWheel) || wheels[0];
+  if (!w) return;
+  selectedWheel = w.id;
+  const seg = 360 / w.prizes.length;
+  const gradient = w.prizes.map((p, i) =>
+    `${WHEEL_COLORS[i % WHEEL_COLORS.length]} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');
+  $('wheel-panel').innerHTML = `
+    <h3 style="font-size:1.2rem">${w.emoji} ${esc(w.name)}</h3>
+    <div class="wheel-wrap">
+      <div class="wheel-pointer">▼</div>
+      <div class="wheel" id="tier-wheel" style="background: conic-gradient(${gradient})">
+        ${w.prizes.map((p, i) => {
+          const angle = i * seg + seg / 2;
+          return `<span class="seg" style="transform: rotate(${angle}deg) translate(0,-88px) translate(-50%,-50%) rotate(${-angle}deg)">${p.emoji}</span>`;
+        }).join('')}
+      </div>
+      <div class="wheel-center">${w.emoji}</div>
+    </div>
+    <ul class="prize-list">${w.prizes.map(p => `<li>${p.emoji} ${esc(p.label)}</li>`).join('')}</ul>
+    <button type="button" class="tier-spin" id="tier-spin">🎡 Spin · ${money(w.spinCostCents)}</button>
+    <p class="msg" id="tier-msg" style="font-size:1.1rem;font-weight:700"></p>`;
+  $('tier-spin').onclick = spinTierWheel;
+  updateWheelAffordability();
+}
+function updateWheelAffordability() {
+  const btn = $('tier-spin');
+  if (!btn || !state.me) return;
+  const w = (state.me.wheels || []).find(x => x.id === selectedWheel);
+  if (w) btn.disabled = state.me.balanceCents < w.spinCostCents;
+}
+let tierTurns = 0, tierSpinning = false;
+async function spinTierWheel() {
+  if (tierSpinning) return;
+  tierSpinning = true;
+  const btn = $('tier-spin');
+  btn.disabled = true;
+  $('tier-msg').textContent = '🎡 Spinning… good luck! 🍀';
+  spinSound();
+  try {
+    const s = await api('/api/wheel/spin', { tier: selectedWheel });
+    const w = state.me.wheels.find(x => x.id === selectedWheel);
+    const idx = w.prizes.findIndex(p => p.id === s.wheelPrize.id);
+    const seg = 360 / w.prizes.length;
+    tierTurns += 5;
+    $('tier-wheel').style.transform = `rotate(${tierTurns * 360 - (idx * seg + seg / 2)}deg)`;
+    setTimeout(() => {
+      tierSpinning = false;
+      winSound();
+      applyState(s, s.wheelPrize.message);
+      const msg = $('tier-msg');
+      if (msg) msg.textContent = s.wheelPrize.message;
+    }, 4200);
+  } catch (err) {
+    tierSpinning = false;
+    $('tier-msg').textContent = err.message;
+    updateWheelAffordability();
+  }
+}
+document.addEventListener('click', e => {
+  const icon = e.target.closest('[data-wheel]');
+  if (icon && !tierSpinning) { selectedWheel = icon.dataset.wheel; tierTurns = 0; buildWheels(); }
+});
+
 // auth tabs
 function setMode(mode) {
   authMode = mode;
@@ -417,6 +635,7 @@ let wheelTurns = 0;
 $('roulette-spin').onclick = async () => {
   const btn = $('roulette-spin');
   btn.disabled = true;
+  spinSound();
   $('roulette-msg').textContent = '🎡 Spinning… good luck! 🍀';
   try {
     const s = await api('/api/roulette/spin', {});
@@ -427,6 +646,7 @@ $('roulette-spin').onclick = async () => {
     const target = wheelTurns * 360 - (idx * 72 + 36);
     $('wheel').style.transform = `rotate(${target}deg)`;
     setTimeout(() => {
+      winSound();
       applyState(s);
       $('roulette-msg').textContent = s.roulettePrize.message;
       $('game-msg').textContent = s.roulettePrize.message;
@@ -466,7 +686,7 @@ document.addEventListener('click', async e => {
 });
 
 // live countdowns + periodic refresh so commission appears automatically
-setInterval(() => { if (state && state.me) render(); }, 1000);
+setInterval(() => { updateCountdown(); if (state && state.me) render(); }, 1000);
 setInterval(async () => { if (state && state.me) applyState(await api('/api/state')); }, 30000);
 
 api('/api/state').then(applyState).catch(() => { $('auth').classList.remove('hidden'); });
