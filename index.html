@@ -21,16 +21,21 @@
     --lime:#a3e635; --lime2:#84cc16; --emerald:#34d399; --gold:#fbbf24;
     --text:#f4fff0; --muted:#a7c4a0; --line:rgba(163,230,53,.28);
     --glow:0 0 18px rgba(163,230,53,.35),0 0 42px rgba(132,204,22,.14);
+    /* iPhone notch / Dynamic Island / home-indicator safe areas (0 elsewhere) */
+    --sat:env(safe-area-inset-top,0px); --sar:env(safe-area-inset-right,0px);
+    --sab:env(safe-area-inset-bottom,0px); --sal:env(safe-area-inset-left,0px);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html{scroll-behavior:smooth}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background:
       radial-gradient(900px 520px at 85% -10%, rgba(163,230,53,.20), transparent 60%),
       radial-gradient(760px 520px at -10% 30%, rgba(52,211,153,.14), transparent 60%),
       linear-gradient(180deg,#050807 0%,#07120a 55%,#030604 100%);
-    color: var(--text); min-height: 100vh; padding: 16px; overflow-x:hidden;
+    color: var(--text); min-height: 100vh; min-height: 100dvh; overflow-x:hidden;
+    padding: calc(16px + var(--sat)) calc(16px + var(--sar))
+             calc(16px + var(--sab)) calc(16px + var(--sal));
   }
   /* slow drifting lime aurora + faint futuristic grid (transform/opacity only) */
   body::before{
@@ -67,7 +72,7 @@
                         55%{opacity:1;transform:scale(1.12)}
                         100%{opacity:1;transform:scale(1)}}
   @keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-  .wrap { max-width: 720px; margin: 0 auto; position:relative; }
+  .wrap { width:100%; max-width: 720px; margin: 0 auto; position:relative; }
   header { text-align: center; padding: 18px 0 8px; animation:panelIn .45s ease both; }
   header h1 {
     font-size: 2.3rem; letter-spacing:.01em;
@@ -157,7 +162,7 @@
                  border:1px solid var(--line); box-shadow:none; }
   button.small { padding: 8px 12px; font-size: .9rem; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .row > * { flex: 1; }
+  .row > * { flex: 1; min-width: 0; }
   .tabs { display: flex; gap: 8px; margin-bottom: 6px; }
   .tabs button { flex: 1; background: rgba(255,255,255,.07); color: #d7e8cf; box-shadow:none;
                  border:1px solid rgba(163,230,53,.2); }
@@ -165,7 +170,7 @@
                         color: #0a1a05; box-shadow:var(--glow); }
   .wallet { display: flex; gap: 10px; }
   .wallet .box {
-    flex: 1; border-radius: 14px; padding: 12px; text-align: center;
+    flex: 1; min-width: 0; border-radius: 14px; padding: 12px; text-align: center;
     background: linear-gradient(170deg, rgba(163,230,53,.10), rgba(0,0,0,.35));
     border:1px solid var(--line);
   }
@@ -227,7 +232,7 @@
   }
   .event-banner .sub { color: #d7e8cf; font-size: .9rem; }
   #audio-toggle {
-    position: fixed; right: 14px; bottom: 14px; z-index: 50;
+    position: fixed; right: calc(14px + var(--sar)); bottom: calc(14px + var(--sab)); z-index: 50;
     width: 52px; height: 52px; border-radius: 50%; font-size: 1.4rem;
     background: rgba(7,18,10,.94); border: 2px solid var(--lime); color: #fff;
     display: flex; align-items: center; justify-content: center; padding: 0;
@@ -253,7 +258,7 @@
                font-size: 1.15rem; padding: 14px 28px;
                box-shadow:0 6px 22px rgba(225,29,72,.45); }
   .game-tabs {
-    display: flex; gap: 8px; position: sticky; top: 0; z-index: 40;
+    display: flex; gap: 8px; position: sticky; top: var(--sat); z-index: 40;
     padding: 10px 2px; margin-top: 6px; overflow-x: auto; scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
     background: linear-gradient(180deg, rgba(5,8,7,.97), rgba(7,18,10,.94));
@@ -275,7 +280,8 @@
     display: flex; gap: 8px; margin: 16px 0 4px;
   }
   .owner-subtabs button {
-    flex: 1; position: relative; padding: 10px 4px; border-radius: 999px;
+    flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    position: relative; padding: 10px 4px; border-radius: 999px;
     font-size: .95rem; white-space: nowrap; box-shadow: none;
     background: rgba(255,255,255,.06); color: #d7e8cf;
     border: 2px solid rgba(163,230,53,.22);
@@ -296,7 +302,7 @@
   .owner-subpanel:not(.hidden){animation:panelIn .26s ease both}
   .table-scroll { overflow-x: auto; }
   #menu-btn {
-    position: fixed; right: 14px; top: 14px; z-index: 60;
+    position: fixed; right: calc(14px + var(--sar)); top: calc(14px + var(--sat)); z-index: 60;
     width: 52px; height: 52px; border-radius: 50%; font-size: 1.35rem;
     background: rgba(7,18,10,.94); border: 2px solid var(--lime); color: #fff;
     display: flex; align-items: center; justify-content: center; padding: 0;
@@ -305,7 +311,8 @@
   #menu-overlay {
     position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.72);
     display: flex; align-items: flex-start; justify-content: center;
-    padding: 14px; overflow-y: auto;
+    padding: calc(14px + var(--sat)) calc(14px + var(--sar))
+             calc(14px + var(--sab)) calc(14px + var(--sal)); overflow-y: auto;
   }
   #menu-overlay.hidden { display: none; }
   #menu-overlay:not(.hidden){animation:fadeIn .2s ease both}
@@ -322,7 +329,7 @@
   .menu-panel li { margin: 5px 0; line-height: 1.45; }
   .menu-panel p { line-height: 1.5; margin: 6px 0; }
   #menu-close {
-    position: absolute; right: 12px; top: 12px; width: 40px; height: 40px;
+    position: absolute; right: 12px; top: 12px; width: 44px; height: 44px;
     border-radius: 50%; padding: 0; font-size: 1.1rem;
     background: rgba(163,230,53,.12); color: #e9ffd2; border:1px solid var(--line); box-shadow:none;
   }
@@ -385,7 +392,8 @@
     box-shadow:0 0 10px rgba(163,230,53,.6);transition:width .4s ease}
   /* PWA install hint: small card above the audio button, dismissible */
   #install-banner{
-    position:fixed; left:14px; right:78px; bottom:14px; z-index:55;
+    position:fixed; left:calc(14px + var(--sal)); right:calc(78px + var(--sar));
+    bottom:calc(14px + var(--sab)); z-index:55;
     max-width:420px; display:flex; align-items:center; gap:10px;
     background:rgba(7,18,10,.96); border:1.5px solid var(--lime);
     border-radius:16px; padding:10px 12px; box-shadow:var(--glow);
@@ -403,6 +411,57 @@
   #install-close{
     flex:none; background:none; border:none; color:var(--muted);
     font-size:1rem; cursor:pointer; padding:4px;
+    min-width:44px; min-height:44px;
+  }
+  /* ---- small phones (390x844 / 375x667): slightly tighter, no overflow ---- */
+  @media (max-width: 480px){
+    body{
+      padding: calc(12px + var(--sat)) calc(12px + var(--sar))
+               calc(12px + var(--sab)) calc(12px + var(--sal));
+      font-size:15px;
+    }
+    /* keep title clear of the fixed round menu button */
+    header{padding:8px 58px 4px}
+    header h1{font-size:1.85rem}
+    header p{font-size:.92rem}
+    .card{padding:14px;margin:10px 0;border-radius:16px}
+    .event-banner{padding:12px 10px;margin:10px 0}
+    .event-banner .title{font-size:1.08rem}
+    .event-banner .count{font-size:1.35rem}
+    .game-tabs{gap:6px;padding:8px 2px}
+    .game-tabs button{padding:10px 13px;font-size:.9rem;min-height:44px}
+    .owner-subtabs{gap:6px}
+    .owner-subtabs button{padding:9px 2px;font-size:.85rem;min-height:44px}
+    button{padding:11px 14px;font-size:.95rem}
+    input,.menu-panel textarea{font-size:16px} /* >=16px stops iOS focus zoom */
+    .wallet{gap:8px}
+    .wallet .box{padding:10px 6px}
+    .wallet .big{font-size:1.22rem}
+    .grid{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+    .tree{padding:11px 9px}
+    .tree .emoji{font-size:2rem}
+    .wheel-wrap,.wheel{width:212px;height:212px}
+    .wheel .seg{font-size:1.45rem}
+    .streak-track{gap:4px}
+    .streak-day{font-size:.6rem;padding:6px 1px}
+    .streak-day .ico{font-size:1.05rem}
+    .avatar-grid{gap:8px}
+    .avatar-grid button{font-size:1.3rem;min-height:44px}
+    table{font-size:.85rem}
+    .menu-panel{padding:16px 14px}
+    #install-banner{left:calc(10px + var(--sal));right:calc(74px + var(--sar));
+      bottom:calc(10px + var(--sab));padding:8px 10px}
+    #audio-toggle{right:calc(10px + var(--sar));bottom:calc(10px + var(--sab))}
+    #menu-btn{right:calc(10px + var(--sar));top:calc(10px + var(--sat))}
+  }
+  /* ---- installed app (standalone): content sits below notch/island ---- */
+  @media (display-mode: standalone){
+    body{
+      padding-top:calc(10px + var(--sat));
+      padding-bottom:calc(20px + var(--sab));
+    }
+    header{padding-top:6px}
+    .game-tabs{top:var(--sat)}
   }
   @media (prefers-reduced-motion: reduce){
     *,*::before,*::after{animation:none !important;transition:none !important}
