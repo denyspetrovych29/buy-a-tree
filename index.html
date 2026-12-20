@@ -2,8 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Buy a Tree 🌳</title>
+<meta name="description" content="Beta orchard game — buy trees, grow fruit coins every hour, spin roulettes, climb the leaderboard.">
+<!-- PWA: installable app (Android/Chrome via manifest, iOS via apple-touch-icon) -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#a3e635">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Buy a Tree">
 <style>
   :root{
     --bg:#050807; --panel:rgba(16,26,18,.88); --panel2:rgba(10,18,12,.92);
@@ -372,6 +383,27 @@
   .quest-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0}
   .quest-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--lime2),var(--lime));
     box-shadow:0 0 10px rgba(163,230,53,.6);transition:width .4s ease}
+  /* PWA install hint: small card above the audio button, dismissible */
+  #install-banner{
+    position:fixed; left:14px; right:78px; bottom:14px; z-index:55;
+    max-width:420px; display:flex; align-items:center; gap:10px;
+    background:rgba(7,18,10,.96); border:1.5px solid var(--lime);
+    border-radius:16px; padding:10px 12px; box-shadow:var(--glow);
+    animation:popIn .35s cubic-bezier(.2,1.3,.4,1) both;
+  }
+  #install-banner.hidden{display:none}
+  #install-banner img{width:40px;height:40px;border-radius:10px;flex:none}
+  #install-banner .txt{flex:1;font-size:.86rem;line-height:1.35}
+  #install-banner .txt b{color:var(--lime)}
+  #install-btn{
+    flex:none; background:linear-gradient(160deg,var(--lime),var(--lime2));
+    color:#0a140c; font-weight:800; border:none; border-radius:999px;
+    padding:9px 16px; cursor:pointer; box-shadow:0 0 14px rgba(163,230,53,.45);
+  }
+  #install-close{
+    flex:none; background:none; border:none; color:var(--muted);
+    font-size:1rem; cursor:pointer; padding:4px;
+  }
   @media (prefers-reduced-motion: reduce){
     *,*::before,*::after{animation:none !important;transition:none !important}
     html{scroll-behavior:auto}
@@ -392,6 +424,14 @@
   </section>
   <button id="audio-toggle" type="button" title="Music & sounds on/off">🔊</button>
   <button id="menu-btn" type="button" title="Menu — rules, game info, settings, questions" aria-label="Open menu">☰</button>
+
+  <!-- PWA install hint (shown only when installable / iOS Safari, dismissible) -->
+  <div id="install-banner" class="hidden" role="region" aria-label="Install Buy a Tree app">
+    <img src="/icon-192.png" alt="">
+    <div class="txt" id="install-text"></div>
+    <button id="install-btn" type="button" class="hidden">Install</button>
+    <button id="install-close" type="button" aria-label="Dismiss install hint">✕</button>
+  </div>
 
   <!-- Menu: 📜 Rules | ℹ️ Game info | ⚙️ Settings | 💬 Questions -->
   <div id="menu-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Game menu">
@@ -1679,6 +1719,59 @@ setInterval(pollState, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pollState(); });
 
 api('/api/state').then(applyState).catch(() => { $('auth').classList.remove('hidden'); });
-</script>
+
+// ---------- PWA: service worker + install hint ----------
+// SW is network-first for pages/API (never stale game state); it only
+// provides the offline fallback + installability. Registration is
+// fire-and-forget so it can never block or break the game.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+(function installHint() {
+  const banner = $('install-banner');
+  if (!banner) return;
+  const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true; // iOS home-screen app
+  if (standalone) return; // already installed — never nag
+  if (localStorage.getItem('bat-install-dismissed') === '1') return;
+  const dismiss = () => {
+    banner.classList.add('hidden');
+    try { localStorage.setItem('bat-install-dismissed', '1'); } catch {}
+  };
+  $('install-close').addEventListener('click', dismiss);
+  window.addEventListener('appinstalled', dismiss);
+
+  // Android / desktop Chrome: real install prompt when the browser offers it.
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    $('install-text').innerHTML =
+      '📲 <b>Install Buy a Tree</b> — full-screen app, one tap from your home screen.';
+    $('install-btn').classList.remove('hidden');
+    banner.classList.remove('hidden');
+  });
+  $('install-btn').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    try { await deferredPrompt.userChoice; } catch {}
+    deferredPrompt = null;
+    dismiss();
+  });
+
+  // iOS Safari has no install prompt API: show the Share-sheet steps.
+  // (Only real Safari can add to home screen; in-app browsers can't.)
+  const ua = navigator.userAgent || '';
+  const isIos = /iPhone|iPad|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  if (isIos && isSafari) {
+    $('install-text').innerHTML =
+      '📲 <b>Install Buy a Tree:</b> tap <b>Share</b> ⬆️ → <b>Add to Home Screen</b>.';
+    setTimeout(() => banner.classList.remove('hidden'), 2500);
+  }
+})();</script>
 </body>
 </html>

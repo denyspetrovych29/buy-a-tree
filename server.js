@@ -745,6 +745,66 @@ function loadIndex() {
     etag: '"' + crypto.createHash('sha1').update(html).digest('hex') + '"',
   };
 }
+// PWA static files (manifest, service worker, icons). Whitelist only —
+// no directory traversal surface. Read once at startup, served from memory
+// with ETag revalidation like index.html. The service worker and manifest
+// are no-cache so updates reach players immediately; icons cache for a day
+// (the SW refreshes them in the background anyway).
+const STATIC_FILES = {
+  '/manifest.webmanifest': { file: 'manifest.webmanifest', type: 'application/manifest+json; charset=utf-8', cache: 'no-cache' },
+  '/sw.js': { file: 'sw.js', type: 'application/javascript; charset=utf-8', cache: 'no-cache', extra: { 'Service-Worker-Allowed': '/' } },
+  '/icon-192.png': { file: 'icon-192.png', type: 'image/png', cache: 'public, max-age=86400' },
+  '/icon-512.png': { file: 'icon-512.png', type: 'image/png', cache: 'public, max-age=86400' },
+  '/icon-maskable-512.png': { file: 'icon-maskable-512.png', type: 'image/png', cache: 'public, max-age=86400' },
+  '/apple-touch-icon.png': { file: 'apple-touch-icon.png', type: 'image/png', cache: 'public, max-age=86400' },
+  '/apple-touch-icon-precomposed.png': { file: 'apple-touch-icon.png', type: 'image/png', cache: 'public, max-age=86400' },
+  '/icon.svg': { file: 'icon.svg', type: 'image/svg+xml; charset=utf-8', cache: 'public, max-age=86400' },
+  '/favicon.ico': { file: 'icon-192.png', type: 'image/png', cache: 'public, max-age=86400' },
+};
+const staticCache = {};
+function serveStatic(req, res, pathname) {
+  const spec = STATIC_FILES[pathname];
+  if (!spec) return false;
+  let entry = staticCache[pathname];
+  if (!entry) {
+    try {
+      const body = fs.readFileSync(path.join(__dirname, spec.file));
+      entry = staticCache[pathname] = {
+        body,
+        gz: /\.(js|svg|webmanifest)$/.test(spec.file) ? zlib.gzipSync(body, { level: 9 }) : null,
+        etag: '"' + crypto.createHash('sha1').update(body).digest('hex') + '"',
+      };
+    } catch {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not found.');
+      return true;
+    }
+  }
+  const headers = Object.assign(
+    { 'Content-Type': spec.type, 'Cache-Control': spec.cache, 'ETag': entry.etag },
+    spec.extra || {});
+  if (req.headers['if-none-match'] === entry.etag) {
+    res.writeHead(304, headers);
+    res.end();
+    return true;
+  }
+  if (req.method === 'HEAD') {
+    headers['Content-Length'] = entry.body.length;
+    res.writeHead(200, headers);
+    res.end();
+    return true;
+  }
+  if (res._gzip && entry.gz) {
+    headers['Content-Encoding'] = 'gzip';
+    res.writeHead(200, headers);
+    res.end(entry.gz);
+    return true;
+  }
+  headers['Content-Length'] = entry.body.length;
+  res.writeHead(200, headers);
+  res.end(entry.body);
+  return true;
+}
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
@@ -1249,6 +1309,8 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, headers);
       return res.end(indexCache.html);
     }
+    if ((req.method === 'GET' || req.method === 'HEAD') &&
+        serveStatic(req, res, url.pathname)) return;
     const handler = routes[`${req.method} ${url.pathname}`];
     if (!handler) return sendJson(res, 404, { error: 'Not found.' });
     await handler(req, res);
