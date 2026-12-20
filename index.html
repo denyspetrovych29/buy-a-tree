@@ -199,6 +199,15 @@
       <p class="muted hidden" id="promo-booster" style="margin-top:10px">⏩ Booster unlocked! Tap <b>Skip 1h</b> on any tree below to make 1 hour of fruit ripe instantly.</p>
     </section>
 
+    <!-- Instagram follow reward for everyone: free 5-min skip, once per 24h -->
+    <section id="ig-daily" class="card promo">
+      <h2 id="ig-daily-title">📸 Follow @den4.pt on Instagram</h2>
+      <p id="ig-daily-text" style="margin-bottom:14px">Get a <b>FREE 5-minute time skip</b> for all your trees! ⏩ Once every 24 hours.</p>
+      <a id="ig-daily-visit" class="promo-btn" href="https://www.instagram.com/den4.pt" target="_blank" rel="noopener">📸 Visit Instagram</a>
+      <button id="ig-daily-apply" class="promo-btn hidden" type="button" style="border:0;cursor:pointer">⏩ Apply 5-min skip</button>
+      <p class="muted hidden" id="ig-daily-cooldown" style="margin-top:10px"></p>
+    </section>
+
     <!-- Christmas roulette (only the eligible player ever sees this) -->
     <section id="roulette" class="card roulette hidden">
       <h2>🎄 Christmas Roulette 🎡</h2>
@@ -342,6 +351,28 @@ function render() {
     $('promo-visit').href = promo.instagramUrl;
     $('promo-visit').classList.toggle('hidden', promo.boosterAvailable);
     $('promo-booster').classList.toggle('hidden', !promo.boosterAvailable);
+  }
+
+  const ig = me.instagramDaily;
+  if (ig) {
+    $('ig-daily-visit').href = ig.instagramUrl;
+    $('ig-daily-visit').classList.toggle('hidden', !ig.available);
+    $('ig-daily-apply').classList.toggle('hidden', !ig.pendingApply);
+    const onCooldown = !ig.available && !ig.pendingApply;
+    $('ig-daily-cooldown').classList.toggle('hidden', !onCooldown);
+    if (ig.pendingApply) {
+      $('ig-daily-title').textContent = '⏩ Your FREE 5-minute skip is ready!';
+      $('ig-daily-text').innerHTML = 'Thanks for visiting! Tap below to skip <b>5 minutes</b> of waiting for all your trees.';
+    } else if (onCooldown) {
+      $('ig-daily-title').textContent = `📸 Follow ${ig.instagramHandle} on Instagram`;
+      $('ig-daily-text').innerHTML = 'Get a <b>FREE 5-minute time skip</b> for all your trees! ⏩ Once every 24 hours.';
+      const ms = Math.max(0, (ig.nextAvailableAt || 0) - (Date.now() + clockSkew));
+      const hrs = Math.floor(ms / 3600000), mins = Math.floor(ms % 3600000 / 60000);
+      $('ig-daily-cooldown').textContent = `⏳ Next free skip in ${hrs}h ${mins}m`;
+    } else {
+      $('ig-daily-title').textContent = `📸 Follow ${ig.instagramHandle} on Instagram`;
+      $('ig-daily-text').innerHTML = 'Get a <b>FREE 5-minute time skip</b> for all your trees! ⏩ Once every 24 hours.';
+    }
   }
 
   const roulette = me.roulette;
@@ -662,6 +693,18 @@ $('promo-visit').addEventListener('click', async () => {
   // ad was clicked, which unlocks the one-time skip booster.
   try { applyState(await api('/api/promo/instagram-click', {}), '⏩ Booster unlocked! Pick a tree and tap Skip 1h.'); }
   catch (err) { $('game-msg').textContent = err.message; }
+});
+
+$('ig-daily-visit').addEventListener('click', async () => {
+  // Link opens Instagram in a new tab; this unlocks today's free skip.
+  try { applyState(await api('/api/instagram-daily/click', {}), '⏩ Free skip unlocked! Tap Apply 5-min skip.'); }
+  catch (err) { $('game-msg').textContent = err.message; }
+});
+$('ig-daily-apply').addEventListener('click', async () => {
+  try {
+    const s = await api('/api/instagram-daily/apply', {});
+    applyState(s, s.instagramSkipMessage || '⏩ 5-minute skip applied!');
+  } catch (err) { $('game-msg').textContent = err.message; }
 });
 
 document.addEventListener('click', async e => {

@@ -207,6 +207,36 @@ function promoState(user) {
   };
 }
 
+// Instagram follow reward for EVERYONE (owner included): visit the owner's
+// Instagram, unlock a FREE 5-minute time skip for all your trees (50 coins
+// if you have none). Once every 24 hours; cooldown and click-then-apply
+// flow enforced server-side, persisted on the user record. Independent of
+// Apryidun's one-time promo above. No commission — it's a free reward.
+const IG_DAILY = {
+  instagramHandle: '@den4.pt',
+  instagramUrl: 'https://www.instagram.com/den4.pt',
+  cooldownMs: 24 * HOUR,
+  skipMs: 5 * 60 * 1000,
+  fallbackCoins: 50,
+};
+function igDailyState(user) {
+  const d = user.instagramDaily || {};
+  const at = now();
+  const nextAvailableAt = d.lastClaimAt ? d.lastClaimAt + IG_DAILY.cooldownMs : null;
+  const cooldownPassed = !nextAvailableAt || at >= nextAvailableAt;
+  // A click only counts if it happened after the last claim.
+  const pendingApply = cooldownPassed && !!d.clickedAt
+    && (!d.lastClaimAt || d.clickedAt > d.lastClaimAt);
+  return {
+    instagramHandle: IG_DAILY.instagramHandle,
+    instagramUrl: IG_DAILY.instagramUrl,
+    available: cooldownPassed && !pendingApply,
+    pendingApply,
+    nextAvailableAt: cooldownPassed ? null : nextAvailableAt,
+    cooldownRemainingMs: cooldownPassed ? 0 : nextAvailableAt - at,
+  };
+}
+
 // ---------- persistence ----------
 function freshDb() {
   return {
@@ -406,6 +436,7 @@ function publicState(sess) {
     joinedAt: u.joinedAt,
     trees: u.trees.map(t => treeView(t, at, u)),
     promo: promoState(u),
+    instagramDaily: igDailyState(u),
     roulette: rouletteState(u),
     wheels: wheelsState(),
     boosterUntil: (u.booster && u.booster.until > at) ? u.booster.until : null,
@@ -605,6 +636,51 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.skippedTreeId = tree.id;
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/instagram-daily/click': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const st = igDailyState(sess.user);
+    if (!st.available && !st.pendingApply) {
+      const hrs = Math.ceil(st.cooldownRemainingMs / HOUR);
+      return sendJson(res, 400, { error: `Your next free Instagram skip is in about ${hrs} hour${hrs === 1 ? '' : 's'}.` });
+    }
+    const d = sess.user.instagramDaily || (sess.user.instagramDaily = {});
+    if (!st.pendingApply) d.clickedAt = now();
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
+  'POST /api/instagram-daily/apply': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const u = sess.user;
+    const st = igDailyState(u);
+    if (!st.pendingApply) {
+      if (st.available)
+        return sendJson(res, 400, { error: 'Visit the Instagram page first to unlock your free skip.' });
+      const hrs = Math.ceil(st.cooldownRemainingMs / HOUR);
+      return sendJson(res, 400, { error: `Your next free Instagram skip is in about ${hrs} hour${hrs === 1 ? '' : 's'}.` });
+    }
+    let message;
+    if (u.trees.length > 0) {
+      // Advance every tree by 5 minutes of growth under the existing math.
+      for (const tree of u.trees) {
+        tree.lastCollectAt -= IG_DAILY.skipMs;
+        if (tree.plantedAt) tree.plantedAt -= IG_DAILY.skipMs;
+      }
+      message = '⏩ 5-minute skip applied! All your trees just grew 5 minutes of fruit 🌱';
+    } else {
+      u.coins += IG_DAILY.fallbackCoins;
+      message = `🪙 You got ${IG_DAILY.fallbackCoins} free coins! Plant a tree to start growing 🌱`;
+    }
+    u.instagramDaily.lastClaimAt = now();
+    delete u.instagramDaily.clickedAt;
+    await save();
+    const state = publicState(sess);
+    state.instagramSkipMessage = message;
     sendJson(res, 200, state);
   },
 
