@@ -406,19 +406,30 @@
   /* 📈 Robinhood-style chart detail */
   #market-detail-overlay{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.8);
     display:flex;align-items:flex-end;justify-content:center;
-    padding:calc(10px + var(--sat)) calc(10px + var(--sar))
-             calc(10px + var(--sab)) calc(10px + var(--sal));overflow-y:auto}
+    /* extra top padding: sheet top (and its ✕) always clears the notch */
+    padding:calc(20px + var(--sat)) calc(10px + var(--sar))
+             calc(10px + var(--sab)) calc(10px + var(--sal))}
   #market-detail-overlay.hidden{display:none}
   #market-detail-overlay:not(.hidden){animation:fadeIn .2s ease both}
   .md-panel{background:linear-gradient(170deg,rgba(163,230,53,.12),rgba(255,255,255,.02) 45%),#08110a;
     border:1px solid rgba(163,230,53,.55);border-radius:22px;max-width:560px;width:100%;
-    padding:20px;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.65),var(--glow);
-    max-height:calc(100dvh - 30px);overflow-y:auto}
+    padding:0;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.65),var(--glow);
+    /* never taller than the safe viewport, so the top can't slide off-screen */
+    max-height:calc(100dvh - var(--sat) - var(--sab) - 30px);
+    min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
   #market-detail-overlay:not(.hidden) .md-panel{animation:popIn .28s cubic-bezier(.2,1.3,.4,1) both}
-  .md-panel h2{margin:0 48px 2px 0}
-  #md-close{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;
-    padding:0;font-size:1.1rem;background:rgba(163,230,53,.12);color:#e9ffd2;
-    border:1px solid var(--line);box-shadow:none}
+  /* sticky header: title + ✕ stay reachable however far the sheet scrolls */
+  .md-header{position:sticky;top:0;z-index:10;display:flex;align-items:flex-start;
+    gap:12px;padding:16px 16px 10px 20px;border-radius:22px 22px 0 0;
+    background:linear-gradient(170deg,#0d1a0e,#08110a);
+    border-bottom:1px solid rgba(163,230,53,.18)}
+  .md-header-text{flex:1;min-width:0}
+  .md-panel h2{margin:0 0 2px}
+  .md-body{padding:6px 20px 20px}
+  #md-close{flex:0 0 auto;width:48px;height:48px;min-width:48px;min-height:48px;
+    border-radius:50%;padding:0;font-size:1.15rem;line-height:1;
+    background:rgba(163,230,53,.16);color:#e9ffd2;
+    border:1px solid var(--line);box-shadow:none;touch-action:manipulation}
   .md-price{font-size:2.1rem;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
   .md-change{font-weight:800;font-variant-numeric:tabular-nums}
   .md-chart-wrap{position:relative;margin:10px -4px 2px;touch-action:pan-y}
@@ -544,22 +555,29 @@
   /* 🆕 What's new modal */
   #whatsnew-overlay{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.78);
     display:flex;align-items:center;justify-content:center;
-    padding:calc(14px + var(--sat)) calc(14px + var(--sar))
-             calc(14px + var(--sab)) calc(14px + var(--sal));overflow-y:auto}
+    padding:calc(20px + var(--sat)) calc(14px + var(--sar))
+             calc(14px + var(--sab)) calc(14px + var(--sal))}
   #whatsnew-overlay.hidden{display:none}
   #whatsnew-overlay:not(.hidden){animation:fadeIn .2s ease both}
   .whatsnew-panel{background:linear-gradient(170deg,rgba(163,230,53,.14),rgba(255,255,255,.02) 45%),#0a140c;
     border:1px solid rgba(163,230,53,.6);border-radius:20px;max-width:520px;width:100%;
-    padding:22px;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.65),var(--glow);
-    max-height:calc(100dvh - 40px);overflow-y:auto}
+    padding:0;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.65),var(--glow);
+    max-height:calc(100dvh - var(--sat) - var(--sab) - 40px);
+    min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
   #whatsnew-overlay:not(.hidden) .whatsnew-panel{animation:popIn .28s cubic-bezier(.2,1.3,.4,1) both}
-  .whatsnew-panel h2{margin:0 44px 4px 0}
+  .whatsnew-header{position:sticky;top:0;z-index:10;display:flex;align-items:flex-start;
+    gap:12px;padding:18px 14px 8px 22px;border-radius:20px 20px 0 0;
+    background:linear-gradient(170deg,#0e1c10,#0a140c)}
+  .whatsnew-header-text{flex:1;min-width:0}
+  .whatsnew-body-wrap{padding:0 22px 22px}
+  .whatsnew-panel h2{margin:0 0 4px}
   .whatsnew-version{color:var(--muted);font-size:.85rem;margin-bottom:12px}
   .whatsnew-panel ul{margin:8px 0 8px 20px}
   .whatsnew-panel li{margin:8px 0;line-height:1.5}
-  #whatsnew-close{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;
-    padding:0;font-size:1.1rem;background:rgba(163,230,53,.12);color:#e9ffd2;
-    border:1px solid var(--line);box-shadow:none}
+  #whatsnew-close{flex:0 0 auto;width:48px;height:48px;min-width:48px;min-height:48px;
+    border-radius:50%;padding:0;font-size:1.15rem;line-height:1;
+    background:rgba(163,230,53,.16);color:#e9ffd2;
+    border:1px solid var(--line);box-shadow:none;touch-action:manipulation}
   #whatsnew-dismiss{width:100%;min-height:52px;margin-top:14px;font-size:1.05rem;border-radius:14px}
   .info-card ul{margin:6px 0 6px 20px}
   .info-card li{margin:5px 0;line-height:1.45}
@@ -698,20 +716,31 @@
   <!-- 🆕 What's new: shown once per APP_VERSION after an update/refresh -->
   <div id="whatsnew-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
     <div class="whatsnew-panel">
-      <button id="whatsnew-close" type="button" aria-label="Close what's new">✕</button>
-      <h2 id="whatsnew-title">🆕 What's new</h2>
-      <div class="whatsnew-version" id="whatsnew-version"></div>
-      <div id="whatsnew-body"></div>
-      <button id="whatsnew-dismiss" type="button">🌳 Let's play!</button>
+      <div class="whatsnew-header">
+        <div class="whatsnew-header-text">
+          <h2 id="whatsnew-title">🆕 What's new</h2>
+          <div class="whatsnew-version" id="whatsnew-version"></div>
+        </div>
+        <button id="whatsnew-close" type="button" aria-label="Close what's new">✕</button>
+      </div>
+      <div class="whatsnew-body-wrap">
+        <div id="whatsnew-body"></div>
+        <button id="whatsnew-dismiss" type="button">🌳 Let's play!</button>
+      </div>
     </div>
   </div>
 
   <!-- 📈 Tree market chart detail (tap a species in Trades) -->
   <div id="market-detail-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="md-title">
-    <div class="md-panel">
-      <button id="md-close" type="button" aria-label="Close chart">✕</button>
-      <h2 id="md-title">📈 Tree</h2>
-      <div class="muted" id="md-sub"></div>
+    <div class="md-panel" id="md-panel">
+      <div class="md-header" id="md-header">
+        <div class="md-header-text">
+          <h2 id="md-title">📈 Tree</h2>
+          <div class="muted" id="md-sub"></div>
+        </div>
+        <button id="md-close" type="button" aria-label="Close chart">✕</button>
+      </div>
+      <div class="md-body">
       <div class="md-price" id="md-price">$0</div>
       <div class="md-change" id="md-change"></div>
       <div class="md-chart-wrap" id="md-chart-wrap">
@@ -727,6 +756,7 @@
       <div class="md-stats" id="md-stats"></div>
       <h3 style="margin:14px 0 4px">Recent activity</h3>
       <ul class="md-events" id="md-events"></ul>
+      </div>
     </div>
   </div>
 
@@ -2451,8 +2481,22 @@ document.addEventListener('click', e => {
 });
 $('md-close').addEventListener('click', closeMarketDetail);
 $('market-detail-overlay').addEventListener('click', e => {
-  if (e.target === $('market-detail-overlay')) closeMarketDetail();
+  if (e.target === $('market-detail-overlay')) closeMarketDetail(); // backdrop tap
 });
+// Swipe down on the sheet header (or sheet top when scrolled to top) closes.
+(function mdSwipeToClose() {
+  const panel = $('md-panel'), header = $('md-header');
+  let startY = null;
+  const start = e => { startY = e.touches[0].clientY; };
+  const end = e => {
+    if (startY === null) return;
+    const dy = e.changedTouches[0].clientY - startY;
+    startY = null;
+    if (dy > 70 && panel.scrollTop <= 0) closeMarketDetail();
+  };
+  header.addEventListener('touchstart', start, { passive: true });
+  header.addEventListener('touchend', end, { passive: true });
+})();
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('market-detail-overlay').classList.contains('hidden'))
     closeMarketDetail();
@@ -2810,8 +2854,15 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.20-3';
+const APP_VERSION = '2026.12.20-4';
 const CHANGELOG = [
+  {
+    version: '2026.12.20-4',
+    title: 'Chart fix update',
+    items: [
+      '✕ <b>Fix:</b> the chart close button no longer hides under the notch — it stays pinned at the top of the chart, and you can also swipe down or tap outside to close.',
+    ],
+  },
   {
     version: '2026.12.20-3',
     title: 'Live charts update',
