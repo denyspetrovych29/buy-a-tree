@@ -122,18 +122,99 @@ function ensureMarket() {
     const clamped = clampMarketPrice(sp, m.priceCents);
     if (clamped !== m.priceCents) { m.priceCents = clamped; changed = true; }
     if (!Array.isArray(m.history)) { m.history = [{ at: now(), priceCents: m.priceCents }]; changed = true; }
-    m.history = m.history.filter(h => h && typeof h.at === 'number' && typeof h.priceCents === 'number');
+    m.history = m.history.filter(h => h && typeof h.at === 'number' && typeof h.priceCents === 'number')
+      .map(h => ({ at: h.at, priceCents: h.priceCents,
+        ...(h.kind ? { kind: String(h.kind) } : {}),
+        ...(h.username ? { username: String(h.username) } : {}),
+        ...(h.count ? { count: h.count } : {}),
+        ...(typeof h.valueCents === 'number' ? { valueCents: h.valueCents } : {}) }));
     if (m.history.length > MARKET_HISTORY_CAP) {
       m.history = m.history.slice(-MARKET_HISTORY_CAP); changed = true;
     }
     if (!m.history.length) { m.history = [{ at: now(), priceCents: m.priceCents }]; changed = true; }
     if (!Array.isArray(m.volume)) { m.volume = []; changed = true; }
-    m.volume = m.volume.filter(v => v && typeof v.at === 'number');
+    m.volume = m.volume.filter(v => v && typeof v.at === 'number')
+      .map(v => ({ at: v.at, kind: v.kind || 'buy', count: v.count || 1,
+        valueCents: Math.round(v.valueCents || 0),
+        ...(v.username ? { username: String(v.username) } : {}),
+        ...(typeof v.priceCents === 'number' ? { priceCents: v.priceCents } : {}) }));
     if (m.volume.length > MARKET_VOLUME_CAP) {
       m.volume = m.volume.slice(-MARKET_VOLUME_CAP); changed = true;
     }
   }
+  if (backfillMarketHistory()) changed = true;
   return changed;
+}
+// One-time backfill: replay past player events (ledger buys/sell-backs +
+// completed trades) through the market formulas so charts show real
+// movement from before the market launched instead of a flat line.
+// Current live prices are NOT changed — replay only builds history/volume,
+// ending with a 'live' point at the current price.
+function backfillMarketHistory() {
+  if (!db.market || db.market.backfilledAt) return false;
+  db.market.backfilledAt = now(); // set first: replay helpers re-enter ensureMarket
+  const ledger = (db.commission && Array.isArray(db.commission.ledger)) ? db.commission.ledger : [];
+  const trades = Array.isArray(db.trades) ? db.trades : [];
+  const byName = Object.fromEntries(ALL_SPECIES.map(sp => [sp.name, sp]));
+  const events = {}; // speciesId -> [{at,kind,username,count,valueCents,pct}]
+  const add = (speciesId, ev) => { (events[speciesId] = events[speciesId] || []).push(ev); };
+  for (const e of ledger) {
+    if (!e || typeof e.at !== 'number') continue;
+    const sp = byName[e.tree];
+    if (!sp) continue;
+    if (e.type === 'purchase')
+      add(sp.id, { at: e.at, kind: 'buy', username: e.username, count: 1,
+        valueCents: e.amountCents || sp.priceCents,
+        pct: marketImpactPct(sp.id, e.amountCents || sp.priceCents) });
+    else if (e.type === 'sellback')
+      add(sp.id, { at: e.at, kind: 'sell', username: e.username, count: 1,
+        valueCents: e.amountCents || Math.round(sp.priceCents / 2),
+        pct: -marketImpactPct(sp.id, (e.amountCents || sp.priceCents / 2) * 2) });
+  }
+  for (const t of trades) {
+    if (!t || t.status !== 'completed' || typeof t.resolvedAt !== 'number') continue;
+    if ((db.users[t.fromKey] || {}).isOwner || (db.users[t.toKey] || {}).isOwner) continue;
+    const counts = {};
+    for (const snap of [...(t.offerTrees || []), ...(t.requestTrees || [])])
+      if (snap && snap.species && speciesById[snap.species])
+        counts[snap.species] = (counts[snap.species] || 0) + 1;
+    for (const [speciesId, count] of Object.entries(counts))
+      add(speciesId, { at: t.resolvedAt, kind: 'trade',
+        username: `${t.from} ⇄ ${t.to}`, count,
+        valueCents: marketPriceCents(speciesId) * count, pct: 1 });
+  }
+  for (const sp of ALL_SPECIES) {
+    const evs = (events[sp.id] || []).sort((a, b) => a.at - b.at);
+    if (!evs.length) continue;
+    const m = db.market.species[sp.id];
+    let price = sp.priceCents;
+    const points = [{ at: evs[0].at - 1, priceCents: price, kind: 'seed' }];
+    const volume = [];
+    for (const ev of evs) {
+      const capped = Math.max(-MARKET_MAX_MOVE_PCT, Math.min(MARKET_MAX_MOVE_PCT, ev.pct));
+      price = clampMarketPrice(sp, price * (1 + capped / 100));
+      points.push({ at: ev.at, priceCents: price, kind: ev.kind,
+        username: ev.username, count: ev.count, valueCents: ev.valueCents });
+      volume.push({ at: ev.at, kind: ev.kind, count: ev.count,
+        valueCents: ev.valueCents, username: ev.username, priceCents: price });
+    }
+    // Merge with any real points recorded since market launch (drop the
+    // plain seed/drift points the replay supersedes), end at live price.
+    const kept = m.history.filter(h => h.kind && h.kind !== 'seed');
+    const merged = [...points, ...kept].sort((a, b) => a.at - b.at);
+    const deduped = merged.filter((h, i) => i === 0 ||
+      h.at !== merged[i - 1].at || h.priceCents !== merged[i - 1].priceCents || h.kind !== merged[i - 1].kind);
+    deduped.push({ at: now(), priceCents: m.priceCents, kind: 'live' });
+    m.history = deduped.length > MARKET_HISTORY_CAP
+      ? deduped.filter((_, i) => i === 0 || i === deduped.length - 1 ||
+          i % Math.ceil(deduped.length / MARKET_HISTORY_CAP) === 0).slice(-MARKET_HISTORY_CAP)
+      : deduped;
+    const volKey = v => `${v.at}|${v.kind}|${v.valueCents}|${v.username || ''}`;
+    const seen = new Set(m.volume.map(volKey));
+    m.volume = [...volume.filter(v => !seen.has(volKey(v))), ...m.volume]
+      .sort((a, b) => a.at - b.at).slice(-MARKET_VOLUME_CAP);
+  }
+  return true;
 }
 function marketEntry(speciesId) {
   ensureMarket();
@@ -156,27 +237,30 @@ function marketChange24hPct(speciesId) {
   if (!ref) return 0;
   return Math.round((marketPriceCents(speciesId) - ref) / ref * 1000) / 10;
 }
-function recordMarketVolume(m, kind, count, valueCents) {
-  m.volume.push({ at: now(), kind, count: count || 1, valueCents: Math.round(valueCents || 0) });
+function recordMarketVolume(m, kind, count, valueCents, username) {
+  m.volume.push({ at: now(), kind, count: count || 1,
+    valueCents: Math.round(valueCents || 0),
+    ...(username ? { username } : {}), priceCents: m.priceCents });
   if (m.volume.length > MARKET_VOLUME_CAP) m.volume = m.volume.slice(-MARKET_VOLUME_CAP);
 }
-function pushMarketHistory(m) {
-  m.history.push({ at: now(), priceCents: m.priceCents });
+function pushMarketHistory(m, meta) {
+  m.history.push({ at: now(), priceCents: m.priceCents, ...(meta || {}) });
   if (m.history.length > MARKET_HISTORY_CAP) m.history = m.history.slice(-MARKET_HISTORY_CAP);
 }
 // Move a species price by pct (capped ±5%, clamped 50–150% of base) and
 // record volume. Returns the new price.
-function moveMarket(speciesId, pct, kind, count, valueCents) {
+function moveMarket(speciesId, pct, kind, count, valueCents, username) {
   const sp = speciesById[speciesId];
   const m = marketEntry(speciesId);
   if (!sp || !m) return 0;
   const cappedPct = Math.max(-MARKET_MAX_MOVE_PCT, Math.min(MARKET_MAX_MOVE_PCT, pct));
-  const next = clampMarketPrice(sp, m.priceCents * (1 + cappedPct / 100));
-  recordMarketVolume(m, kind, count, valueCents);
-  if (next !== m.priceCents) {
-    m.priceCents = next;
-    pushMarketHistory(m);
-  }
+  m.priceCents = clampMarketPrice(sp, m.priceCents * (1 + cappedPct / 100));
+  recordMarketVolume(m, kind, count, valueCents, username);
+  // Always record an event point (even if clamped flat) so charts show
+  // real player activity with who/what moved the price.
+  pushMarketHistory(m, { kind, count: count || 1,
+    valueCents: Math.round(valueCents || 0),
+    ...(username ? { username } : {}) });
   return m.priceCents;
 }
 // Buy/sell impact: one tree ≈ ±2%, scaled by sqrt(volume relative to base
@@ -200,7 +284,7 @@ function applyMarketReversion() {
     const next = clampMarketPrice(sp, sp.priceCents + (m.priceCents - sp.priceCents) * keep);
     if (next !== m.priceCents) {
       m.priceCents = next;
-      pushMarketHistory(m);
+      pushMarketHistory(m, { kind: 'drift' });
       changed = true;
     }
   }
@@ -221,7 +305,18 @@ function marketState() {
       change24hPct: marketChange24hPct(sp.id),
       volume24hCount: vol.reduce((a, v) => a + (v.count || 1), 0),
       volume24hCents: vol.reduce((a, v) => a + (v.valueCents || 0), 0),
-      history: m.history.map(h => ({ at: h.at, priceCents: h.priceCents })),
+      history: m.history.map(h => ({ at: h.at, priceCents: h.priceCents,
+        ...(h.kind ? { kind: h.kind } : {}),
+        ...(h.username ? { username: h.username } : {}),
+        ...(h.count ? { count: h.count } : {}),
+        ...(typeof h.valueCents === 'number' ? { valueCents: h.valueCents } : {}) })),
+      // Recent player events for the chart detail view (newest first).
+      events: m.volume.slice(-30).reverse().map(v => ({
+        at: v.at, kind: v.kind, count: v.count || 1,
+        valueCents: v.valueCents || 0,
+        ...(v.username ? { username: v.username } : {}),
+        ...(typeof v.priceCents === 'number' ? { priceCents: v.priceCents } : {}),
+      })),
     };
   });
 }
@@ -1689,7 +1784,7 @@ const routes = {
     if (sp.id === 'golden-mango') { u.stats = statsOf(u); u.stats.goldenMango += 1; }
     recordCommission(u, 'purchase', sp.name, priceCents);
     fundPoolFromRevenue(u, sp.name, priceCents);
-    if (!u.isOwner) moveMarket(sp.id, marketImpactPct(sp.id, priceCents), 'buy', 1, priceCents);
+    if (!u.isOwner) moveMarket(sp.id, marketImpactPct(sp.id, priceCents), 'buy', 1, priceCents, u.username);
     await save();
     sendJson(res, 200, publicState(sess));
   },
@@ -1790,7 +1885,7 @@ const routes = {
       recordCommission(u, 'sellback', sp.name, refundCents);
     }
     u.balanceCents += netCents;
-    if (!u.isOwner) moveMarket(tree.species, -marketImpactPct(tree.species, marketPriceCents(tree.species)), 'sell', 1, refundCents);
+    if (!u.isOwner) moveMarket(tree.species, -marketImpactPct(tree.species, marketPriceCents(tree.species)), 'sell', 1, refundCents, u.username);
     await save();
     const state = publicState(sess);
     state.soldCents = netCents;
@@ -2303,7 +2398,8 @@ const routes = {
             pct = 1; // gift: small volume bump, never a crash
           }
           moveMarket(speciesId, pct * dampen, 'trade', count,
-            Math.round((oppositeValue || market * snapshots.length) * count / snapshots.length));
+            Math.round((oppositeValue || market * snapshots.length) * count / snapshots.length),
+            `${sender.username} ⇄ ${u.username}`);
         }
       };
       moveSide(trade.offerTrees, requestSideV);

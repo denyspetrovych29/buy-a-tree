@@ -355,6 +355,9 @@
     box-shadow: 0 0 10px rgba(251,191,36,.65); z-index: 2;
   }
   .tab-badge.hidden { display: none; }
+  /* Owner tab ONLY for the owner account (specificity fix: the tab-button
+     flex rule above used to override .hidden, showing 👑 to everyone) */
+  .game-tabs button.hidden { display: none; }
   /* 🤝 Trades */
   .anticheat-note{border:1px solid rgba(163,230,53,.55);border-radius:12px;
     padding:9px 12px;margin:10px 0;background:rgba(163,230,53,.09);
@@ -395,6 +398,49 @@
   .market-price{text-align:right;font-weight:800}
   .market-price .market-sub{display:block}
   .spark{display:block}
+  button.market-row{width:100%;text-align:left;background:none;border:none;
+    border-bottom:1px solid rgba(163,230,53,.14);color:inherit;font:inherit;
+    cursor:pointer;box-shadow:none;border-radius:0;padding:11px 4px;min-height:56px}
+  button.market-row:active{background:rgba(163,230,53,.08)}
+  .market-chev{color:var(--muted);font-weight:800}
+  /* 📈 Robinhood-style chart detail */
+  #market-detail-overlay{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.8);
+    display:flex;align-items:flex-end;justify-content:center;
+    padding:calc(10px + var(--sat)) calc(10px + var(--sar))
+             calc(10px + var(--sab)) calc(10px + var(--sal));overflow-y:auto}
+  #market-detail-overlay.hidden{display:none}
+  #market-detail-overlay:not(.hidden){animation:fadeIn .2s ease both}
+  .md-panel{background:linear-gradient(170deg,rgba(163,230,53,.12),rgba(255,255,255,.02) 45%),#08110a;
+    border:1px solid rgba(163,230,53,.55);border-radius:22px;max-width:560px;width:100%;
+    padding:20px;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.65),var(--glow);
+    max-height:calc(100dvh - 30px);overflow-y:auto}
+  #market-detail-overlay:not(.hidden) .md-panel{animation:popIn .28s cubic-bezier(.2,1.3,.4,1) both}
+  .md-panel h2{margin:0 48px 2px 0}
+  #md-close{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;
+    padding:0;font-size:1.1rem;background:rgba(163,230,53,.12);color:#e9ffd2;
+    border:1px solid var(--line);box-shadow:none}
+  .md-price{font-size:2.1rem;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+  .md-change{font-weight:800;font-variant-numeric:tabular-nums}
+  .md-chart-wrap{position:relative;margin:10px -4px 2px;touch-action:pan-y}
+  .md-chart{width:100%;height:auto;display:block}
+  .md-scrub-tip{position:absolute;top:-4px;transform:translateX(-50%);pointer-events:none;
+    background:rgba(5,12,7,.95);border:1px solid rgba(163,230,53,.6);border-radius:10px;
+    padding:5px 9px;font-size:.8rem;font-weight:700;white-space:nowrap;z-index:3}
+  .md-scrub-tip.hidden{display:none}
+  .md-ranges{display:flex;gap:6px;margin:12px 0}
+  .md-ranges button{flex:1;min-height:44px;border-radius:999px;padding:8px 2px;
+    background:rgba(255,255,255,.06);color:#d7e8cf;border:2px solid rgba(163,230,53,.22);
+    box-shadow:none;font-weight:800}
+  .md-ranges button.active{background:linear-gradient(135deg,#d9f99d,var(--lime) 50%,var(--lime2));
+    color:#0a1a05;border-color:var(--lime)}
+  .md-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+  .md-stats .box{border:1px solid rgba(163,230,53,.2);border-radius:12px;padding:9px 11px;background:rgba(0,0,0,.35)}
+  .md-stats .lbl{color:var(--muted);font-size:.76rem;text-transform:uppercase;letter-spacing:.05em}
+  .md-stats .val{font-weight:800;margin-top:2px}
+  .md-events{margin:6px 0 0;padding:0;list-style:none}
+  .md-events li{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;
+    border-bottom:1px solid rgba(163,230,53,.12);font-size:.92rem}
+  .md-events li:last-child{border-bottom:none}
   @media (max-width:480px){ .trade-swap{grid-template-columns:1fr;gap:6px}
     .trade-arrow{transform:rotate(90deg);justify-self:center} }
   .game-tabs button.active {
@@ -660,6 +706,30 @@
     </div>
   </div>
 
+  <!-- 📈 Tree market chart detail (tap a species in Trades) -->
+  <div id="market-detail-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="md-title">
+    <div class="md-panel">
+      <button id="md-close" type="button" aria-label="Close chart">✕</button>
+      <h2 id="md-title">📈 Tree</h2>
+      <div class="muted" id="md-sub"></div>
+      <div class="md-price" id="md-price">$0</div>
+      <div class="md-change" id="md-change"></div>
+      <div class="md-chart-wrap" id="md-chart-wrap">
+        <div class="md-scrub-tip hidden" id="md-scrub-tip"></div>
+        <div id="md-chart"></div>
+      </div>
+      <div class="md-ranges" id="md-ranges" role="tablist" aria-label="Chart time range">
+        <button type="button" data-md-range="1h">1H</button>
+        <button type="button" data-md-range="1d">1D</button>
+        <button type="button" data-md-range="1w">1W</button>
+        <button type="button" data-md-range="all">ALL</button>
+      </div>
+      <div class="md-stats" id="md-stats"></div>
+      <h3 style="margin:14px 0 4px">Recent activity</h3>
+      <ul class="md-events" id="md-events"></ul>
+    </div>
+  </div>
+
   <!-- Menu: 📜 Rules | ℹ️ Game info | ⚙️ Settings | 💬 Questions -->
   <div id="menu-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Game menu">
     <div class="menu-panel">
@@ -868,7 +938,7 @@
     <div class="tab-panel hidden" id="panel-trades">
     <section class="card">
       <h2>📈 Tree Market</h2>
-      <p class="muted">Tree prices move like crypto — buys push prices up, sell-backs push them down, trades move them toward the traded value. Shop, sell-back and trade values use these live prices (50%–150% of base).</p>
+      <p class="muted">Tree prices move like crypto — buys push prices up, sell-backs push them down, trades move them toward the traded value. Shop, sell-back and trade values use these live prices (50%–150% of base). <b>Tap a tree to see its live chart 📈</b></p>
       <div id="market-list"></div>
     </section>
     <section class="card">
@@ -1344,9 +1414,16 @@ function render() {
     </div>`).join(''));
 
   const owner = state.owner;
-  $('owner').classList.toggle('hidden', !owner);
-  $('tab-btn-owner').classList.toggle('hidden', !owner);
-  if (!owner && activeTab === 'owner') showTab('orchard');
+  viewerIsOwner = !!owner && !!me.isOwner;
+  $('owner').classList.toggle('hidden', !viewerIsOwner);
+  $('tab-btn-owner').classList.toggle('hidden', !viewerIsOwner);
+  $('panel-owner').classList.toggle('hidden', !viewerIsOwner || activeTab !== 'owner');
+  if (!viewerIsOwner && activeTab === 'owner') showTab('orchard');
+  if (viewerIsOwner && !showTab._ownerRestored &&
+      localStorage.getItem('bat-tab') === 'owner' && activeTab !== 'owner') {
+    showTab._ownerRestored = true;
+    showTab('owner');
+  }
   if (owner) {
     $('owner-rate-label').textContent = owner.ratePercent;
     const vault = owner.vault || { payoutPoolCents: 0, profitCents: 0, splitPct: 50, revenueToPoolPct: 40, totalPaidOutCents: 0, totalCommissionCents: 0, recentPayouts: [] };
@@ -2209,17 +2286,179 @@ function renderMarket() {
   setHtml('market-ticker', market.filter(m => m.inShop).map(m =>
     `<span>${m.emoji} <b>${money(m.priceCents)}</b> ${chgHtml(m.change24hPct)}</span>`).join(''));
   setHtml('market-list', market.length ? market.map(m => `
-    <div class="market-row">
-      <div class="market-name">${m.emoji} ${esc(m.name)}${m.inShop ? '' : ' 🎁'}
-        <div class="market-sub">${m.coinsPerHour.toLocaleString()} coins/hr · base ${money(m.basePriceCents)} · vol 24h: ${m.volume24hCount} (${money(m.volume24hCents)})</div>
-      </div>
+    <button type="button" class="market-row" data-market-species="${m.id}" aria-label="Open ${esc(m.name)} price chart">
+      <span class="market-name">${m.emoji} ${esc(m.name)}${m.inShop ? '' : ' 🎁'}
+        <span class="market-sub" style="display:block">${m.coinsPerHour.toLocaleString()} coins/hr · base ${money(m.basePriceCents)} · vol 24h: ${m.volume24hCount} (${money(m.volume24hCents)})</span>
+      </span>
       ${sparklineSvg(m.history, m.change24hPct >= 0)}
-      <div class="market-price">${money(m.priceCents)}
-        <span class="market-sub">${chgHtml(m.change24hPct)} 24h</span>
-      </div>
-    </div>`).join('')
+      <span class="market-price">${money(m.priceCents)}
+        <span class="market-sub">${chgHtml(m.change24hPct)} 24h <span class="market-chev">›</span></span>
+      </span>
+    </button>`).join('')
     : '<p class="muted">Market loading…</p>');
+  // Live chart: if the detail view is open, redraw it with fresh poll data.
+  if (mdSpeciesId && !$('market-detail-overlay').classList.contains('hidden'))
+    renderMarketDetail(false);
 }
+
+// ---------- 📈 chart detail (Robinhood-style) ----------
+let mdSpeciesId = null;
+let mdRange = '1d';
+let mdScrubbing = false;
+const MD_RANGES = { '1h': 3600e3, '1d': 86400e3, '1w': 7 * 86400e3, all: Infinity };
+function mdEntry() {
+  return ((state && state.market) || []).find(m => m.id === mdSpeciesId) || null;
+}
+// Points for a range: history inside the window, anchored by the last
+// point before it, ending at the live price right now.
+function mdPoints(m, range) {
+  const span = MD_RANGES[range] || Infinity;
+  const cutoff = span === Infinity ? 0 : Date.now() - span;
+  const hist = (m.history || []).slice().sort((a, b) => a.at - b.at);
+  let anchor = null;
+  const pts = [];
+  for (const h of hist) {
+    if (h.at < cutoff) anchor = h;
+    else pts.push(h);
+  }
+  if (anchor) pts.unshift({ at: cutoff, priceCents: anchor.priceCents });
+  if (!pts.length) pts.push({ at: cutoff || Date.now(), priceCents: m.basePriceCents });
+  pts.push({ at: Date.now(), priceCents: m.priceCents, kind: 'live' });
+  return pts;
+}
+function mdEventLabel(ev) {
+  const who = ev.username ? esc(ev.username) : 'A player';
+  const n = ev.count && ev.count > 1 ? ` ×${ev.count}` : '';
+  if (ev.kind === 'buy') return `🟢 ${who} bought${n}`;
+  if (ev.kind === 'sell') return `🔴 ${who} sold back${n}`;
+  if (ev.kind === 'trade') return `🤝 ${who} traded${n}`;
+  return `• ${who}`;
+}
+function mdFmtTime(at, range) {
+  const d = new Date(at);
+  return range === '1h' || range === '1d'
+    ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' +
+      d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+function renderMarketDetail(resetScrub = true) {
+  const m = mdEntry();
+  if (!m) return;
+  const pts = mdPoints(m, mdRange);
+  const first = pts[0].priceCents, last = m.priceCents;
+  const diff = last - first;
+  const pct = first ? diff / first * 100 : 0;
+  const up = diff >= 0;
+  const color = up ? '#a3e635' : '#f87171';
+  $('md-title').textContent = `${m.emoji} ${m.name}`;
+  $('md-sub').textContent = `${m.coinsPerHour.toLocaleString()} coins/hr · base ${money(m.basePriceCents)}${m.inShop ? '' : ' · 🎁 prize tree'}`;
+  $('md-price').textContent = money(last);
+  $('md-change').innerHTML =
+    `<span class="${up ? 'chg-up' : 'chg-down'}">${up ? '▲' : '▼'} ${diff >= 0 ? '+' : '−'}${money(Math.abs(diff))} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)</span>` +
+    ` <span class="muted">${mdRange === 'all' ? 'all time' : 'past ' + mdRange.toUpperCase()}</span>`;
+  document.querySelectorAll('#md-ranges [data-md-range]').forEach(b =>
+    b.classList.toggle('active', b.dataset.mdRange === mdRange));
+  // Big chart: time-scaled line + area fill + event markers.
+  const W = 340, H = 190, padX = 6, padTop = 14, padBot = 10;
+  const t0 = pts[0].at, t1 = Math.max(pts[pts.length - 1].at, t0 + 1);
+  const prices = pts.map(p => p.priceCents);
+  let min = Math.min(...prices), max = Math.max(...prices);
+  if (min === max) { min -= Math.max(1, min * .02); max += Math.max(1, max * .02); }
+  const X = at => padX + (at - t0) / (t1 - t0) * (W - padX * 2);
+  const Y = v => padTop + (1 - (v - min) / (max - min)) * (H - padTop - padBot);
+  const line = pts.map(p => `${X(p.at).toFixed(1)},${Y(p.priceCents).toFixed(1)}`).join(' ');
+  const markers = pts.filter(p => ['buy', 'sell', 'trade'].includes(p.kind)).map(p =>
+    `<circle cx="${X(p.at).toFixed(1)}" cy="${Y(p.priceCents).toFixed(1)}" r="3.2" fill="${p.kind === 'buy' ? '#a3e635' : p.kind === 'sell' ? '#f87171' : '#fbbf24'}" stroke="#08110a" stroke-width="1.2"/>`).join('');
+  $('md-chart').innerHTML =
+    `<svg class="md-chart" id="md-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.name)} price chart">
+      <defs><linearGradient id="md-fill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${color}" stop-opacity=".35"/>
+        <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+      </linearGradient></defs>
+      <polygon points="${X(t0).toFixed(1)},${H - padBot} ${line} ${X(t1).toFixed(1)},${H - padBot}" fill="url(#md-fill)"/>
+      <polyline points="${line}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+      ${markers}
+      <g id="md-cross" class="hidden">
+        <line id="md-cross-line" y1="${padTop - 6}" y2="${H - padBot}" stroke="rgba(233,255,210,.65)" stroke-width="1" stroke-dasharray="3 3"/>
+        <circle id="md-cross-dot" r="4.5" fill="${color}" stroke="#08110a" stroke-width="1.6"/>
+      </g>
+    </svg>`;
+  // Scrub: drag/tap across the chart to inspect price + time + event.
+  const svg = $('md-svg'), tip = $('md-scrub-tip');
+  const scrub = clientX => {
+    const r = svg.getBoundingClientRect();
+    const fx = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+    const at = t0 + fx * (t1 - t0);
+    let best = pts[0];
+    for (const p of pts) if (Math.abs(p.at - at) < Math.abs(best.at - at)) best = p;
+    const cx = X(best.at), cy = Y(best.priceCents);
+    const cross = $('md-cross');
+    cross.classList.remove('hidden');
+    const ln = $('md-cross-line'); ln.setAttribute('x1', cx); ln.setAttribute('x2', cx);
+    const dot = $('md-cross-dot'); dot.setAttribute('cx', cx); dot.setAttribute('cy', cy);
+    tip.classList.remove('hidden');
+    tip.style.left = (cx / W * 100) + '%';
+    tip.innerHTML = `${money(best.priceCents)} · ${mdFmtTime(best.at, mdRange)}` +
+      (['buy', 'sell', 'trade'].includes(best.kind)
+        ? `<br>${mdEventLabel(best)}${best.valueCents ? ' · ' + money(best.valueCents) : ''}` : '');
+    $('md-price').textContent = money(best.priceCents);
+  };
+  const endScrub = () => {
+    mdScrubbing = false;
+    tip.classList.add('hidden');
+    const cross = $('md-cross'); if (cross) cross.classList.add('hidden');
+    $('md-price').textContent = money(m.priceCents);
+  };
+  svg.addEventListener('pointerdown', e => { mdScrubbing = true; svg.setPointerCapture(e.pointerId); scrub(e.clientX); });
+  svg.addEventListener('pointermove', e => { if (mdScrubbing) scrub(e.clientX); });
+  svg.addEventListener('pointerup', endScrub);
+  svg.addEventListener('pointercancel', endScrub);
+  if (resetScrub) { tip.classList.add('hidden'); }
+  // Stats + recent activity for the selected range.
+  const span = MD_RANGES[mdRange] || Infinity;
+  const cutoff = span === Infinity ? 0 : Date.now() - span;
+  const evs = (m.events && m.events.length ? m.events
+    : (m.history || []).filter(h => ['buy', 'sell', 'trade'].includes(h.kind)).slice().reverse());
+  const rangeEvs = evs.filter(e => e.at >= cutoff);
+  const volCount = rangeEvs.reduce((a, e) => a + (e.count || 1), 0);
+  const volCents = rangeEvs.reduce((a, e) => a + (e.valueCents || 0), 0);
+  $('md-stats').innerHTML = `
+    <div class="box"><div class="lbl">Volume (${mdRange.toUpperCase()})</div><div class="val">${volCount} event${volCount === 1 ? '' : 's'} · ${money(volCents)}</div></div>
+    <div class="box"><div class="lbl">24h change</div><div class="val">${chgHtml(m.change24hPct)}</div></div>
+    <div class="box"><div class="lbl">Range high</div><div class="val">${money(max === min ? last : Math.max(...prices))}</div></div>
+    <div class="box"><div class="lbl">Range low</div><div class="val">${money(Math.min(...prices))}</div></div>
+    <div class="box"><div class="lbl">Base price</div><div class="val">${money(m.basePriceCents)}</div></div>
+    <div class="box"><div class="lbl">Yield</div><div class="val">${m.coinsPerHour.toLocaleString()} coins/hr</div></div>`;
+  $('md-events').innerHTML = evs.length ? evs.slice(0, 15).map(e => `
+    <li><span>${mdEventLabel(e)}${e.valueCents ? ` · <b>${money(e.valueCents)}</b>` : ''}</span>
+    <span class="muted">${mdFmtTime(e.at, 'all')}</span></li>`).join('')
+    : '<li class="muted">No buys, sells or trades yet — be the first to move this price! 📈</li>';
+}
+function openMarketDetail(speciesId) {
+  mdSpeciesId = speciesId;
+  mdRange = '1d';
+  $('market-detail-overlay').classList.remove('hidden');
+  renderMarketDetail();
+  $('md-close').focus();
+}
+function closeMarketDetail() {
+  $('market-detail-overlay').classList.add('hidden');
+  mdSpeciesId = null;
+}
+document.addEventListener('click', e => {
+  const row = e.target.closest('[data-market-species]');
+  if (row) openMarketDetail(row.dataset.marketSpecies);
+});
+$('md-close').addEventListener('click', closeMarketDetail);
+$('market-detail-overlay').addEventListener('click', e => {
+  if (e.target === $('market-detail-overlay')) closeMarketDetail();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('market-detail-overlay').classList.contains('hidden'))
+    closeMarketDetail();
+});
+document.querySelectorAll('#md-ranges [data-md-range]').forEach(b =>
+  b.addEventListener('click', () => { mdRange = b.dataset.mdRange; renderMarketDetail(); }));
 
 // ---------- 🤝 Trades ----------
 function tradeTreeLine(t) {
@@ -2432,7 +2671,11 @@ document.addEventListener('click', async e => {
 // ---------- game tabs ----------
 let activeTab = localStorage.getItem('bat-tab') || 'orchard';
 if (!['orchard', 'roulettes', 'trades', 'leaderboard', 'instagram', 'owner'].includes(activeTab)) activeTab = 'orchard';
+// 👑 Owner tab is owner-only: never show its panel to other players,
+// even if a stored tab or a stray click asks for it.
+let viewerIsOwner = false;
 function showTab(name) {
+  if (name === 'owner' && !viewerIsOwner) name = 'orchard';
   activeTab = name;
   localStorage.setItem('bat-tab', name);
   setMusicEnergy(name === 'roulettes' ? 1 : 0); // adaptive music layers
@@ -2567,8 +2810,17 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.20-2';
+const APP_VERSION = '2026.12.20-3';
 const CHANGELOG = [
+  {
+    version: '2026.12.20-3',
+    title: 'Live charts update',
+    items: [
+      '📈 <b>Live price charts</b> — tap any tree in the 🤝 Trades tab market to open its full chart, Robinhood-style. Drag across it to see past prices!',
+      '🕐 <b>1H / 1D / 1W / ALL</b> ranges, volume, and recent buys, sells and trades for every species — built from real player activity.',
+      '👑 <b>Fix:</b> the Owner tab no longer shows for regular players.',
+    ],
+  },
   {
     version: '2026.12.20-2',
     title: 'Trading + Tree Market update',
