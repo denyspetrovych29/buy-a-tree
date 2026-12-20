@@ -157,13 +157,16 @@ function azEligible(user) {
 function azState(user) {
   if (!azEligible(user)) return null;
   const r = user.azRoulette || {};
+  // Once the one spin is used the card disappears entirely — the client
+  // keeps it on screen only for the spin/reveal moment itself.
+  if (r.spunAt) return null;
   return {
     name: AZ_ROULETTE.name,
     subtitle: AZ_ROULETTE.subtitle,
     prizes: AZ_ROULETTE.prizes.map(p => ({ id: p.id, label: p.label, emoji: p.emoji })),
-    used: !!r.spunAt,
-    spunAt: r.spunAt || null,
-    result: r.spunAt ? { id: r.prizeId, label: r.label, emoji: r.emoji, message: r.message } : null,
+    used: false,
+    spunAt: null,
+    result: null,
   };
 }
 function pickAzPrize() {

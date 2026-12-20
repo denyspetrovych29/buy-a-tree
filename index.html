@@ -276,6 +276,8 @@
              font-size:1.15rem; padding:14px 28px;
              box-shadow:0 6px 22px rgba(227,24,55,.55); }
   .card.az .prize-pop{ color:#fdba74; text-shadow:0 0 16px rgba(249,115,22,.75); }
+  .card.az { transition: opacity .6s ease, transform .6s ease; }
+  .card.az.az-fade-out { opacity:0; transform:scale(.96) translateY(-6px); pointer-events:none; }
   .tree.frozen{border-color:rgba(125,211,252,.75);box-shadow:0 0 16px rgba(125,211,252,.3)}
   .tree.frozen .emoji{filter:grayscale(.35) drop-shadow(0 0 10px rgba(125,211,252,.7))}
   .game-tabs {
@@ -1504,24 +1506,31 @@ document.addEventListener('click', e => {
 // One-time free spin; the server only includes it in state for eligible
 // accounts (Beerbandit69 + owner, identical card for both).
 const AZ_COLORS = ['#e31837', '#f97316', '#4b5563', '#b91c1c', '#ea580c'];
-let azTurns = 0, azSpinning = false, azBuiltKey = '';
+let azTurns = 0, azSpinning = false, azRevealing = false, azBuiltKey = '';
 function renderAz(me) {
   const card = $('az-roulette');
   const az = me.azRoulette;
-  card.classList.toggle('hidden', !az);
-  if (!az || azSpinning) return;
-  const key = az.used ? 'used:' + (az.result ? az.result.id : '') : 'ready';
-  if (azBuiltKey === key) return; // don't rebuild (keeps wheel rotation)
-  azBuiltKey = key;
+  // Used spin → server sends azRoulette:null and the card is gone for good.
+  // Only exception: the spin/reveal moment itself, so the player sees the
+  // prize land before the card fades away (see spinAzWheel).
+  if (!az && !azSpinning && !azRevealing) {
+    card.classList.add('hidden');
+    card.classList.remove('az-fade-out');
+    if (card.innerHTML) card.innerHTML = '';
+    azBuiltKey = '';
+    return;
+  }
+  card.classList.remove('hidden');
+  if (!az || azSpinning || azRevealing) return; // keep reveal DOM untouched
+  if (azBuiltKey === 'ready') return; // don't rebuild (keeps wheel rotation)
+  azBuiltKey = 'ready';
   const seg = 360 / az.prizes.length;
   const gradient = az.prizes.map((p, i) =>
     `${AZ_COLORS[i % AZ_COLORS.length]} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');
   card.innerHTML = `
     <h2>🔧 ${esc(az.name)}</h2>
     <div class="az-subtitle">${esc(az.subtitle)}</div>
-    <p class="muted" style="color:#e5e7eb">${az.used
-      ? 'Your one special spin is done — thanks for playing! 🔧'
-      : 'One <b>FREE</b> spin — just for you! 🎁 WITT happens… choose wisely 😏'}</p>
+    <p class="muted" style="color:#e5e7eb">One <b>FREE</b> spin — just for you! 🎁 WITT happens… choose wisely 😏</p>
     <div class="wheel-wrap az-wheel-wrap">
       <div class="wheel-pointer az-pointer">▼</div>
       <div class="wheel az-wheel" id="az-wheel" style="background: conic-gradient(${gradient})">
@@ -1533,11 +1542,8 @@ function renderAz(me) {
       <div class="wheel-center az-center">🔧</div>
     </div>
     <ul class="prize-list">${az.prizes.map(p => `<li>${p.emoji} ${esc(p.label)}</li>`).join('')}</ul>
-    ${az.used
-      ? `<button type="button" class="az-spin" disabled>✅ Already used</button>
-         <p class="msg prize-pop" id="az-msg" style="font-size:1.1rem;font-weight:700">${az.result ? esc(az.result.message) : ''}</p>`
-      : `<button type="button" class="az-spin" id="az-spin">🎡 Spin · FREE</button>
-         <p class="msg" id="az-msg" style="font-size:1.1rem;font-weight:700"></p>`}`;
+    <button type="button" class="az-spin" id="az-spin">🎡 Spin · FREE</button>
+    <p class="msg" id="az-msg" style="font-size:1.1rem;font-weight:700"></p>`;
   const btn = $('az-spin');
   if (btn) btn.onclick = spinAzWheel;
 }
@@ -1557,11 +1563,25 @@ async function spinAzWheel() {
     $('az-wheel').style.transform = `rotate(${azTurns * 360 - (idx * seg + seg / 2)}deg)`;
     setTimeout(() => {
       azSpinning = false;
-      azBuiltKey = ''; // rebuild into the used state
+      azRevealing = true; // card stays for the reveal, then disappears
       winSound();
       applyState(s, s.azPrize.message);
+      const btn2 = $('az-spin');
+      if (btn2) { btn2.disabled = true; btn2.textContent = '✅ Done'; }
       const msg = $('az-msg');
       if (msg) { msg.textContent = s.azPrize.message; msg.classList.remove('prize-pop'); void msg.offsetWidth; msg.classList.add('prize-pop'); }
+      // Let the result sit ~5s, then fade the whole card out and remove it.
+      setTimeout(() => {
+        const card = $('az-roulette');
+        card.classList.add('az-fade-out');
+        setTimeout(() => {
+          azRevealing = false;
+          azBuiltKey = '';
+          card.classList.add('hidden');
+          card.classList.remove('az-fade-out');
+          card.innerHTML = '';
+        }, 650);
+      }, 5000);
     }, 4200);
   } catch (err) {
     azSpinning = false;
