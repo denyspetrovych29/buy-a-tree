@@ -151,7 +151,7 @@ function applyWheelPrize(user, prize) {
     return `🎉 You won a 2x Booster for ${prize.hours} hour${prize.hours > 1 ? 's' : ''}! All your trees grow double fruit ⚡`;
   }
   // skip (only trees still producing; expired trees can't grow)
-  const liveTrees = user.trees.filter(t => !treeExpired(t, now()) && !treeFrozen(t, now()));
+  const liveTrees = user.trees.filter(t => !t.lockedTradeId && !treeExpired(t, now()) && !treeFrozen(t, now()));
   if (liveTrees.length > 0) {
     for (const tree of liveTrees) {
       tree.lastCollectAt -= prize.hours * HOUR;
@@ -220,7 +220,7 @@ function applyAzPrize(user, prize) {
     user.coins += prize.coins;
     return `${prize.emoji} ${prize.label.split(' — ')[0]}! You got +${prize.coins} coins 🪙`;
   }
-  const liveTrees = user.trees.filter(t => !treeExpired(t, at) && !treeFrozen(t, at));
+  const liveTrees = user.trees.filter(t => !t.lockedTradeId && !treeExpired(t, at) && !treeFrozen(t, at));
   if (liveTrees.length === 0) {
     user.coins += 5;
     return prize.kind === 'freeze'
@@ -619,6 +619,8 @@ function freshDb() {
     grants: {},       // one-time grant key -> timestamp applied (idempotency flags)
     messages: [],     // player questions/concerns for the owner {id, username, text, at, read}
     nextMessageId: 1,
+    trades: [],       // player-to-player trade offers (escrowed)
+    nextTradeId: 1,
   };
 }
 // Player messages (menu → Questions or concerns): max length and a
@@ -749,6 +751,11 @@ function normalizeState() {
     }
   }
   ensureMessages();
+  if (!Array.isArray(db.trades)) { db.trades = []; changed = true; }
+  if (typeof db.nextTradeId !== 'number' || db.nextTradeId < 1) {
+    db.nextTradeId = db.trades.reduce((a, t) => Math.max(a, (t && t.id) || 0), 0) + 1;
+    changed = true;
+  }
   return changed;
 }
 function validDb(obj) {
@@ -1039,6 +1046,7 @@ function treeView(tree, at, user) {
   return {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
     coinsPerHour: treeYield(tree), sellCents: Math.floor(sp.priceCents / 2),
+    priceCents: sp.priceCents, locked: !!tree.lockedTradeId,
     ripeCoins: ripeCoinsFor(user, tree, at),
     nextFruitAt: expired ? null : growthWallTime(tree, tree.lastCollectAt, (hours + 1) * HOUR),
     expiresAt: tree.expiresAt || null,
@@ -1108,7 +1116,157 @@ function cashoutUsedCents(user, at) {
   return (user.cashoutLog || []).filter(e => e.at > dayAgo)
     .reduce((a, e) => a + e.netCents, 0);
 }
+// ---------- player-to-player trading (🤝 Trades) ----------
+// Offers escrow the sender's $/coins/trees immediately (trees locked:
+// no sell/collect/re-offer/skip, fruit keeps growing and transfers ripe).
+// The requested side is validated at accept time; if it no longer holds,
+// the trade fails and escrow is fully refunded. Offers expire after 48h.
+// Fee: 5% of trade value, where each side's value = $ + coins/10 + tree
+// nominal values, and trade value = average of the two sides (for a gift,
+// the full gift side). The RECEIVER pays the fee on accept, deducted from
+// incoming $ first, then incoming coins, then their balance, then their
+// coins; if they can't cover it the accept is blocked (offer stays
+// pending). Fee goes to the owner's protected profit bucket (never the
+// pool). Owner's own trades pay no fee.
+const TRADE_FEE_PCT = 5;
+const TRADE_EXPIRY_MS = Number(process.env.TRADE_EXPIRY_MS) > 0
+  ? Number(process.env.TRADE_EXPIRY_MS) : 48 * HOUR; // test hook, never set in prod
+const TRADE_MIN_ACCOUNT_AGE_MS = 24 * HOUR;
+const TRADE_MAX_PENDING_OUT = 5;
+const TRADE_MAX_COMPLETED_PER_DAY = 10;
+const TRADE_MESSAGE_MAX = 200;
+function ensureTrades() {
+  if (!Array.isArray(db.trades)) db.trades = [];
+  if (typeof db.nextTradeId !== 'number' || db.nextTradeId < 1) db.nextTradeId = 1;
+}
+function tradeAgeOk(user) {
+  return user.isOwner || (now() - (user.joinedAt || 0)) >= TRADE_MIN_ACCOUNT_AGE_MS;
+}
+function sideValueCents(side, treeSnapshots) {
+  return side.cents + side.coins * 10
+    + (treeSnapshots || []).reduce((a, t) => a + (t.priceCents || 0), 0);
+}
+function tradeValueCents(trade) {
+  const offerV = sideValueCents(trade.offer, trade.offerTrees);
+  const requestV = sideValueCents(trade.request, trade.requestTrees);
+  if (offerV === 0 || requestV === 0) return Math.max(offerV, requestV); // gift
+  return Math.round((offerV + requestV) / 2);
+}
+function tradeFeeCents(trade, fromUser, toUser) {
+  if (fromUser.isOwner || toUser.isOwner) return 0;
+  return Math.round(tradeValueCents(trade) * TRADE_FEE_PCT / 100);
+}
+function treeSnapshot(tree, ownerUser, at) {
+  const sp = speciesById[tree.species];
+  return {
+    id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
+    coinsPerHour: treeYield(tree), priceCents: sp.priceCents,
+    ripeCoins: ripeCoinsFor(ownerUser, tree, at),
+    expiresAt: tree.expiresAt || null,
+    expired: treeExpired(tree, at),
+    frozen: !treeExpired(tree, at) && treeFrozen(tree, at),
+    msLeft: treeExpired(tree, at) ? 0 : Math.max(0, (tree.expiresAt || at) - at),
+  };
+}
+function refundEscrow(trade) {
+  const sender = db.users[trade.fromKey];
+  if (sender) {
+    sender.balanceCents += trade.offer.cents;
+    sender.coins += trade.offer.coins;
+    for (const t of sender.trees)
+      if (t.lockedTradeId === trade.id) delete t.lockedTradeId;
+  }
+}
+function resolveTrade(trade, status) {
+  trade.status = status;
+  trade.resolvedAt = now();
+  if (status !== 'completed') refundEscrow(trade);
+}
+// Expire stale pending offers (auto refund/unlock). Returns true if changed.
+function expireTrades() {
+  ensureTrades();
+  let changed = false;
+  for (const trade of db.trades) {
+    if (trade.status === 'pending' && now() >= trade.expiresAt) {
+      resolveTrade(trade, 'expired');
+      changed = true;
+    }
+  }
+  return changed;
+}
+function completedTradesToday(userKey) {
+  const dayAgo = now() - DAY;
+  return db.trades.filter(t => t.status === 'completed'
+    && t.resolvedAt > dayAgo && (t.fromKey === userKey || t.toKey === userKey)).length;
+}
+function tradeView(trade, viewerKey) {
+  const fromUser = db.users[trade.fromKey];
+  const toUser = db.users[trade.toKey];
+  return {
+    id: trade.id, status: trade.status,
+    from: trade.from, to: trade.to,
+    fromAvatar: fromUser ? avatarOf(fromUser) : { ...DEFAULT_AVATAR },
+    toAvatar: toUser ? avatarOf(toUser) : { ...DEFAULT_AVATAR },
+    direction: trade.fromKey === viewerKey ? 'outgoing' : 'incoming',
+    offer: { cents: trade.offer.cents, coins: trade.offer.coins, trees: trade.offerTrees },
+    request: { cents: trade.request.cents, coins: trade.request.coins, trees: trade.requestTrees },
+    message: trade.message || '',
+    valueCents: tradeValueCents(trade),
+    feeCents: trade.status === 'completed' ? (trade.feeCents || 0)
+      : (fromUser && toUser ? tradeFeeCents(trade, fromUser, toUser) : 0),
+    createdAt: trade.createdAt, expiresAt: trade.expiresAt,
+    resolvedAt: trade.resolvedAt || null,
+  };
+}
+function tradesState(viewer, viewerKey) {
+  ensureTrades();
+  const at = now();
+  const mine = db.trades.filter(t => t.fromKey === viewerKey || t.toKey === viewerKey);
+  const pending = mine.filter(t => t.status === 'pending')
+    .sort((a, b) => b.createdAt - a.createdAt);
+  const history = mine.filter(t => t.status !== 'pending')
+    .sort((a, b) => (b.resolvedAt || 0) - (a.resolvedAt || 0)).slice(0, 20);
+  return {
+    feePct: TRADE_FEE_PCT,
+    canTrade: tradeAgeOk(viewer),
+    unlockAt: tradeAgeOk(viewer) ? null : (viewer.joinedAt || at) + TRADE_MIN_ACCOUNT_AGE_MS,
+    incomingCount: pending.filter(t => t.toKey === viewerKey).length,
+    pendingOutCount: pending.filter(t => t.fromKey === viewerKey).length,
+    maxPendingOut: TRADE_MAX_PENDING_OUT,
+    completedToday: completedTradesToday(viewerKey),
+    maxCompletedPerDay: TRADE_MAX_COMPLETED_PER_DAY,
+    players: Object.entries(db.users)
+      .filter(([key]) => key !== viewerKey)
+      .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
+      .map(([, p]) => ({
+        username: p.username, avatar: avatarOf(p), isOwner: !!p.isOwner,
+        trees: p.trees.map(t => ({
+          ...treeSnapshot(t, p, at), locked: !!t.lockedTradeId,
+        })),
+      })),
+    incoming: pending.filter(t => t.toKey === viewerKey).map(t => tradeView(t, viewerKey)),
+    outgoing: pending.filter(t => t.fromKey === viewerKey).map(t => tradeView(t, viewerKey)),
+    history: history.map(t => tradeView(t, viewerKey)),
+  };
+}
+function parseTradeSide(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const cents = raw.cents === undefined ? 0 : raw.cents;
+  const coins = raw.coins === undefined ? 0 : raw.coins;
+  const treeIds = raw.treeIds === undefined ? [] : raw.treeIds;
+  if (!Number.isInteger(cents) || cents < 0 || cents > 100000000) return null;
+  if (!Number.isInteger(coins) || coins < 0 || coins > 100000000) return null;
+  if (!Array.isArray(treeIds) || treeIds.length > 50
+      || !treeIds.every(id => Number.isInteger(id))) return null;
+  if (new Set(treeIds).size !== treeIds.length) return null;
+  return { cents, coins, treeIds };
+}
+function sideIsEmpty(side) {
+  return side.cents === 0 && side.coins === 0 && side.treeIds.length === 0;
+}
+
 function publicState(sess) {
+  if (expireTrades()) save().catch(() => {});
   const at = now();
   const state = {
     catalog: CATALOG,
@@ -1147,6 +1305,7 @@ function publicState(sess) {
     streak: streakState(u),
     quests: questsState(u),
     leaderboard: leaderboardState(u),
+    trades: tradesState(u, sess.key),
     serverNow: at,
   };
   if (u.isOwner) {
@@ -1369,6 +1528,7 @@ const routes = {
     const at = now();
     let gained = 0;
     for (const tree of sess.user.trees) {
+      if (tree.lockedTradeId) continue; // escrowed in a trade: fruit stays on the tree
       if (treeId != null && tree.id !== treeId) continue;
       const hours = ripeHours(tree, at);
       if (hours > 0) {
@@ -1442,6 +1602,7 @@ const routes = {
     const idx = u.trees.findIndex(t => t.id === treeId);
     if (idx < 0) return sendJson(res, 404, { error: 'Tree not found.' });
     const tree = u.trees[idx];
+    if (tree.lockedTradeId) return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade — cancel the trade first.' });
     const sp = speciesById[tree.species];
     const refundCents = Math.floor(sp.priceCents / 2);
     const commissionCents = u.isOwner ? 0 : Math.round(refundCents * db.commission.ratePercent / 100);
@@ -1484,6 +1645,8 @@ const routes = {
     const { treeId } = await readBody(req);
     const tree = sess.user.trees.find(t => t.id === treeId);
     if (!tree) return sendJson(res, 404, { error: 'Tree not found.' });
+    if (tree.lockedTradeId)
+      return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade.' });
     if (treeExpired(tree, now()))
       return sendJson(res, 400, { error: 'That tree has expired 💤 Pick a tree that is still growing.' });
     if (treeFrozen(tree, now()))
@@ -1526,7 +1689,7 @@ const routes = {
       return sendJson(res, 400, { error: `Your next free Instagram skip is in about ${hrs} hour${hrs === 1 ? '' : 's'}.` });
     }
     let message;
-    const liveTrees = u.trees.filter(t => !treeExpired(t, now()) && !treeFrozen(t, now()));
+    const liveTrees = u.trees.filter(t => !t.lockedTradeId && !treeExpired(t, now()) && !treeFrozen(t, now()));
     if (liveTrees.length > 0) {
       // Advance every growing tree by 5 minutes under the existing math.
       for (const tree of liveTrees) {
@@ -1741,7 +1904,7 @@ const routes = {
       u.coins += reward.coins;
       message = `🔥 Day ${reward.day} streak reward: ${reward.coins.toLocaleString()} free coins! 🪙`;
     } else if (reward.kind === 'skip15') {
-      const liveTrees = u.trees.filter(t => !treeExpired(t, now()) && !treeFrozen(t, now()));
+      const liveTrees = u.trees.filter(t => !t.lockedTradeId && !treeExpired(t, now()) && !treeFrozen(t, now()));
       if (liveTrees.length > 0) {
         for (const tree of liveTrees) {
           tree.lastCollectAt -= 15 * 60 * 1000;
@@ -1790,6 +1953,218 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.questReward = { id: quest.id, label: quest.label, rewardCoins: quest.rewardCoins };
+    sendJson(res, 200, state);
+  },
+
+  // ---------- 🤝 player-to-player trading ----------
+  'POST /api/trades/create': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    expireTrades();
+    const u = sess.user;
+    if (!tradeAgeOk(u))
+      return sendJson(res, 400, { error: '🤝 Trading unlocks 24 hours after you join — hang tight! 🌱' });
+    const body = await readBody(req);
+    const toKey = typeof body.to === 'string' ? body.to.trim().toLowerCase() : '';
+    const receiver = db.users[toKey];
+    if (!receiver) return sendJson(res, 404, { error: 'Player not found.' });
+    if (toKey === sess.key) return sendJson(res, 400, { error: 'You can\'t trade with yourself 😅' });
+    const offer = parseTradeSide(body.offer);
+    const request = parseTradeSide(body.request);
+    if (!offer || !request) return sendJson(res, 400, { error: 'Check the amounts — whole numbers only, no negatives.' });
+    if (sideIsEmpty(offer) && sideIsEmpty(request))
+      return sendJson(res, 400, { error: 'Add something to the trade first 🤝' });
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+    if (message.length > TRADE_MESSAGE_MAX)
+      return sendJson(res, 400, { error: `Message is too long — max ${TRADE_MESSAGE_MAX} characters.` });
+    ensureTrades();
+    const pendingOut = db.trades.filter(t => t.status === 'pending' && t.fromKey === sess.key).length;
+    if (pendingOut >= TRADE_MAX_PENDING_OUT)
+      return sendJson(res, 400, { error: `You already have ${TRADE_MAX_PENDING_OUT} pending offers — cancel one first.` });
+    if (u.balanceCents < offer.cents) return sendJson(res, 400, { error: 'You don\'t have that much money to offer.' });
+    if (u.coins < offer.coins) return sendJson(res, 400, { error: 'You don\'t have that many coins to offer.' });
+    const at = now();
+    const offerTrees = [];
+    for (const id of offer.treeIds) {
+      const tree = u.trees.find(t => t.id === id);
+      if (!tree) return sendJson(res, 400, { error: 'One of your offered trees was not found.' });
+      if (tree.lockedTradeId) return sendJson(res, 400, { error: `🔒 Your ${speciesById[tree.species].name} is already locked in another trade.` });
+      offerTrees.push(tree);
+    }
+    const requestTrees = [];
+    for (const id of request.treeIds) {
+      const tree = receiver.trees.find(t => t.id === id);
+      if (!tree) return sendJson(res, 400, { error: 'One of the requested trees was not found.' });
+      if (tree.lockedTradeId) return sendJson(res, 400, { error: `🔒 That ${speciesById[tree.species].name} is locked in another trade.` });
+      requestTrees.push(tree);
+    }
+    // Escrow the offered side right away.
+    const trade = {
+      id: db.nextTradeId++,
+      fromKey: sess.key, toKey, from: u.username, to: receiver.username,
+      offer: { cents: offer.cents, coins: offer.coins, treeIds: offer.treeIds },
+      request: { cents: request.cents, coins: request.coins, treeIds: request.treeIds },
+      offerTrees: offerTrees.map(t => treeSnapshot(t, u, at)),
+      requestTrees: requestTrees.map(t => treeSnapshot(t, receiver, at)),
+      message, status: 'pending',
+      createdAt: at, expiresAt: at + TRADE_EXPIRY_MS, resolvedAt: null, feeCents: 0,
+    };
+    u.balanceCents -= offer.cents;
+    u.coins -= offer.coins;
+    for (const tree of offerTrees) tree.lockedTradeId = trade.id;
+    db.trades.push(trade);
+    await save();
+    const state = publicState(sess);
+    state.tradeMessage = `🤝 Offer sent to ${receiver.username}! Your side is held safely until they accept, decline, or it expires in 48h.`;
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/trades/accept': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    expireTrades();
+    const u = sess.user; // receiver
+    if (!tradeAgeOk(u))
+      return sendJson(res, 400, { error: '🤝 Trading unlocks 24 hours after you join — hang tight! 🌱' });
+    const { id } = await readBody(req);
+    ensureTrades();
+    const trade = db.trades.find(t => t.id === id);
+    if (!trade) return sendJson(res, 404, { error: 'Trade not found.' });
+    if (trade.toKey !== sess.key)
+      return sendJson(res, 403, { error: 'This offer isn\'t for you.' });
+    if (trade.status !== 'pending')
+      return sendJson(res, 400, { error: 'This offer is no longer pending.' });
+    const sender = db.users[trade.fromKey];
+    if (!sender) {
+      resolveTrade(trade, 'failed');
+      await save();
+      return sendJson(res, 400, { error: 'The other player no longer exists — trade cancelled.' });
+    }
+    if (completedTradesToday(sess.key) >= TRADE_MAX_COMPLETED_PER_DAY
+        || completedTradesToday(trade.fromKey) >= TRADE_MAX_COMPLETED_PER_DAY)
+      return sendJson(res, 400, { error: `🤝 Daily trade limit reached (${TRADE_MAX_COMPLETED_PER_DAY}/day). Try again tomorrow.` });
+    // Validate the requested side still holds; if not, fail + refund escrow.
+    const requestTrees = [];
+    let invalid = null;
+    if (u.balanceCents < trade.request.cents) invalid = 'you no longer have enough money for this trade';
+    else if (u.coins < trade.request.coins) invalid = 'you no longer have enough coins for this trade';
+    else {
+      for (const treeId of trade.request.treeIds) {
+        const tree = u.trees.find(t => t.id === treeId);
+        if (!tree) { invalid = 'one of your requested trees is gone'; break; }
+        if (tree.lockedTradeId) { invalid = `your ${speciesById[tree.species].name} got locked in another trade`; break; }
+        requestTrees.push(tree);
+      }
+    }
+    const offerTrees = [];
+    if (!invalid) {
+      for (const treeId of trade.offer.treeIds) {
+        const tree = sender.trees.find(t => t.id === treeId && t.lockedTradeId === trade.id);
+        if (!tree) { invalid = 'the offered trees are no longer available'; break; }
+        offerTrees.push(tree);
+      }
+    }
+    if (invalid) {
+      resolveTrade(trade, 'failed'); // refunds sender escrow
+      await save();
+      const state = publicState(sess);
+      state.tradeMessage = `❌ Trade failed — ${invalid}. Nothing was exchanged and ${sender.username}'s side was returned.`;
+      return sendJson(res, 200, state);
+    }
+    // Fee: receiver pays, from incoming $ → incoming coins → balance → coins.
+    const feeCents = tradeFeeCents(trade, sender, u);
+    let feeLeft = feeCents;
+    const feeFromOfferCents = Math.min(feeLeft, trade.offer.cents); feeLeft -= feeFromOfferCents;
+    const feeCoinsNeeded = Math.ceil(feeLeft / 10);
+    const feeFromOfferCoins = Math.min(feeCoinsNeeded, trade.offer.coins);
+    feeLeft -= feeFromOfferCoins * 10;
+    // Receiver's own funds, after paying the requested side:
+    const ownCentsAfter = u.balanceCents - trade.request.cents;
+    const ownCoinsAfter = u.coins - trade.request.coins;
+    const feeFromBalance = Math.min(Math.max(feeLeft, 0), Math.max(ownCentsAfter, 0));
+    feeLeft -= feeFromBalance;
+    const feeFromOwnCoins = Math.min(Math.ceil(Math.max(feeLeft, 0) / 10), Math.max(ownCoinsAfter, 0));
+    feeLeft -= feeFromOwnCoins * 10;
+    if (feeLeft > 0)
+      return sendJson(res, 400, { error: `🤝 This trade has a ${TRADE_FEE_PCT}% fee of $${(feeCents / 100).toFixed(2)} and you can't cover it right now. Earn a bit more, or decline the offer.` });
+    // Atomic swap.
+    sender.trees = sender.trees.filter(t => !trade.offer.treeIds.includes(t.id));
+    u.trees = u.trees.filter(t => !trade.request.treeIds.includes(t.id));
+    for (const tree of offerTrees) { delete tree.lockedTradeId; u.trees.push(tree); }
+    for (const tree of requestTrees) { delete tree.lockedTradeId; sender.trees.push(tree); }
+    u.balanceCents += (trade.offer.cents - feeFromOfferCents) - trade.request.cents - feeFromBalance;
+    u.coins += (trade.offer.coins - feeFromOfferCoins) - trade.request.coins - feeFromOwnCoins;
+    sender.balanceCents += trade.request.cents;
+    sender.coins += trade.request.coins;
+    trade.feeCents = feeCents;
+    trade.status = 'completed';
+    trade.resolvedAt = now();
+    if (feeCents > 0) {
+      db.vault.profitCents += feeCents; // protected profit, never the pool
+      db.vault.totalCommissionCents += feeCents;
+      db.commission.ledger.push({
+        username: u.username, type: 'trade-fee',
+        tree: `Trade fee ${TRADE_FEE_PCT}%: ${sender.username} ⇄ ${u.username}`,
+        amountCents: tradeValueCents(trade), commissionCents: feeCents, at: now(),
+      });
+    }
+    const summarize = (side, trees) => [
+      side.cents ? `$${(side.cents / 100).toFixed(2)}` : null,
+      side.coins ? `${side.coins.toLocaleString()} coins` : null,
+      ...trees.map(t => `${t.emoji} ${t.name}`),
+    ].filter(Boolean).join(' + ') || 'nothing (gift)';
+    db.commission.ledger.push({
+      username: sender.username, type: 'trade',
+      tree: `Trade with ${u.username}: gave ${summarize(trade.offer, trade.offerTrees)} ⇄ got ${summarize(trade.request, trade.requestTrees)}`,
+      amountCents: tradeValueCents(trade), commissionCents: 0, at: now(),
+    });
+    db.commission.ledger.push({
+      username: u.username, type: 'trade',
+      tree: `Trade with ${sender.username}: gave ${summarize(trade.request, trade.requestTrees)} ⇄ got ${summarize(trade.offer, trade.offerTrees)}`,
+      amountCents: tradeValueCents(trade), commissionCents: 0, at: now(),
+    });
+    await save();
+    const state = publicState(sess);
+    state.tradeMessage = `🤝 Trade complete with ${sender.username}!` +
+      (feeCents > 0 ? ` (${TRADE_FEE_PCT}% fee $${(feeCents / 100).toFixed(2)})` : '');
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/trades/cancel': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    expireTrades();
+    const { id } = await readBody(req);
+    ensureTrades();
+    const trade = db.trades.find(t => t.id === id);
+    if (!trade) return sendJson(res, 404, { error: 'Trade not found.' });
+    if (trade.fromKey !== sess.key)
+      return sendJson(res, 403, { error: 'Only the sender can cancel this offer.' });
+    if (trade.status !== 'pending')
+      return sendJson(res, 400, { error: 'This offer is no longer pending.' });
+    resolveTrade(trade, 'cancelled'); // full escrow refund/unlock
+    await save();
+    const state = publicState(sess);
+    state.tradeMessage = '🤝 Offer cancelled — everything was returned to you.';
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/trades/decline': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    expireTrades();
+    const { id } = await readBody(req);
+    ensureTrades();
+    const trade = db.trades.find(t => t.id === id);
+    if (!trade) return sendJson(res, 404, { error: 'Trade not found.' });
+    if (trade.toKey !== sess.key)
+      return sendJson(res, 403, { error: 'This offer isn\'t for you.' });
+    if (trade.status !== 'pending')
+      return sendJson(res, 400, { error: 'This offer is no longer pending.' });
+    resolveTrade(trade, 'declined'); // sender escrow refunded/unlocked
+    await save();
+    const state = publicState(sess);
+    state.tradeMessage = `🤝 Offer from ${trade.from} declined — their side was returned.`;
     sendJson(res, 200, state);
   },
 

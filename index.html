@@ -139,12 +139,12 @@
              color:var(--lime); text-shadow:0 0 16px rgba(163,230,53,.65)}
   h2 { font-size: 1.25rem; margin-bottom: 12px; }
   label { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
-  input {
+  input, select {
     width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
     background: rgba(0,0,0,.45); color: #fff; font-size: 1rem; outline:none;
     transition:border-color .15s ease, box-shadow .15s ease;
   }
-  input:focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(163,230,53,.22)}
+  input:focus, select:focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(163,230,53,.22)}
   button {
     border: 0; border-radius: 12px; padding: 12px 18px; font-size: 1rem; font-weight: 700;
     cursor: pointer; color: #0a1a05;
@@ -334,17 +334,53 @@
   .tree.frozen{border-color:rgba(125,211,252,.75);box-shadow:0 0 16px rgba(125,211,252,.3)}
   .tree.frozen .emoji{filter:grayscale(.35) drop-shadow(0 0 10px rgba(125,211,252,.7))}
   .game-tabs {
-    display: flex; gap: 8px; position: sticky; top: var(--sat); z-index: 40;
-    padding: 10px 2px; margin-top: 6px; overflow-x: auto; scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    display: flex; gap: 5px; position: sticky; top: var(--sat); z-index: 40;
+    padding: 10px 2px; margin-top: 6px;
     background: linear-gradient(180deg, rgba(5,8,7,.97), rgba(7,18,10,.94));
   }
-  .game-tabs::-webkit-scrollbar { display: none; }
   .game-tabs button {
-    flex: 0 0 auto; padding: 12px 16px; border-radius: 999px; font-size: .98rem;
-    background: rgba(255,255,255,.06); color: #d7e8cf;
+    flex: 1 1 0; min-width: 0; padding: 8px 2px 7px; border-radius: 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    background: rgba(255,255,255,.06); color: #d7e8cf; position: relative;
     border: 2px solid rgba(163,230,53,.22); white-space: nowrap; box-shadow:none;
+    min-height: 52px;
   }
+  .game-tabs button .tab-ico { font-size: 1.18rem; line-height: 1.15; }
+  .game-tabs button .tab-lbl { font-size: .66rem; font-weight: 700; letter-spacing: .01em;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .tab-badge {
+    position: absolute; top: -6px; right: -2px; min-width: 20px; padding: 1px 6px;
+    border-radius: 999px; background: linear-gradient(135deg,#fde68a,var(--gold));
+    color: #3a2a00; font-size: .72rem; font-weight: 800; line-height: 1.35;
+    box-shadow: 0 0 10px rgba(251,191,36,.65); z-index: 2;
+  }
+  .tab-badge.hidden { display: none; }
+  /* 🤝 Trades */
+  .anticheat-note{border:1px solid rgba(163,230,53,.55);border-radius:12px;
+    padding:9px 12px;margin:10px 0;background:rgba(163,230,53,.09);
+    color:#e9ffd2;font-size:.92rem;line-height:1.45;
+    box-shadow:0 0 12px rgba(163,230,53,.14)}
+  .anticheat-note.small{font-size:.88rem;padding:7px 10px}
+  .trade-card{border:1px solid rgba(163,230,53,.25);border-radius:16px;padding:13px;margin:10px 0;background:rgba(0,0,0,.35)}
+  .trade-card.incoming{border-color:rgba(251,191,36,.65);box-shadow:0 0 14px rgba(251,191,36,.16)}
+  .trade-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .trade-swap{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start;margin:10px 0}
+  .trade-side{border:1px solid rgba(163,230,53,.18);border-radius:12px;padding:9px;background:rgba(255,255,255,.03);min-width:0}
+  .trade-side h4{margin:0 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .trade-side ul{margin:0;padding-left:16px;line-height:1.5;font-size:.92rem}
+  .trade-arrow{align-self:center;font-size:1.3rem}
+  .trade-msg{font-style:italic;color:#e9ffd2;margin:6px 0;word-break:break-word}
+  .trade-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .trade-actions button{flex:1;min-height:46px}
+  .trade-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .trade-tree-list{display:flex;flex-direction:column;gap:6px;margin:8px 0;max-height:240px;overflow-y:auto}
+  .trade-tree-opt{display:flex;align-items:center;gap:9px;border:1px solid rgba(163,230,53,.2);
+    border-radius:12px;padding:9px 11px;background:rgba(0,0,0,.35);cursor:pointer;font-size:.92rem}
+  .trade-tree-opt input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--lime)}
+  .trade-tree-opt.locked{opacity:.5}
+  .tree.locked{border-color:rgba(251,191,36,.6)}
+  @media (max-width:480px){ .trade-swap{grid-template-columns:1fr;gap:6px}
+    .trade-arrow{transform:rotate(90deg);justify-self:center} }
   .game-tabs button.active {
     background: linear-gradient(135deg,#d9f99d,var(--lime) 50%,var(--lime2));
     color: #0a1a05; border-color: var(--lime); box-shadow:var(--glow);
@@ -509,8 +545,10 @@
     .event-banner{padding:12px 10px;margin:10px 0}
     .event-banner .title{font-size:1.08rem}
     .event-banner .count{font-size:1.35rem}
-    .game-tabs{gap:6px;padding:8px 2px}
-    .game-tabs button{padding:10px 13px;font-size:.9rem;min-height:44px}
+    .game-tabs{gap:4px;padding:8px 0}
+    .game-tabs button{padding:7px 1px 6px;min-height:50px;border-radius:14px}
+    .game-tabs button .tab-ico{font-size:1.08rem}
+    .game-tabs button .tab-lbl{font-size:.6rem}
     .owner-subtabs{gap:6px}
     .owner-subtabs button{padding:9px 2px;font-size:.85rem;min-height:44px}
     button{padding:11px 14px;font-size:.95rem}
@@ -604,6 +642,8 @@
         <li>📸 Instagram rewards have cooldowns (the free skip is once every 24 hours) and one-time offers can only be claimed once.</li>
         <li>🔥 Claim your <b>daily streak reward</b> every day — rewards grow for 7 days, ending in a free Bronze spin. Miss a day and the streak resets.</li>
         <li>🎯 Complete <b>quests</b> for bonus coins, and climb the <b>🏆 leaderboard</b> (richest players, most trees, biggest orchard).</li>
+        <li>🤝 <b>Trading:</b> swap money, coins and trees with other players in the Trades tab (unlocks 24h after joining). Offered items are held in escrow, offers expire after 48 hours, and a 5% fee applies on completed trades.</li>
+        <li>🛡️ <b>Anti-cheat active</b> — trades are monitored. Alt accounts, exploits and scams may result in removal.</li>
         <li>👤 <b>One account per player.</b> Don't exploit bugs or try to cheat the game — accounts that do may be removed.</li>
         <li>🛠️ This is a beta: the owner may adjust prices, prizes, balance, and events as the game grows.</li>
       </ul>
@@ -633,6 +673,7 @@
       <p><b>⏳ Tree lifespan:</b> every tree produces for <b><span class="lifespan-days">7</span> days</b> from planting, then expires. <b>💵 Cash-outs:</b> 10 coins = $1, up to $<span class="cashout-cap">30</span>/day, paid from the payout pool (payouts may pause while it refills).</p>
       <p><b>🔥 Daily streak:</b> claim a reward every day — coins, skips, a booster, and a free Bronze spin on day 7. <b>🎯 Quests</b> pay bonus coins for milestones like collecting fruit and spinning roulettes. <b>🏆 Leaderboard</b> ranks the richest players, most trees, and biggest orchards — change your avatar icon and ring color in ⚙️ Settings.</p>
       <p><b>🎄 Big Christmas Event</b> arrives <b>December 25</b> — watch the countdown at the top of the game! 🎁</p>
+      <p class="anticheat-note small" role="note">🛡️ <b>Anti-cheat active</b> — trades are monitored.</p>
       <p class="muted">Beta version — updated December 2026. New features and events are added over time; your account, trees, and balance carry over with every update.</p>
       </div>
 
@@ -701,12 +742,13 @@
 
   <!-- Game -->
   <main id="game" class="hidden">
-    <nav class="game-tabs" id="game-tabs">
-      <button type="button" data-tab="orchard">🌳 Orchard</button>
-      <button type="button" data-tab="roulettes">🎡 Roulettes</button>
-      <button type="button" data-tab="leaderboard">🏆 Ranks</button>
-      <button type="button" data-tab="instagram">📸 Instagram</button>
-      <button type="button" data-tab="owner" id="tab-btn-owner" class="hidden">👑 Owner</button>
+    <nav class="game-tabs" id="game-tabs" aria-label="Game sections">
+      <button type="button" data-tab="orchard"><span class="tab-ico">🌳</span><span class="tab-lbl">Orchard</span></button>
+      <button type="button" data-tab="roulettes"><span class="tab-ico">🎡</span><span class="tab-lbl">Roulettes</span></button>
+      <button type="button" data-tab="trades"><span class="tab-ico">🤝</span><span class="tab-lbl">Trades</span><span class="tab-badge hidden" id="trades-badge"></span></button>
+      <button type="button" data-tab="leaderboard"><span class="tab-ico">🏆</span><span class="tab-lbl">Ranks</span></button>
+      <button type="button" data-tab="instagram"><span class="tab-ico">📸</span><span class="tab-lbl">Instagram</span></button>
+      <button type="button" data-tab="owner" id="tab-btn-owner" class="hidden"><span class="tab-ico">👑</span><span class="tab-lbl">Owner</span></button>
     </nav>
     <div class="tab-panel" id="panel-orchard">
     <section class="card">
@@ -767,6 +809,57 @@
       <p class="muted">Pick a wheel — <b>every spin wins a prize!</b> 🎁</p>
       <div class="wheel-icons" id="wheel-icons"></div>
       <div id="wheel-panel"></div>
+    </section>
+    </div>
+
+    <div class="tab-panel hidden" id="panel-trades">
+    <section class="card">
+      <h2>🤝 Trades</h2>
+      <p class="anticheat-note" role="note">🛡️ <b>Anti-cheat active</b> — trades are monitored. Alt accounts, exploits and scams may result in removal.</p>
+      <p class="muted">Trade money, coins and trees with other players. Your offered side is held safely in escrow until they accept — cancel anytime for a full refund. Offers expire after 48 hours. A <b>5% fee</b> applies when a trade completes (paid by the player accepting).</p>
+      <p class="muted hidden" id="trades-locked-note"></p>
+      <p class="msg" id="trades-msg"></p>
+    </section>
+    <section class="card" id="trade-create-card">
+      <h2>✉️ New trade offer</h2>
+      <label for="trade-player">Trade with</label>
+      <select id="trade-player"></select>
+      <div class="trade-form-grid" style="margin-top:12px">
+        <div>
+          <h3>🎁 You give</h3>
+          <label for="trade-offer-dollars">Money $</label>
+          <input id="trade-offer-dollars" type="number" min="0" step="1" placeholder="0">
+          <label for="trade-offer-coins" style="margin-top:8px">Coins 🪙</label>
+          <input id="trade-offer-coins" type="number" min="0" step="1" placeholder="0">
+          <p class="muted" style="margin-top:8px">Your trees:</p>
+          <div class="trade-tree-list" id="trade-offer-trees"></div>
+        </div>
+        <div>
+          <h3>🙏 You get</h3>
+          <label for="trade-request-dollars">Money $</label>
+          <input id="trade-request-dollars" type="number" min="0" step="1" placeholder="0">
+          <label for="trade-request-coins" style="margin-top:8px">Coins 🪙</label>
+          <input id="trade-request-coins" type="number" min="0" step="1" placeholder="0">
+          <p class="muted" style="margin-top:8px">Their trees:</p>
+          <div class="trade-tree-list" id="trade-request-trees"></div>
+        </div>
+      </div>
+      <label for="trade-message" style="margin-top:10px">Message (optional)</label>
+      <input id="trade-message" maxlength="200" placeholder="e.g. Deal? 🤝">
+      <p class="muted" id="trade-fee-estimate" style="margin-top:10px"></p>
+      <button id="trade-send" type="button" style="width:100%;margin-top:8px">🤝 Send offer</button>
+    </section>
+    <section class="card">
+      <h2>📥 Incoming offers</h2>
+      <div id="trades-incoming"></div>
+    </section>
+    <section class="card">
+      <h2>📤 Your pending offers</h2>
+      <div id="trades-outgoing"></div>
+    </section>
+    <section class="card">
+      <h2>🕘 Trade history</h2>
+      <div id="trades-history"></div>
     </section>
     </div>
 
@@ -1092,6 +1185,7 @@ function render() {
 
   $('hello').innerHTML = '👋 ' + esc(me.username) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
   renderRetention(me);
+  renderTrades(me);
   fillRulesInfo();
   $('balance').textContent = money(me.balanceCents);
   $('coins').textContent = me.coins.toLocaleString() + ' 🪙';
@@ -1168,15 +1262,16 @@ function render() {
       ? `<br><span class="frozen-timer" data-frozen-until="${t.frozenUntil || 0}">🧹 Frozen — ${frozenCountdown(t.frozenUntil)}</span>`
       : '';
     return `
-    <div class="tree${t.ripeCoins > 0 && !t.expired ? ' ripe' : ''}${t.expired ? ' expired' : ''}${t.frozen ? ' frozen' : ''}">
+    <div class="tree${t.ripeCoins > 0 && !t.expired ? ' ripe' : ''}${t.expired ? ' expired' : ''}${t.frozen ? ' frozen' : ''}${t.locked ? ' locked' : ''}">
       <div class="emoji">${t.expired ? '💤' : t.frozen ? '🧊' : t.emoji}</div>
       <div class="name">${esc(t.name)}</div>
       <div class="meta">${t.expired ? 'no longer producing' : t.frozen ? '🧹 frozen — mopping the floor!' : t.coinsPerHour + ' coins/hr'}<br>
         <span class="tree-timer" data-next-fruit="${t.nextFruitAt || 0}" data-ripe="${t.ripeCoins}">${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : (t.expired ? '💤 expired' : countdown(t.nextFruitAt))}</span><br>
         <span>${lifeLeft}</span>${frozenLeft}</div>
-      <button class="small" data-collect="${t.id}" ${t.ripeCoins ? '' : 'disabled'}>Collect</button>
+      ${t.locked ? '<div class="meta">🔒 Locked in a pending trade</div>' : ''}
+      <button class="small" data-collect="${t.id}" ${t.ripeCoins && !t.locked ? '' : 'disabled'}>Collect</button>
       ${promo && promo.boosterAvailable && !t.expired && !t.frozen ? `<button class="small skip" data-skip="${t.id}" style="margin-top:6px">⏩ Skip 1h — FREE</button>` : ''}
-      <button class="small ghost" data-sell="${t.id}" style="margin-top:6px">Sell · get ${money(sellNet)}${feeRate > 0 ? ` (${feeRate}% fee)` : ''}</button>
+      <button class="small ghost" data-sell="${t.id}" style="margin-top:6px" ${t.locked ? 'disabled' : ''}>Sell · get ${money(sellNet)}${feeRate > 0 ? ` (${feeRate}% fee)` : ''}</button>
     </div>`;
   }).join(''));
 
@@ -1227,7 +1322,7 @@ function render() {
     setHtml('by-player', owner.byPlayer.map(p => `<tr>
       <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
-    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', 'cs2-paid-roulette': '🔫 CS2 Knife & Agents', grant: '🎁 Owner grant' };
+    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', 'cs2-paid-roulette': '🔫 CS2 Knife & Agents', grant: '🎁 Owner grant', trade: '🤝 Trade', 'trade-fee': '🤝 Trade fee' };
     setHtml('ledger', owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
@@ -2030,14 +2125,222 @@ async function spinCs2PaidWheel() {
   }
 }
 
+// ---------- 🤝 Trades ----------
+function tradeTreeLine(t) {
+  const life = t.expired ? '💤 expired'
+    : '⏳ ' + (t.msLeft >= 86400000
+        ? Math.floor(t.msLeft / 86400000) + 'd ' + Math.floor(t.msLeft % 86400000 / 3600000) + 'h left'
+        : Math.max(1, Math.ceil(t.msLeft / 3600000)) + 'h left');
+  return `${t.emoji} <b>${esc(t.name)}</b> · ${t.coinsPerHour}/hr · ${life}` +
+    (t.frozen ? ' · 🧊 frozen' : '') +
+    (t.ripeCoins ? ` · 🧺 ${t.ripeCoins.toLocaleString()} ripe` : '');
+}
+function tradeSideHtml(title, side) {
+  const items = [];
+  if (side.cents) items.push(`💵 <b>${money(side.cents)}</b>`);
+  if (side.coins) items.push(`🪙 <b>${side.coins.toLocaleString()} coins</b>`);
+  for (const t of side.trees) items.push(tradeTreeLine(t));
+  return `<div class="trade-side"><h4>${title}</h4><ul>${
+    items.length ? items.map(i => `<li>${i}</li>`).join('') : '<li class="muted">nothing 🎁</li>'
+  }</ul></div>`;
+}
+function tradeSideText(side) {
+  const items = [];
+  if (side.cents) items.push(money(side.cents));
+  if (side.coins) items.push(side.coins.toLocaleString() + ' coins');
+  for (const t of side.trees) items.push(`${t.emoji} ${t.name} (${t.coinsPerHour}/hr)`);
+  return items.join(' + ') || 'nothing (gift)';
+}
+function tradeCardHtml(me, t) {
+  const incoming = t.direction === 'incoming';
+  const other = incoming ? t.from : t.to;
+  const otherAvatar = incoming ? t.fromAvatar : t.toAvatar;
+  const statusLabel = {
+    completed: '✅ Completed', declined: '🚫 Declined', cancelled: '↩️ Cancelled',
+    expired: '⌛ Expired', failed: '❌ Failed', pending: '⏳ Pending',
+  }[t.status] || t.status;
+  const when = t.status === 'pending'
+    ? 'expires ' + new Date(t.expiresAt).toLocaleString()
+    : new Date(t.resolvedAt || t.createdAt).toLocaleString();
+  const actions = t.status !== 'pending' ? ''
+    : incoming
+      ? `<div class="trade-actions">
+           <button type="button" data-trade-accept="${t.id}">✅ Accept${t.feeCents ? ` · fee ${money(t.feeCents)}` : ''}</button>
+           <button type="button" class="ghost" data-trade-decline="${t.id}">Decline</button>
+         </div>`
+      : `<div class="trade-actions">
+           <button type="button" class="ghost" data-trade-cancel="${t.id}">↩️ Cancel offer (full refund)</button>
+         </div>`;
+  return `<div class="trade-card${incoming && t.status === 'pending' ? ' incoming' : ''}">
+    <div class="trade-head">${avatarHtml(me, otherAvatar, true)}
+      <b>${incoming ? 'From ' + esc(other) : 'To ' + esc(other)}</b>
+      <span class="muted">${statusLabel} · ${when}</span></div>
+    ${t.message ? `<p class="trade-msg">“${esc(t.message)}”</p>` : ''}
+    <div class="trade-swap">
+      ${tradeSideHtml(incoming ? '🎁 You get' : '🎁 You give', t.offer)}
+      <div class="trade-arrow">⇄</div>
+      ${tradeSideHtml(incoming ? '🙏 You give' : '🙏 You get', t.request)}
+    </div>
+    ${t.feeCents ? `<p class="muted">${t.status === 'completed' ? 'Fee paid' : '5% fee on accept (paid by ' + esc(t.to) + ')'}: <b>${money(t.feeCents)}</b></p>` : ''}
+    ${actions}
+  </div>`;
+}
+function checkedTreeIds(containerId) {
+  return [...document.querySelectorAll('#' + containerId + ' input[type=checkbox]:checked')]
+    .map(el => Number(el.value));
+}
+function tradeTreeOptions(trees, checkedIds) {
+  if (!trees.length) return '<p class="muted">No trees.</p>';
+  return trees.map(t => `
+    <label class="trade-tree-opt${t.locked ? ' locked' : ''}">
+      <input type="checkbox" value="${t.id}" ${checkedIds.includes(t.id) ? 'checked' : ''} ${t.locked ? 'disabled' : ''}>
+      <span>${tradeTreeLine(t)}${t.locked ? ' · 🔒 in a trade' : ''}</span>
+    </label>`).join('');
+}
+function updateTradeFeeEstimate() {
+  const me = state && state.me;
+  if (!me || !me.trades) return;
+  const num = id => Math.max(0, Math.floor(Number($(id).value) || 0));
+  const offerCents = num('trade-offer-dollars') * 100, offerCoins = num('trade-offer-coins');
+  const reqCents = num('trade-request-dollars') * 100, reqCoins = num('trade-request-coins');
+  const offerTreeVal = checkedTreeIds('trade-offer-trees')
+    .reduce((a, id) => { const t = me.trees.find(x => x.id === id); return a + (t ? t.priceCents || 0 : 0); }, 0);
+  const player = (me.trades.players || []).find(p => p.username === $('trade-player').value);
+  const reqTreeVal = checkedTreeIds('trade-request-trees')
+    .reduce((a, id) => { const t = player && player.trees.find(x => x.id === id); return a + (t ? t.priceCents || 0 : 0); }, 0);
+  const offerV = offerCents + offerCoins * 10 + offerTreeVal;
+  const reqV = reqCents + reqCoins * 10 + reqTreeVal;
+  const value = (offerV === 0 || reqV === 0) ? Math.max(offerV, reqV) : Math.round((offerV + reqV) / 2);
+  const ownerInvolved = me.isOwner || (player && player.isOwner);
+  const fee = ownerInvolved ? 0 : Math.round(value * (me.trades.feePct || 5) / 100);
+  $('trade-fee-estimate').textContent = value
+    ? `Trade value ≈ ${money(value)} · ${me.trades.feePct}% fee on accept: ${money(fee)} (paid by ${player ? player.username : 'them'})`
+    : '';
+}
+function renderTrades(me) {
+  const tr = me.trades;
+  const badge = $('trades-badge');
+  if (!tr) { badge.classList.add('hidden'); return; }
+  badge.classList.toggle('hidden', !tr.incomingCount);
+  badge.textContent = tr.incomingCount ? String(tr.incomingCount) : '';
+  const lockedNote = $('trades-locked-note');
+  lockedNote.classList.toggle('hidden', tr.canTrade);
+  if (!tr.canTrade)
+    lockedNote.textContent = '🔒 Trading unlocks 24 hours after you join' +
+      (tr.unlockAt ? ' — ' + new Date(tr.unlockAt).toLocaleString() : '') + '.';
+  $('trade-create-card').classList.toggle('hidden', !tr.canTrade);
+  // Player picker (preserve selection across polls)
+  const sel = $('trade-player');
+  const prevPlayer = sel.value;
+  setHtml('trade-player', tr.players.map(p =>
+    `<option value="${esc(p.username)}">${p.avatar.icon} ${esc(p.username)}${p.isOwner ? ' 👑' : ''}</option>`).join(''));
+  if (tr.players.some(p => p.username === prevPlayer)) sel.value = prevPlayer;
+  // Tree checkbox lists (preserve checks across polls)
+  const myChecked = checkedTreeIds('trade-offer-trees');
+  setHtml('trade-offer-trees', tradeTreeOptions(
+    me.trees.map(t => ({ ...t, ripeCoins: t.ripeCoins })), myChecked));
+  const player = tr.players.find(p => p.username === sel.value);
+  const theirChecked = checkedTreeIds('trade-request-trees');
+  setHtml('trade-request-trees', player
+    ? tradeTreeOptions(player.trees, theirChecked)
+    : '<p class="muted">No other players yet.</p>');
+  updateTradeFeeEstimate();
+  setHtml('trades-incoming', tr.incoming.length
+    ? tr.incoming.map(t => tradeCardHtml(me, t)).join('')
+    : '<p class="muted">No incoming offers right now.</p>');
+  setHtml('trades-outgoing', tr.outgoing.length
+    ? tr.outgoing.map(t => tradeCardHtml(me, t)).join('')
+    : `<p class="muted">No pending offers. You can have up to ${tr.maxPendingOut} at a time.</p>`);
+  setHtml('trades-history', tr.history.length
+    ? tr.history.map(t => tradeCardHtml(me, t)).join('')
+    : '<p class="muted">Completed, declined and expired trades will show here.</p>');
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'trade-player') {
+    // Their tree list changed: clear request checks, re-render from state.
+    document.querySelectorAll('#trade-request-trees input[type=checkbox]')
+      .forEach(el => { el.checked = false; });
+    if (state && state.me) renderTrades(state.me);
+  }
+  if (e.target.closest('#panel-trades')) updateTradeFeeEstimate();
+});
+document.addEventListener('input', e => {
+  if (e.target.closest && e.target.closest('#panel-trades')) updateTradeFeeEstimate();
+});
+$('trade-send').onclick = async () => {
+  const num = id => Math.max(0, Math.floor(Number($(id).value) || 0));
+  const body = {
+    to: $('trade-player').value,
+    offer: {
+      cents: num('trade-offer-dollars') * 100,
+      coins: num('trade-offer-coins'),
+      treeIds: checkedTreeIds('trade-offer-trees'),
+    },
+    request: {
+      cents: num('trade-request-dollars') * 100,
+      coins: num('trade-request-coins'),
+      treeIds: checkedTreeIds('trade-request-trees'),
+    },
+    message: $('trade-message').value.trim(),
+  };
+  if (!body.to) { $('trades-msg').textContent = 'Pick a player first.'; return; }
+  $('trade-send').disabled = true;
+  try {
+    const s = await api('/api/trades/create', body);
+    for (const id of ['trade-offer-dollars', 'trade-offer-coins',
+      'trade-request-dollars', 'trade-request-coins', 'trade-message']) $(id).value = '';
+    document.querySelectorAll('#panel-trades input[type=checkbox]')
+      .forEach(el => { el.checked = false; });
+    applyState(s);
+    $('trades-msg').textContent = s.tradeMessage || '🤝 Offer sent!';
+  } catch (err) { $('trades-msg').textContent = err.message; }
+  finally { $('trade-send').disabled = false; }
+};
+document.addEventListener('click', async e => {
+  const accept = e.target.closest('[data-trade-accept]');
+  const decline = e.target.closest('[data-trade-decline]');
+  const cancel = e.target.closest('[data-trade-cancel]');
+  if (!accept && !decline && !cancel) return;
+  try {
+    if (accept) {
+      const id = Number(accept.dataset.tradeAccept);
+      const t = state && state.me && state.me.trades
+        && state.me.trades.incoming.find(x => x.id === id);
+      if (t) {
+        const ok = confirm(
+          `Accept trade with ${t.from}?\n\nYou get: ${tradeSideText(t.offer)}\n` +
+          `You give: ${tradeSideText(t.request)}\n` +
+          (t.feeCents ? `5% fee you pay: ${money(t.feeCents)} (from what you receive / your balance)\n` : 'No fee.\n') +
+          '\nThis swap is final.');
+        if (!ok) return;
+      }
+      accept.disabled = true;
+      const s = await api('/api/trades/accept', { id });
+      applyState(s);
+      $('trades-msg').textContent = s.tradeMessage || '🤝 Trade complete!';
+      winSound();
+    } else if (decline) {
+      decline.disabled = true;
+      const s = await api('/api/trades/decline', { id: Number(decline.dataset.tradeDecline) });
+      applyState(s);
+      $('trades-msg').textContent = s.tradeMessage || 'Offer declined.';
+    } else if (cancel) {
+      cancel.disabled = true;
+      const s = await api('/api/trades/cancel', { id: Number(cancel.dataset.tradeCancel) });
+      applyState(s);
+      $('trades-msg').textContent = s.tradeMessage || 'Offer cancelled.';
+    }
+  } catch (err) { $('trades-msg').textContent = err.message; }
+});
+
 // ---------- game tabs ----------
 let activeTab = localStorage.getItem('bat-tab') || 'orchard';
-if (!['orchard', 'roulettes', 'leaderboard', 'instagram', 'owner'].includes(activeTab)) activeTab = 'orchard';
+if (!['orchard', 'roulettes', 'trades', 'leaderboard', 'instagram', 'owner'].includes(activeTab)) activeTab = 'orchard';
 function showTab(name) {
   activeTab = name;
   localStorage.setItem('bat-tab', name);
   setMusicEnergy(name === 'roulettes' ? 1 : 0); // adaptive music layers
-  for (const t of ['orchard', 'roulettes', 'leaderboard', 'instagram', 'owner']) {
+  for (const t of ['orchard', 'roulettes', 'trades', 'leaderboard', 'instagram', 'owner']) {
     $('panel-' + t).classList.toggle('hidden', t !== name);
   }
   document.querySelectorAll('#game-tabs [data-tab]').forEach(b => {
