@@ -83,7 +83,7 @@
   header p { color: var(--muted); margin-top: 4px; }
   .card {
     background: linear-gradient(165deg, rgba(163,230,53,.07), rgba(255,255,255,.025) 45%), var(--panel);
-    border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 14px 0;
+    border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 18px 0;
     box-shadow: 0 10px 34px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
   }
   .card.owner { border-color: rgba(251,191,36,.65); box-shadow:0 0 20px rgba(251,191,36,.16),0 10px 34px rgba(0,0,0,.5); }
@@ -364,6 +364,39 @@
     color:#e9ffd2;font-size:.92rem;line-height:1.45;
     box-shadow:0 0 12px rgba(163,230,53,.14)}
   .anticheat-note.small{font-size:.88rem;padding:7px 10px}
+  /* 🕐 Slim market-hours bar (one line, replaces stacked banners) */
+  .market-hours{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    border:1px solid rgba(163,230,53,.45);border-radius:999px;
+    padding:8px 14px;margin:12px 0 4px;background:rgba(163,230,53,.08);
+    font-size:.92rem;font-weight:700;line-height:1.35}
+  .market-hours.closed{border-color:rgba(148,163,184,.5);background:rgba(148,163,184,.10);color:#dbe7d2}
+  .market-hours .mh-count{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+  /* 📜 Accordion sections (Rules / Game info): summary always visible,
+     details expand on tap — much less to read at once */
+  details.acc{border:1px solid rgba(163,230,53,.22);border-radius:14px;
+    margin:10px 0;background:rgba(0,0,0,.28);overflow:hidden}
+  details.acc>summary{cursor:pointer;list-style:none;padding:13px 15px;
+    font-weight:800;font-size:1rem;display:flex;align-items:baseline;gap:8px;
+    min-height:48px;box-sizing:border-box}
+  details.acc>summary::-webkit-details-marker{display:none}
+  details.acc>summary .acc-sum{color:var(--muted);font-weight:500;font-size:.88rem;flex:1}
+  details.acc>summary::after{content:"›";color:var(--lime);font-weight:800;
+    transition:transform .18s ease}
+  details.acc[open]>summary::after{transform:rotate(90deg)}
+  details.acc .acc-body{padding:0 15px 13px;line-height:1.55}
+  details.acc .acc-body ul{margin:4px 0;padding-left:18px}
+  details.acc .acc-body li{margin:5px 0}
+  details.acc .acc-body p{margin:6px 0}
+  /* 🕘 Secondary/history sections behind expanders */
+  details.expander{margin:6px 0}
+  details.expander>summary{cursor:pointer;list-style:none;font-weight:800;
+    font-size:1.05rem;padding:10px 2px;min-height:44px;box-sizing:border-box;
+    display:flex;align-items:center;gap:8px}
+  details.expander>summary::-webkit-details-marker{display:none}
+  details.expander>summary::after{content:"›";color:var(--lime);font-weight:800;
+    transition:transform .18s ease}
+  details.expander[open]>summary::after{transform:rotate(90deg)}
+  .sub-num{font-size:.8rem;color:var(--muted)}
   .trade-card{border:1px solid rgba(163,230,53,.25);border-radius:16px;padding:13px;margin:10px 0;background:rgba(0,0,0,.35)}
   .trade-card.incoming{border-color:rgba(251,191,36,.65);box-shadow:0 0 14px rgba(251,191,36,.16)}
   .trade-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
@@ -654,7 +687,7 @@
     header{padding:8px 58px 4px}
     header h1{font-size:1.85rem}
     header p{font-size:.92rem}
-    .card{padding:14px;margin:10px 0;border-radius:16px}
+    .card{padding:16px;margin:14px 0;border-radius:16px}
     .event-banner{padding:12px 10px;margin:10px 0}
     .event-banner .title{font-size:1.08rem}
     .event-banner .count{font-size:1.35rem}
@@ -791,54 +824,114 @@
 
       <div class="menu-subpanel info-card" id="menu-panel-rules">
       <h2>📜 Rules</h2>
-      <ul>
-        <li>🌳 <b>Buy a Tree</b> is a beta game with <b>fake money</b> — nothing here is real currency, and prizes can't be exchanged for real money.</li>
-        <li>💵 Every new player starts with <b>$1,000</b>.</li>
-        <li>🍎 Trees produce <b>fruit coins every hour</b>, in real time. Fruit stacks while you're away — collect it whenever you come back. A tree pays back its price over its 7-day life and keeps earning until it expires — bigger trees earn more.</li>
-        <li>⏳ Trees produce for <b><span class="lifespan-days">7</span> days</b>, then they expire 💤 and stop growing fruit. Expired trees can still be sold back — plant new ones to keep earning.</li>
-        <li>🪙 Cash out coins at <b>10 coins = $1</b>, up to <b>$<span class="cashout-cap">30</span> per day</b>. Cash-outs and tree sell-backs include the owner commission fee shown in the game — you receive the rest.</li>
-        <li>💸 Payouts come from the game's payout pool. If the pool is refilling, cash-outs and sell-backs may <b>pause temporarily</b> — your coins and trees stay safe, just try again later.</li>
-        <li>↩️ Selling a tree back pays <b>half its live market price</b> (minus the fee shown). Uncollected fruit on a sold tree is lost.</li>
-        <li>🎡 Roulettes are <b>chance-based</b>: every spin wins a prize, but which prize is random. Spin only what you're happy to spend.</li>
-        <li>📸 Instagram rewards have cooldowns (the free skip is once every 24 hours) and one-time offers can only be claimed once.</li>
-        <li>🔥 Claim your <b>daily streak reward</b> every day — rewards grow for 7 days, ending in a free Bronze spin. Miss a day and the streak resets.</li>
-        <li>🎯 Complete <b>quests</b> for bonus coins, and climb the <b>🏆 leaderboard</b> (richest players, most trees, biggest orchard).</li>
-        <li>🤝 <b>Trading:</b> swap money, coins and trees with other players in the Trades tab (unlocks 24h after joining). Offered items are held in escrow, offers expire after 48 hours, and a 5% fee applies on completed trades. 🔫 CS2 trees can't be traded — they were made for one specific player.</li>
-        <li>📋 <b>Limit orders:</b> set a target price and the game trades for you. <b>Buy limit</b> (shop trees): escrow is held and it buys automatically when the market drops to your price or below, refunding the difference. <b>Sell limit:</b> your tree sells back automatically (half the market price minus the fee, paid from the payout pool) when the market rises to your target. Close an open order anytime for a full refund/unlock; orders expire after 7 days. Max 5 open orders.</li>
-        <li>📈 <b>Tree market:</b> tree prices move like crypto — buys push a species' price up, sell-backs push it down, and trades move it toward the traded value. Prices stay between 50% and 150% of base and drift back toward base over time. The shop price, sell-back value and trade value all use the live market price; fruit yield (coins/hr) never changes. Watch the charts in the Trades tab!</li>
-        <li>🛡️ <b>Anti-cheat active</b> — trades are monitored. Alt accounts, exploits and scams may result in removal.</li>
-        <li>👤 <b>One account per player.</b> Don't exploit bugs or try to cheat the game — accounts that do may be removed.</li>
-        <li>🛠️ This is a beta: the owner may adjust prices, prizes, balance, and events as the game grows.</li>
-      </ul>
+      <p class="muted">Fake-money beta — nothing here is real currency. Tap a section to expand.</p>
+      <details class="acc" open>
+        <summary>🌳 Trees <span class="acc-sum">Buy · collect hourly · 7-day life</span></summary>
+        <div class="acc-body"><ul>
+          <li>Start with <b>$1,000</b>. Trees pay fruit coins every hour — fruit stacks while you're away.</li>
+          <li>Trees produce for <b><span class="lifespan-days">7</span> days</b>, then expire 💤 (sell-back still works).</li>
+          <li>Sell-back pays <b>half the live market price</b> minus the fee. Uncollected fruit is lost.</li>
+        </ul></div>
+      </details>
+      <details class="acc">
+        <summary>📈 Market <span class="acc-sum">Open 7 AM–9 PM PT · prices move like crypto</span></summary>
+        <div class="acc-body"><ul>
+          <li>🕐 <b>Market hours: 7:00 AM–9:00 PM PT</b> daily. Buys, sell-backs, trades and limit orders only work while open; prices freeze overnight.</li>
+          <li>Collecting, cash-outs and roulettes work <b>any time</b>.</li>
+          <li>Buys push prices up, sell-backs down, trades toward the traded value (50%–150% of base). Yield (coins/hr) never changes.</li>
+        </ul></div>
+      </details>
+      <details class="acc">
+        <summary>🎡 Roulettes <span class="acc-sum">Every spin wins</span></summary>
+        <div class="acc-body"><ul>
+          <li>Chance-based wheels — every spin wins a prize, which one is random.</li>
+          <li>📸 Instagram skip: free every 24 hours. One-time offers claim once.</li>
+        </ul></div>
+      </details>
+      <details class="acc">
+        <summary>🤝 Trading <span class="acc-sum">Escrow-safe · 5% fee · limit orders</span></summary>
+        <div class="acc-body"><ul>
+          <li>Swap money, coins and trees (unlocks 24h after joining). Your side is held in escrow; offers expire in 48h; <b>5% fee</b> on completed trades. Up to 10 pending offers, 25 trades/day.</li>
+          <li>📋 <b>Limit orders</b> (max 10 open, expire in 7 days): buy limit auto-buys at your price or below; sell limit auto sell-backs (half market − fee) at your target. Close anytime for a full refund.</li>
+          <li>Some special prize trees can't be traded.</li>
+          <li>🛡️ <b>Anti-cheat active</b> — trades are monitored. Alts, exploits and scams may be removed.</li>
+        </ul></div>
+      </details>
+      <details class="acc">
+        <summary>💵 Cash-out <span class="acc-sum">10 coins = $1 · up to $<span class="cashout-cap">150</span>/day</span></summary>
+        <div class="acc-body"><ul>
+          <li>Cash out up to <b>$<span class="cashout-cap">150</span> per day</b>, minus the fee shown.</li>
+          <li>Payouts come from the payout pool — if it's refilling, they may pause. Your coins and trees stay safe.</li>
+        </ul></div>
+      </details>
+      <details class="acc">
+        <summary>🔥 Streak &amp; Quests <span class="acc-sum">Daily rewards · leaderboard</span></summary>
+        <div class="acc-body"><ul>
+          <li>Claim daily — rewards grow for 7 days, ending in a free Bronze spin. Miss a day, streak resets.</li>
+          <li>Quests pay bonus coins. 🏆 Leaderboard: richest, most trees, biggest orchard.</li>
+          <li>👤 One account per player. Beta: prices and events may change.</li>
+        </ul></div>
+      </details>
       </div>
 
       <div class="menu-subpanel info-card hidden" id="menu-panel-info">
       <h2>ℹ️ Game info</h2>
-      <p><b>🌱 Tree shop</b> — buy trees, they pay fruit coins every hour. Prices below are <b>live market prices</b> 📈 — they move up and down with buying, selling and trading volume (50%–150% of base):</p>
-      <table><thead><tr><th>Tree</th><th>Price</th><th>Fruit</th></tr></thead>
-      <tbody id="menu-catalog">
-        <tr><td>🍎 Apple Tree</td><td>$20</td><td>2 coins/hr</td></tr>
-        <tr><td>🍑 Peach Tree</td><td>$45</td><td>5 coins/hr</td></tr>
-        <tr><td>🍇 Grape Vine</td><td>$90</td><td>10 coins/hr</td></tr>
-        <tr><td>🍊 Orange Tree</td><td>$150</td><td>17 coins/hr</td></tr>
-        <tr><td>🌰 Pistachio</td><td>$320</td><td>35 coins/hr</td></tr>
-        <tr><td>🥑 Avocado Tree</td><td>$600</td><td>66 coins/hr</td></tr>
-        <tr><td>🥭 Golden Mango</td><td>$1,200</td><td>132 coins/hr</td></tr>
-      </tbody></table>
-      <p style="margin-top:10px"><b>🎁 Special trees</b> (won on roulettes, not sold in the shop): 🌲 Pine Tree 13/hr · 🎄 Christmas Tree 44/hr · ❄️ Frost Pine 50/hr · 🌟 Golden Christmas Tree 66/hr · 💎 Diamond Pine 220/hr · 🔫 Galil Gun Tree 400/hr · 🔪 Knife Tree 550/hr · 🕵️ Agents Tree 480/hr.</p>
-      <p><b>📈 Tree market:</b> every species has a live price, like a crypto coin. Buys push it up, sell-backs push it down, completed trades push it toward the traded value — max ±5% per event, clamped between 50% and 150% of its base price, slowly drifting back to base. Shop buys, sell-backs (half market price) and trade fees all use the live price; coins/hr yield is fixed. Charts + 24h change + volume are in the 🤝 Trades tab.</p>
-      <p><b>🎡 Roulettes</b> — three permanent wheels, every spin wins a prize:</p>
-      <ul>
-        <li>🥉 <b>Bronze</b> — $50/spin: coins, Pine Tree, 2x booster, time skips.</li>
-        <li>🥈 <b>Silver</b> — $250/spin: bigger coins, Frost Pine / Christmas Tree, longer boosters and skips.</li>
-        <li>🥇 <b>Gold</b> — $1,000/spin: huge coins, Golden Christmas Tree / Diamond Pine, longest boosters and skips.</li>
-      </ul>
-      <p><b>⚡ Boosters</b> double the fruit your trees grow while active. <b>⏩ Skips</b> instantly grow hours of fruit on your trees. Both can be won on roulettes and through Instagram rewards. Boosters and skips only affect trees that are still growing.</p>
-      <p><b>⏳ Tree lifespan:</b> every tree produces for <b><span class="lifespan-days">7</span> days</b> from planting, then expires. <b>💵 Cash-outs:</b> 10 coins = $1, up to $<span class="cashout-cap">30</span>/day, paid from the payout pool (payouts may pause while it refills).</p>
-      <p><b>🔥 Daily streak:</b> claim a reward every day — coins, skips, a booster, and a free Bronze spin on day 7. <b>🎯 Quests</b> pay bonus coins for milestones like collecting fruit and spinning roulettes. <b>🏆 Leaderboard</b> ranks the richest players, most trees, and biggest orchards — change your avatar icon and ring color in ⚙️ Settings.</p>
-      <p><b>🎄 Big Christmas Event</b> arrives <b>December 25</b> — watch the countdown at the top of the game! 🎁</p>
-      <p class="anticheat-note small" role="note">🛡️ <b>Anti-cheat active</b> — trades are monitored.</p>
-      <p class="muted">Beta version — updated December 2026. New features and events are added over time; your account, trees, and balance carry over with every update.</p>
+      <p class="muted">Tap a section to expand.</p>
+      <details class="acc" open>
+        <summary>🌳 Trees <span class="acc-sum">Live prices · hourly fruit</span></summary>
+        <div class="acc-body">
+          <table><thead><tr><th>Tree</th><th>Price</th><th>Fruit</th></tr></thead>
+          <tbody id="menu-catalog">
+            <tr><td>🍎 Apple Tree</td><td>$20</td><td>2 coins/hr</td></tr>
+            <tr><td>🍑 Peach Tree</td><td>$45</td><td>5 coins/hr</td></tr>
+            <tr><td>🍇 Grape Vine</td><td>$90</td><td>10 coins/hr</td></tr>
+            <tr><td>🍊 Orange Tree</td><td>$150</td><td>17 coins/hr</td></tr>
+            <tr><td>🌰 Pistachio</td><td>$320</td><td>35 coins/hr</td></tr>
+            <tr><td>🥑 Avocado Tree</td><td>$600</td><td>66 coins/hr</td></tr>
+            <tr><td>🥭 Golden Mango</td><td>$1,200</td><td>132 coins/hr</td></tr>
+          </tbody></table>
+          <p>🎁 <b>Special trees</b> (roulette prizes): 🌲 Pine 13/hr · 🎄 Christmas 44/hr · ❄️ Frost Pine 50/hr · 🌟 Golden Christmas 66/hr · 💎 Diamond Pine 220/hr.</p>
+          <p>⏳ Every tree produces for <b><span class="lifespan-days">7</span> days</b>, then expires.</p>
+        </div>
+      </details>
+      <details class="acc">
+        <summary>📈 Market <span class="acc-sum">7 AM–9 PM PT · live charts</span></summary>
+        <div class="acc-body">
+          <p>🕐 Open <b>7:00 AM–9:00 PM PT</b> daily; prices freeze overnight. Collecting, cash-outs and roulettes work any time.</p>
+          <p>Each species has a live price like a crypto coin: buys up, sell-backs down, trades toward traded value — max ±5% per event, 50%–150% of base, drifting back to base. Charts are in the 🤝 Trades tab — tap a tree to open one.</p>
+        </div>
+      </details>
+      <details class="acc">
+        <summary>🎡 Roulettes <span class="acc-sum">Bronze $50 · Silver $250 · Gold $1,000</span></summary>
+        <div class="acc-body"><ul>
+          <li>🥉 <b>Bronze $50</b> — coins, Pine Tree, booster, skips.</li>
+          <li>🥈 <b>Silver $250</b> — bigger coins, Frost Pine / Christmas Tree.</li>
+          <li>🥇 <b>Gold $1,000</b> — huge coins, Golden Christmas / Diamond Pine.</li>
+          <li>⚡ Boosters double fruit; ⏩ skips grow fruit instantly. Growing trees only.</li>
+        </ul></div>
+      </details>
+      <details class="acc">
+        <summary>🤝 Trading <span class="acc-sum">Escrow · 5% fee · limit orders</span></summary>
+        <div class="acc-body">
+          <p>Trade money, coins and trees in the 🤝 Trades tab (24h after joining, market hours only). Escrow keeps both sides safe; 5% fee on completion.</p>
+          <p>📋 Limit orders trade for you at your target price — close anytime for a full refund.</p>
+          <p>🛡️ <b>Anti-cheat active</b> — trades are monitored.</p>
+        </div>
+      </details>
+      <details class="acc">
+        <summary>💵 Cash-out <span class="acc-sum">10 coins = $1 · $<span class="cashout-cap">150</span>/day</span></summary>
+        <div class="acc-body">
+          <p>10 coins = $1, up to <b>$<span class="cashout-cap">150</span>/day</b>, paid from the payout pool (may pause while it refills).</p>
+        </div>
+      </details>
+      <details class="acc">
+        <summary>🔥 Streak &amp; Quests <span class="acc-sum">Daily rewards · leaderboard</span></summary>
+        <div class="acc-body">
+          <p>Daily streak rewards grow for 7 days (day 7: free Bronze spin). Quests pay bonus coins; 🏆 leaderboard ranks richest / most trees / biggest orchard. Avatar in ⚙️ Settings.</p>
+          <p>🎄 <b>Big Christmas Event — December 25.</b> Watch the countdown!</p>
+          <p class="muted">Beta, updated December 2026. Your account, trees and balance carry over every update.</p>
+        </div>
+      </details>
       </div>
 
       <div class="menu-subpanel hidden" id="menu-panel-settings">
@@ -929,6 +1022,7 @@
         <div class="box"><div class="big" id="coins">0 🪙</div><div class="lbl">coins</div></div>
         <div class="box"><div class="big" id="rate">0/hr</div><div class="lbl">fruit income</div></div>
       </div>
+      <div class="market-hours" id="market-hours-orchard" role="status"></div>
       <div class="market-ticker" id="market-ticker" title="Live tree market prices"></div>
       <div class="row" style="margin-top:12px">
         <button id="collect-all" type="button">🧺 Collect all fruit</button>
@@ -952,6 +1046,7 @@
 
     <section class="card">
       <h2>🛒 Tree shop</h2>
+      <div class="market-hours" id="market-hours-shop" role="status"></div>
       <div id="shop" class="grid"></div>
     </section>
     </div>
@@ -980,12 +1075,13 @@
     <div class="tab-panel hidden" id="panel-trades">
     <section class="card">
       <h2>📈 Tree Market</h2>
-      <p class="muted">Tree prices move like crypto — buys push prices up, sell-backs push them down, trades move them toward the traded value. Shop, sell-back and trade values use these live prices (50%–150% of base). <b>Tap a tree to see its live chart 📈</b></p>
+      <div class="market-hours" id="market-hours-trades" role="status"></div>
+      <p class="muted">Prices move like crypto with buying, selling and trading. <b>Tap a tree for its live chart 📈</b></p>
       <div id="market-list"></div>
     </section>
     <section class="card" id="limit-orders-card">
       <h2>📋 Limit orders</h2>
-      <p class="muted">Set a target price — the game executes automatically when the market hits it. Close an open order anytime for a full refund/unlock. Orders expire after 7 days, max 5 open. 🔫 CS2 trees can't be traded or put in limit orders.</p>
+      <p class="muted">Set a target price — it executes automatically. Close anytime for a full refund. Max 10 open, expire in 7 days.</p>
       <p class="msg" id="limit-msg"></p>
       <div class="limit-grid">
         <div class="limit-form">
@@ -1013,13 +1109,15 @@
       </div>
       <h3 style="margin-top:16px">📂 Open orders</h3>
       <div id="limit-open"></div>
-      <h3 style="margin-top:16px">🕘 Order history</h3>
-      <div id="limit-history"></div>
+      <details class="expander">
+        <summary>🕘 Order history</summary>
+        <div id="limit-history"></div>
+      </details>
     </section>
     <section class="card">
       <h2>🤝 Trades</h2>
       <p class="anticheat-note" role="note">🛡️ <b>Anti-cheat active</b> — trades are monitored. Alt accounts, exploits and scams may result in removal.</p>
-      <p class="muted">Trade money, coins and trees with other players. 🔫 CS2 trees are excluded — they were made for one specific player. Your offered side is held safely in escrow until they accept — cancel anytime for a full refund. Offers expire after 48 hours. A <b>5% fee</b> applies when a trade completes (paid by the player accepting).</p>
+      <p class="muted">Your offered side is held in escrow — cancel anytime for a full refund. Offers expire in 48h. <b>5% fee</b> on completed trades.</p>
       <p class="muted hidden" id="trades-locked-note"></p>
       <p class="msg" id="trades-msg"></p>
     </section>
@@ -1061,8 +1159,10 @@
       <div id="trades-outgoing"></div>
     </section>
     <section class="card">
-      <h2>🕘 Trade history</h2>
-      <div id="trades-history"></div>
+      <details class="expander">
+        <summary>🕘 Trade history</summary>
+        <div id="trades-history"></div>
+      </details>
     </section>
     </div>
 
@@ -1241,7 +1341,8 @@ async function api(path, body) {
 let lastStateJson = '';
 function applyState(next, msg) {
   state = next;
-  if (state.me) clockSkew = state.me.serverNow - Date.now();
+  if (state.serverNow) clockSkew = state.serverNow - Date.now();
+  else if (state.me) clockSkew = state.me.serverNow - Date.now();
   // Skip the re-render entirely when nothing actually changed
   // (serverNow always differs, so exclude it from the comparison).
   const { serverNow, ...rest } = next;
@@ -1272,6 +1373,53 @@ function frozenCountdown(frozenUntil) {
   const ms = Math.max(0, (frozenUntil || 0) - (Date.now() + clockSkew));
   const s = Math.ceil(ms / 1000);
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left';
+}
+
+// 🕐 Market hours (7 AM–9 PM PT): status + countdown come from server
+// timestamps, so the player's clock/timezone can't skew them. If the
+// boundary passes before the next poll, flip locally and refresh.
+function marketStatus() {
+  const mh = state && state.marketHours;
+  if (!mh) return { open: true, remainingMs: 0, nextChangeAt: 0 };
+  const serverNow = Date.now() + clockSkew;
+  const crossed = mh.nextChangeAt && serverNow >= mh.nextChangeAt;
+  return {
+    open: crossed ? !mh.open : mh.open,
+    crossed,
+    remainingMs: Math.max(0, (mh.nextChangeAt || serverNow) - serverNow),
+    nextChangeAt: mh.nextChangeAt || 0,
+  };
+}
+function fmtMarketCountdown(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(totalSec / 3600), m = Math.floor(totalSec % 3600 / 60),
+    sec = totalSec % 60;
+  if (h > 0) return h + 'h ' + String(m).padStart(2, '0') + 'm';
+  if (m > 0) return m + 'm ' + String(sec).padStart(2, '0') + 's';
+  return sec + 's';
+}
+function renderMarketHours() {
+  const st = marketStatus();
+  const text = st.open
+    ? '🟢 Market open · closes 9:00 PM PT'
+    : '🌙 Market closed · opens 7:00 AM PT';
+  const count = st.nextChangeAt
+    ? (st.open ? ' · ' + fmtMarketCountdown(st.remainingMs) + ' left'
+               : ' · opens in ' + fmtMarketCountdown(st.remainingMs))
+    : '';
+  for (const id of ['market-hours-orchard', 'market-hours-shop', 'market-hours-trades']) {
+    const el = $(id);
+    if (!el) continue;
+    el.classList.toggle('closed', !st.open);
+    const html = '<span>' + text + '</span><span class="mh-count">' + count + '</span>';
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+  // Static action buttons follow market hours (dynamic ones re-render).
+  for (const id of ['trade-send', 'limit-buy-send', 'limit-sell-send']) {
+    const btn = $(id);
+    if (btn) btn.disabled = !st.open;
+  }
+  return st;
 }
 
 function ringHex(me, ringId) {
@@ -1388,6 +1536,7 @@ function render() {
 
   $('hello').innerHTML = '👋 ' + esc(me.username) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
   renderRetention(me);
+  renderMarketHours();
   renderMarket();
   renderTrades(me);
   fillRulesInfo();
@@ -1470,13 +1619,13 @@ function render() {
       <div class="emoji">${t.expired ? '💤' : t.frozen ? '🧊' : t.emoji}</div>
       <div class="name">${esc(t.name)}</div>
       <div class="meta">${t.expired ? 'no longer producing' : t.frozen ? '🧹 frozen — mopping the floor!' : t.coinsPerHour + ' coins/hr'}<br>
-        <span>📈 market ${money(t.priceCents)} ${chgHtml(t.change24hPct)}</span><br>
+        <span class="sub-num">📈 market ${money(t.priceCents)} ${chgHtml(t.change24hPct)}</span><br>
         <span class="tree-timer" data-next-fruit="${t.nextFruitAt || 0}" data-ripe="${t.ripeCoins}">${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : (t.expired ? '💤 expired' : countdown(t.nextFruitAt))}</span><br>
         <span>${lifeLeft}</span>${frozenLeft}</div>
       ${t.locked ? `<div class="meta">🔒 Locked in a pending ${t.lockedLimitOrder ? 'limit order' : 'trade'}</div>` : ''}
       <button class="small" data-collect="${t.id}" ${t.ripeCoins && !t.locked ? '' : 'disabled'}>Collect</button>
       ${promo && promo.boosterAvailable && !t.expired && !t.frozen ? `<button class="small skip" data-skip="${t.id}" style="margin-top:6px">⏩ Skip 1h — FREE</button>` : ''}
-      <button class="small ghost" data-sell="${t.id}" style="margin-top:6px" ${t.locked ? 'disabled' : ''}>Sell · get ${money(sellNet)}${feeRate > 0 ? ` (${feeRate}% fee)` : ''}</button>
+      <button class="small ghost" data-sell="${t.id}" style="margin-top:6px" ${t.locked || !marketStatus().open ? 'disabled' : ''}>${marketStatus().open ? `Sell · get ${money(sellNet)}${feeRate > 0 ? ` (${feeRate}% fee)` : ''}` : '🌙 Market closed'}</button>
     </div>`;
   }).join(''));
 
@@ -1484,8 +1633,8 @@ function render() {
     <div class="tree">
       <div class="emoji">${s.emoji}</div>
       <div class="name">${esc(s.name)}</div>
-      <div class="meta">${s.coinsPerHour.toLocaleString()} coins every hour<br>⏳ produces ${state.treeLifespanDays} days<br>📈 ${chgHtml(s.change24hPct)} 24h · base ${money(s.basePriceCents ?? s.priceCents)}</div>
-      <button data-buy="${s.id}" ${me.balanceCents < s.priceCents ? 'disabled' : ''}>Buy · ${money(s.priceCents)}</button>
+      <div class="meta">${s.coinsPerHour.toLocaleString()} coins/hr · ⏳ ${state.treeLifespanDays} days<br><span class="sub-num">📈 ${chgHtml(s.change24hPct)} 24h · base ${money(s.basePriceCents ?? s.priceCents)}</span></div>
+      <button data-buy="${s.id}" ${me.balanceCents < s.priceCents || !marketStatus().open ? 'disabled' : ''}>${marketStatus().open ? 'Buy · ' + money(s.priceCents) : '🌙 Market closed'}</button>
     </div>`).join(''));
 
   const owner = state.owner;
@@ -2360,8 +2509,11 @@ function renderMarket() {
   // 🔫 CS2 trees never show in the trading market (server already excludes
   // them; this is a belt-and-braces guard for list + ticker + charts).
   const market = ((state && state.market) || []).filter(m => !m.cs2);
-  setHtml('market-ticker', market.filter(m => m.inShop).map(m =>
-    `<span>${m.emoji} <b>${money(m.priceCents)}</b> ${chgHtml(m.change24hPct)}</span>`).join(''));
+  const mh = marketStatus();
+  setHtml('market-ticker',
+    `<span><b>${mh.open ? '🟢 OPEN' : '🌙 CLOSED · opens 7:00 AM PT'}</b></span>` +
+    market.filter(m => m.inShop).map(m =>
+      `<span>${m.emoji} <b>${money(m.priceCents)}</b> ${chgHtml(m.change24hPct)}</span>`).join(''));
   setHtml('market-list', market.length ? market.map(m => `
     <button type="button" class="market-row" data-market-species="${m.id}" aria-label="Open ${esc(m.name)} price chart">
       <span class="market-name">${m.emoji} ${esc(m.name)}${m.inShop ? '' : ' 🎁'}
@@ -2591,7 +2743,7 @@ function tradeCardHtml(me, t) {
   const actions = t.status !== 'pending' ? ''
     : incoming
       ? `<div class="trade-actions">
-           <button type="button" data-trade-accept="${t.id}">✅ Accept${t.feeCents ? ` · fee ${money(t.feeCents)}` : ''}</button>
+           <button type="button" data-trade-accept="${t.id}" ${marketStatus().open ? '' : 'disabled'}>${marketStatus().open ? '✅ Accept' + (t.feeCents ? ` · fee ${money(t.feeCents)}` : '') : '🌙 Market closed'}</button>
            <button type="button" class="ghost" data-trade-decline="${t.id}">Decline</button>
          </div>`
       : `<div class="trade-actions">
@@ -2718,12 +2870,12 @@ function updateLimitEstimates() {
   const qty = Math.min(10, Math.max(1, Math.floor(Number($('limit-buy-qty').value) || 1)));
   const limitCents = Math.round((Number($('limit-buy-price').value) || 0) * 100);
   $('limit-buy-estimate').textContent = sp
-    ? `Market now ${money(sp.priceCents)}${limitCents > 0 ? ` · escrow ${money(limitCents * qty)} held` : ''}${limitCents >= sp.priceCents && limitCents > 0 ? ' · ⚡ fills immediately' : ''}`
+    ? `Market now ${money(sp.priceCents)}${limitCents > 0 ? ` · escrow ${money(limitCents * qty)} held` : ''}${!marketStatus().open ? ' · 🌙 market closed — opens 7:00 AM PT' : limitCents >= sp.priceCents && limitCents > 0 ? ' · ⚡ fills immediately' : ''}`
     : '';
   const tree = me.trees.find(t => t.id === Number($('limit-sell-tree').value));
   const sellLimitCents = Math.round((Number($('limit-sell-price').value) || 0) * 100);
   $('limit-sell-estimate').textContent = tree
-    ? `Market now ${money(tree.priceCents)} · sell-back now ≈ ${money(Math.floor(tree.priceCents / 2))} before fee${sellLimitCents > 0 && sellLimitCents <= tree.priceCents ? ' · ⚡ fills immediately' : ''}`
+    ? `Market now ${money(tree.priceCents)} · sell-back now ≈ ${money(Math.floor(tree.priceCents / 2))} before fee${!marketStatus().open ? ' · 🌙 market closed — opens 7:00 AM PT' : sellLimitCents > 0 && sellLimitCents <= tree.priceCents ? ' · ⚡ fills immediately' : ''}`
     : 'No tradeable trees available.';
 }
 function renderLimitOrders(me) {
@@ -2774,7 +2926,7 @@ $('limit-buy-send').onclick = async () => {
     applyState(s);
     $('limit-msg').textContent = s.limitOrderMessage || '📋 Buy limit placed!';
   } catch (err) { $('limit-msg').textContent = err.message; }
-  finally { $('limit-buy-send').disabled = false; }
+  finally { $('limit-buy-send').disabled = !marketStatus().open; }
 };
 $('limit-sell-send').onclick = async () => {
   const treeId = Number($('limit-sell-tree').value);
@@ -2787,7 +2939,7 @@ $('limit-sell-send').onclick = async () => {
     applyState(s);
     $('limit-msg').textContent = s.limitOrderMessage || '📋 Sell limit placed!';
   } catch (err) { $('limit-msg').textContent = err.message; }
-  finally { $('limit-sell-send').disabled = false; }
+  finally { $('limit-sell-send').disabled = !marketStatus().open; }
 };
 document.addEventListener('click', async e => {
   const cancel = e.target.closest('[data-limit-cancel]');
@@ -2838,7 +2990,7 @@ $('trade-send').onclick = async () => {
     applyState(s);
     $('trades-msg').textContent = s.tradeMessage || '🤝 Offer sent!';
   } catch (err) { $('trades-msg').textContent = err.message; }
-  finally { $('trade-send').disabled = false; }
+  finally { $('trade-send').disabled = !marketStatus().open; }
 };
 document.addEventListener('click', async e => {
   const accept = e.target.closest('[data-trade-accept]');
@@ -3019,13 +3171,22 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.20-6';
+const APP_VERSION = '2026.12.20-7';
 const CHANGELOG = [
+  {
+    version: '2026.12.20-7',
+    title: 'Market hours + cleaner design',
+    items: [
+      '✨ <b>Cleaner design</b> — less to read, more breathing room. Rules &amp; Game info are now tap-to-expand sections, and histories tuck away until you want them.',
+      '🕐 <b>Market hours</b> — the market is open <b>7:00 AM–9:00 PM PT</b> daily. Buys, sell-backs, trades and limit orders work while open; prices freeze overnight. Collecting, cash-outs and roulettes work any time.',
+      '💵 <b>Cash-out up to $150/day</b> (was $30), plus more room to trade: 25 trades/day, 10 pending offers, 10 open limit orders.',
+    ],
+  },
   {
     version: '2026.12.20-6',
     title: 'Market fix update',
     items: [
-      '🔫 <b>Fix:</b> CS2 trees (Knife, Agents, Galil, AWP, AK-47) no longer appear in the trading market, price ticker or charts — they were made for one specific player.',
+      '🌳 <b>Fix:</b> special prize trees no longer appear in the trading market, price ticker or charts.',
     ],
   },
   {
@@ -3033,7 +3194,7 @@ const CHANGELOG = [
     title: 'Limit orders update',
     items: [
       '📋 <b>Limit orders</b> — in the 🤝 Trades tab, set a target price and the game trades for you: <b>buy limit</b> buys shop trees automatically when the market drops to your price, <b>sell limit</b> sells your tree back automatically when the market rises to your target. Close open orders anytime for a full refund.',
-      '🔫 <b>CS2 trees</b> (Knife, Agents, Galil, AWP, AK-47) are no longer in trading options — they were made for one specific player.',
+      '🌳 <b>Special prize trees</b> are no longer in trading options.',
     ],
   },
   {
@@ -3285,8 +3446,17 @@ document.addEventListener('click', async e => {
 // 1s tick: update ONLY the countdown/timer text nodes. (This used to call
 // render() every second, rebuilding every list in the DOM — that was the lag.)
 let ripeRefreshAt = 0;
+let marketRefreshAt = 0;
 function tickTimers() {
   updateCountdown();
+  if (state && state.me) {
+    const mh = renderMarketHours(); // 1s countdown on the slim bar
+    if (mh.crossed && !document.hidden && Date.now() - marketRefreshAt > 10000
+        && !tierSpinning && !azSpinning && !goldenSpinning && !cs2Spinning && !cs2PaidSpinning) {
+      marketRefreshAt = Date.now(); // open/close boundary: one fresh state
+      api('/api/state').then(applyState).catch(() => {});
+    }
+  }
   if (!state || !state.me || document.hidden) return;
   let becameRipe = false;
   document.querySelectorAll('.tree-timer').forEach(el => {

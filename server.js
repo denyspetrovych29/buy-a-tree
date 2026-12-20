@@ -86,7 +86,120 @@ const CS2_SPECIES_IDS = new Set([
   'galil-gun-tree', 'knife-tree', 'agents-tree', 'awp-tree', 'ak47-tree',
 ]);
 function isCs2Species(speciesId) { return CS2_SPECIES_IDS.has(speciesId); }
-const CS2_NOT_TRADEABLE_MSG = '🔫 CS2 trees can\'t be traded — they were made for one specific player.';
+const CS2_NOT_TRADEABLE_MSG = '🌳 Those special trees can\'t be traded — they were made for one specific player.';
+
+// ---------- 🕐 market hours (07:00–21:00 America/Los_Angeles) ----------
+// The live market opens every day at 7:00 AM PT and closes at 9:00 PM PT.
+// While CLOSED: shop buys, sell-backs, trade create/accept and limit-order
+// placement are rejected, limit orders don't fill, and prices are frozen
+// (no event moves, no mean-reversion drift for closed hours). Collecting
+// fruit, cash-outs, roulettes, streak/quests, Instagram rewards, trade
+// cancel/decline and limit-order close/cancel work around the clock.
+// All boundary math is done in America/Los_Angeles via Intl, so DST is
+// handled correctly; the client counts down from server timestamps.
+const MARKET_TIME_ZONE = 'America/Los_Angeles';
+const MARKET_OPEN_HOUR = 7;   // 7:00 AM PT
+const MARKET_CLOSE_HOUR = 21; // 9:00 PM PT
+const MARKET_CLOSED_MSG =
+  '🌙 Market closed — opens 7:00 AM PT. Collecting fruit, cash-outs and roulettes still work!';
+function marketNow() {
+  // Test hook (never set in prod): freeze the market clock at a timestamp
+  // so open/closed boundaries can be exercised deterministically.
+  const t = Number(process.env.MARKET_TEST_NOW_MS);
+  return Number.isFinite(t) && t > 0 ? t : Date.now();
+}
+const marketPtFmt = new Intl.DateTimeFormat('en-US', {
+  timeZone: MARKET_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+function ptParts(ts) {
+  const parts = Object.fromEntries(marketPtFmt.formatToParts(new Date(ts))
+    .map(x => [x.type, Number(x.value)]));
+  return parts; // {year, month, day, hour, minute, second} in PT
+}
+function ptOffsetMs(ts) {
+  const p = ptParts(ts);
+  const wallAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return wallAsUtc - Math.floor(ts / 1000) * 1000;
+}
+// UTC timestamp of a PT wall-clock time (07:00 / 21:00 are never inside a
+// DST gap/overlap, which happen at 2 AM, so this is unambiguous).
+function ptWallTimeToUtc(year, month, day, hour) {
+  const wall = Date.UTC(year, month - 1, day, hour);
+  let utc = wall - ptOffsetMs(wall);
+  utc = wall - ptOffsetMs(utc); // refine with the offset at the candidate
+  return utc;
+}
+function ptAddDays(year, month, day, delta) {
+  const d = new Date(Date.UTC(year, month - 1, day + delta));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+}
+function marketSession(year, month, day) {
+  return {
+    opensAt: ptWallTimeToUtc(year, month, day, MARKET_OPEN_HOUR),
+    closesAt: ptWallTimeToUtc(year, month, day, MARKET_CLOSE_HOUR),
+  };
+}
+function marketHoursState(at) {
+  if (at === undefined) at = marketNow();
+  const p = ptParts(at);
+  let session = marketSession(p.year, p.month, p.day);
+  let open = false;
+  if (at >= session.opensAt && at < session.closesAt) {
+    open = true;
+  } else if (at >= session.closesAt) {
+    const t = ptAddDays(p.year, p.month, p.day, 1);
+    session = marketSession(t.year, t.month, t.day); // tomorrow's session
+  } // else: before today's open — session is today's upcoming session
+  return {
+    open,
+    timeZone: MARKET_TIME_ZONE,
+    openHour: MARKET_OPEN_HOUR,
+    closeHour: MARKET_CLOSE_HOUR,
+    opensAt: session.opensAt,
+    closesAt: session.closesAt,
+    nextChangeAt: open ? session.closesAt : session.opensAt,
+  };
+}
+function isMarketOpen(at) { return marketHoursState(at).open; }
+function rejectIfMarketClosed(res) {
+  if (isMarketOpen()) return false;
+  sendJson(res, 400, { error: MARKET_CLOSED_MSG });
+  return true;
+}
+// Open-market intervals intersecting [start, end], oldest first.
+function marketOpenIntervalsBetween(start, end) {
+  const intervals = [];
+  if (!(end > start)) return intervals;
+  const p = ptParts(start);
+  let { year, month, day } = ptAddDays(p.year, p.month, p.day, -1);
+  for (let i = 0; i < 10000; i++) {
+    const session = marketSession(year, month, day);
+    if (session.opensAt >= end) break;
+    const from = Math.max(start, session.opensAt);
+    const to = Math.min(end, session.closesAt);
+    if (to > from) intervals.push([from, to]);
+    ({ year, month, day } = ptAddDays(year, month, day, 1));
+  }
+  return intervals;
+}
+function marketOpenMsBetween(start, end) {
+  return marketOpenIntervalsBetween(start, end)
+    .reduce((a, [from, to]) => a + (to - from), 0);
+}
+// Timestamp at which `openMs` of open-market time has elapsed since start
+// (closed hours don't count). Used to advance the reversion cursor without
+// losing the partial-hour remainder across a close.
+function advanceByOpenMs(start, openMs) {
+  let remaining = openMs;
+  // Search far enough ahead: worst case every day adds 14 open hours.
+  const horizon = start + (Math.ceil(openMs / (14 * HOUR)) + 2) * DAY;
+  for (const [from, to] of marketOpenIntervalsBetween(start, horizon)) {
+    if (to - from >= remaining) return from + remaining;
+    remaining -= to - from;
+  }
+  return horizon;
+}
 
 // ---------- 📈 crypto-style tree market ----------
 // Every species (shop + prize-only) has a base price (its catalog nominal)
@@ -241,7 +354,7 @@ function marketChange24hPct(speciesId) {
   const sp = speciesById[speciesId];
   const m = marketEntry(speciesId);
   if (!sp || !m) return 0;
-  const dayAgo = now() - DAY;
+  const dayAgo = marketNow() - DAY;
   let ref = null;
   for (const h of m.history) if (h.at <= dayAgo) ref = h.priceCents;
   if (ref == null) ref = m.history.length ? m.history[0].priceCents : sp.priceCents;
@@ -249,13 +362,13 @@ function marketChange24hPct(speciesId) {
   return Math.round((marketPriceCents(speciesId) - ref) / ref * 1000) / 10;
 }
 function recordMarketVolume(m, kind, count, valueCents, username) {
-  m.volume.push({ at: now(), kind, count: count || 1,
+  m.volume.push({ at: marketNow(), kind, count: count || 1,
     valueCents: Math.round(valueCents || 0),
     ...(username ? { username } : {}), priceCents: m.priceCents });
   if (m.volume.length > MARKET_VOLUME_CAP) m.volume = m.volume.slice(-MARKET_VOLUME_CAP);
 }
 function pushMarketHistory(m, meta) {
-  m.history.push({ at: now(), priceCents: m.priceCents, ...(meta || {}) });
+  m.history.push({ at: marketNow(), priceCents: m.priceCents, ...(meta || {}) });
   if (m.history.length > MARKET_HISTORY_CAP) m.history = m.history.slice(-MARKET_HISTORY_CAP);
 }
 // Move a species price by pct (capped ±5%, clamped 50–150% of base) and
@@ -264,6 +377,7 @@ function moveMarket(speciesId, pct, kind, count, valueCents, username) {
   const sp = speciesById[speciesId];
   const m = marketEntry(speciesId);
   if (!sp || !m) return 0;
+  if (!isMarketOpen()) return m.priceCents; // 🌙 prices frozen while closed
   const cappedPct = Math.max(-MARKET_MAX_MOVE_PCT, Math.min(MARKET_MAX_MOVE_PCT, pct));
   m.priceCents = clampMarketPrice(sp, m.priceCents * (1 + cappedPct / 100));
   recordMarketVolume(m, kind, count, valueCents, username);
@@ -283,11 +397,14 @@ function marketImpactPct(speciesId, valueCents) {
 }
 // Hourly mean-reversion: drift 1%/hour back toward base so prices don't
 // stick at the caps forever. Runs lazily on state reads / money events.
+// Only OPEN-market hours count: prices are frozen overnight, and there is
+// no catch-up drift jump when the market reopens.
 function applyMarketReversion() {
   ensureMarket();
-  const at = now();
-  const hours = Math.floor((at - db.market.lastReversionAt) / HOUR);
-  if (hours < 1) return false;
+  const at = marketNow();
+  if (at <= db.market.lastReversionAt) return false;
+  const hours = Math.floor(marketOpenMsBetween(db.market.lastReversionAt, at) / HOUR);
+  if (hours < 1) return false; // cursor stays: partial open hour accumulates
   const keep = Math.pow(0.99, hours); // fraction of the gap that remains
   let changed = false;
   for (const sp of ALL_SPECIES) {
@@ -299,12 +416,12 @@ function applyMarketReversion() {
       changed = true;
     }
   }
-  db.market.lastReversionAt += hours * HOUR;
+  db.market.lastReversionAt = advanceByOpenMs(db.market.lastReversionAt, hours * HOUR);
   return true;
 }
 function marketState() {
   ensureMarket();
-  const dayAgo = now() - DAY;
+  const dayAgo = marketNow() - DAY;
   // 🔫 CS2 species are never exposed in the trading market (owner too —
   // identical view). Internal tracking in db.market continues untouched
   // so sell-back value still follows the live price.
@@ -879,7 +996,7 @@ function freshDb() {
     // Owner Vault: commission splits into payout pool (funds player
     // cash-outs/sell-backs) and protected owner profit. Owner-only data.
     vault: { payoutPoolCents: 0, profitCents: 0, splitPct: 50, totalPaidOutCents: 0, totalCommissionCents: 0, seedFundingCents: 0 },
-    settings: { dailyCashoutCapCents: 3000, treeLifespanDays: 7, revenueToPoolPct: 40 },
+    settings: { dailyCashoutCapCents: 15000, treeLifespanDays: 7, revenueToPoolPct: 40 },
     nextTreeId: 1,
     grants: {},       // one-time grant key -> timestamp applied (idempotency flags)
     messages: [],     // player questions/concerns for the owner {id, username, text, at, read}
@@ -915,7 +1032,7 @@ function normalizeState() {
     if (typeof db.vault[k] !== 'number' || db.vault[k] < 0) { db.vault[k] = 0; changed = true; }
   if (typeof db.vault.splitPct !== 'number' || db.vault.splitPct < 0 || db.vault.splitPct > 100) { db.vault.splitPct = 50; changed = true; }
   if (!db.settings || typeof db.settings !== 'object') { db.settings = freshDb().settings; changed = true; }
-  if (typeof db.settings.dailyCashoutCapCents !== 'number' || db.settings.dailyCashoutCapCents < 0) { db.settings.dailyCashoutCapCents = 3000; changed = true; }
+  if (typeof db.settings.dailyCashoutCapCents !== 'number' || db.settings.dailyCashoutCapCents < 0) { db.settings.dailyCashoutCapCents = 15000; changed = true; }
   if (typeof db.settings.revenueToPoolPct !== 'number' || db.settings.revenueToPoolPct < 0 || db.settings.revenueToPoolPct > 100) { db.settings.revenueToPoolPct = 40; changed = true; }
   if (typeof db.settings.treeLifespanDays !== 'number' || db.settings.treeLifespanDays <= 0) { db.settings.treeLifespanDays = 7; changed = true; }
   // Economy v2 one-time migration (2026-12-20): commission split 70→50 and
@@ -928,6 +1045,16 @@ function normalizeState() {
     db.economyV2At = now();
     changed = true;
     console.log('economy v2: split/cap defaults migrated, revenue-to-pool 40%');
+  }
+  // One-time migration (2026-12-20): daily cash-out cap $30→$150 with the
+  // market-hours update, but ONLY if still at the old $30 default — an
+  // owner-customized cap is kept, and the flag stops it re-applying if the
+  // owner later sets $30 on purpose. Still owner-adjustable in the Vault.
+  if (!db.cashoutCap150At) {
+    if (db.settings.dailyCashoutCapCents === 3000) db.settings.dailyCashoutCapCents = 15000;
+    db.cashoutCap150At = now();
+    changed = true;
+    console.log('cash-out cap: $30→$150 default migrated (custom values kept)');
   }
   // One-time migration: pending commission moves into the vault by split.
   if (db.commission.pendingCents > 0) {
@@ -1441,8 +1568,8 @@ const TRADE_FEE_PCT = 5;
 const TRADE_EXPIRY_MS = Number(process.env.TRADE_EXPIRY_MS) > 0
   ? Number(process.env.TRADE_EXPIRY_MS) : 48 * HOUR; // test hook, never set in prod
 const TRADE_MIN_ACCOUNT_AGE_MS = 24 * HOUR;
-const TRADE_MAX_PENDING_OUT = 5;
-const TRADE_MAX_COMPLETED_PER_DAY = 10;
+const TRADE_MAX_PENDING_OUT = 10;
+const TRADE_MAX_COMPLETED_PER_DAY = 25;
 const TRADE_MESSAGE_MAX = 200;
 function ensureTrades() {
   if (!Array.isArray(db.trades)) db.trades = [];
@@ -1599,11 +1726,11 @@ function sideIsEmpty(side) {
 //    and drain the pool — half-market keeps the economy identical to a
 //    manual sell-back, just automated at your target price.
 // Orders are checked on every price-moving event (buy/sell/trade fill
-// all return through publicState) and on every state read. Max 5 open
+// all return through publicState) and on every state read. Max 10 open
 // per player, 24h account rule, 7-day expiry with full refund/unlock.
 // Owner orders allowed: no commission, fills never move prices.
 // 🔫 CS2 species can never be in a limit order (buy or sell).
-const LIMIT_MAX_OPEN = 5;
+const LIMIT_MAX_OPEN = 10;
 const LIMIT_MAX_QTY = 10;
 const LIMIT_ORDER_EXPIRY_MS = Number(process.env.LIMIT_ORDER_EXPIRY_MS) > 0
   ? Number(process.env.LIMIT_ORDER_EXPIRY_MS) : 7 * DAY; // test hook, never set in prod
@@ -1701,6 +1828,7 @@ function fillSellLimit(order, user) {
 function processLimitOrders() {
   ensureLimitOrders();
   let changed = expireLimitOrders();
+  if (!isMarketOpen()) return changed; // 🌙 no fills while closed; fill at open
   const blockedSell = new Set();
   for (let guard = 0; guard < 100; guard++) {
     const order = db.limitOrders
@@ -1788,6 +1916,7 @@ function publicState(sess) {
       change24hPct: marketChange24hPct(sp.id),
     })),
     market: marketState(),
+    marketHours: marketHoursState(), // 🕐 open/closed + next change (PT)
     commissionRatePercent: db.commission.ratePercent,
     treeLifespanDays: db.settings.treeLifespanDays,
     dailyCashoutCapCents: db.settings.dailyCashoutCapCents,
@@ -2029,6 +2158,7 @@ const routes = {
     const { species } = await readBody(req);
     const sp = CATALOG.find(s => s.id === species);
     if (!sp) return sendJson(res, 400, { error: 'Unknown tree.' });
+    if (rejectIfMarketClosed(res)) return; // 🌙 no shop buys while closed
     const u = sess.user;
     applyMarketReversion();
     const priceCents = marketPriceCents(sp.id); // 📈 live market price
@@ -2125,6 +2255,7 @@ const routes = {
     if (idx < 0) return sendJson(res, 404, { error: 'Tree not found.' });
     const tree = u.trees[idx];
     if (treeLocked(tree)) return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade or limit order — cancel it first.' });
+    if (rejectIfMarketClosed(res)) return; // 🌙 no sell-backs while closed
     const sp = speciesById[tree.species];
     applyMarketReversion();
     const refundCents = Math.floor(marketPriceCents(tree.species) / 2); // half live market
@@ -2489,6 +2620,7 @@ const routes = {
     if (!tradeAgeOk(u))
       return sendJson(res, 400, { error: '🤝 Trading unlocks 24 hours after you join — hang tight! 🌱' });
     const body = await readBody(req);
+    if (rejectIfMarketClosed(res)) return; // 🌙 no new trade offers while closed
     const toKey = typeof body.to === 'string' ? body.to.trim().toLowerCase() : '';
     const receiver = db.users[toKey];
     if (!receiver) return sendJson(res, 404, { error: 'Player not found.' });
@@ -2553,6 +2685,7 @@ const routes = {
     if (!tradeAgeOk(u))
       return sendJson(res, 400, { error: '🤝 Trading unlocks 24 hours after you join — hang tight! 🌱' });
     const { id } = await readBody(req);
+    if (rejectIfMarketClosed(res)) return; // 🌙 can't accept while closed (decline/cancel still work)
     ensureTrades();
     const trade = db.trades.find(t => t.id === id);
     if (!trade) return sendJson(res, 404, { error: 'Trade not found.' });
@@ -2566,7 +2699,7 @@ const routes = {
       resolveTrade(trade, 'cancelled'); // full escrow refund/unlock
       await save();
       const state = publicState(sess);
-      state.tradeMessage = '🔫 Trade cancelled — CS2 trees can no longer be traded. Everything was returned.';
+      state.tradeMessage = '🌳 Trade cancelled — those special trees can no longer be traded. Everything was returned.';
       return sendJson(res, 200, state);
     }
     const sender = db.users[trade.fromKey];
@@ -2748,6 +2881,7 @@ const routes = {
     if (!tradeAgeOk(u))
       return sendJson(res, 400, { error: '📋 Limit orders unlock 24 hours after you join — hang tight! 🌱' });
     const body = await readBody(req);
+    if (rejectIfMarketClosed(res)) return; // 🌙 no limit-order placement while closed
     ensureLimitOrders();
     processLimitOrders();
     const openCount = db.limitOrders
