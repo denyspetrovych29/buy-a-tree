@@ -33,6 +33,30 @@ const CATALOG = [
 ];
 const speciesById = Object.fromEntries(CATALOG.map(s => [s.id, s]));
 
+// Targeted promo for one player: visit the owner's Instagram, unlock a
+// one-time 1-hour waiting-time skip for any one tree. Eligibility, click,
+// and use are all enforced server-side; flags persist on the user record.
+const PROMO = {
+  username: 'Apryidun',
+  instagramHandle: '@den4.pt',
+  instagramUrl: 'https://www.instagram.com/den4.pt',
+};
+function promoEligible(user) {
+  return !user.isOwner && user.username
+    && user.username.toLowerCase() === PROMO.username.toLowerCase();
+}
+function promoState(user) {
+  if (!promoEligible(user)) return null;
+  const p = user.instagramPromo || {};
+  return {
+    instagramHandle: PROMO.instagramHandle,
+    instagramUrl: PROMO.instagramUrl,
+    adClicked: !!p.adClickedAt,
+    boosterAvailable: !!p.adClickedAt && !p.skipUsedAt,
+    used: !!p.skipUsedAt,
+  };
+}
+
 // ---------- persistence ----------
 function freshDb() {
   return {
@@ -214,6 +238,7 @@ function publicState(sess) {
     coins: u.coins,
     joinedAt: u.joinedAt,
     trees: u.trees.map(t => treeView(t, at)),
+    promo: promoState(u),
     serverNow: at,
   };
   if (u.isOwner) {
@@ -377,6 +402,39 @@ const routes = {
     state.soldCents = refundCents - commissionCents; // net amount the player received
     state.sellRefundCents = refundCents;
     state.sellCommissionCents = commissionCents;
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/promo/instagram-click': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    if (!promoEligible(sess.user)) return sendJson(res, 403, { error: 'This offer is not available for your account.' });
+    const p = sess.user.instagramPromo || (sess.user.instagramPromo = {});
+    if (p.skipUsedAt) return sendJson(res, 400, { error: 'This one-time offer has already been used.' });
+    if (!p.adClickedAt) p.adClickedAt = now();
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
+  'POST /api/promo/skip': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    if (!promoEligible(sess.user)) return sendJson(res, 403, { error: 'This offer is not available for your account.' });
+    const p = sess.user.instagramPromo || {};
+    if (!p.adClickedAt) return sendJson(res, 400, { error: 'Visit the Instagram page first to unlock your skip.' });
+    if (p.skipUsedAt) return sendJson(res, 400, { error: 'Your one-time skip has already been used.' });
+    const { treeId } = await readBody(req);
+    const tree = sess.user.trees.find(t => t.id === treeId);
+    if (!tree) return sendJson(res, 404, { error: 'Tree not found.' });
+    // Advance this tree by one hour of growth: shifting its timestamps back
+    // makes exactly one extra hour of fruit ripe under the existing math.
+    tree.lastCollectAt -= HOUR;
+    if (tree.plantedAt) tree.plantedAt -= HOUR;
+    sess.user.instagramPromo.skipUsedAt = now();
+    sess.user.instagramPromo.skipTreeId = tree.id;
+    await save();
+    const state = publicState(sess);
+    state.skippedTreeId = tree.id;
     sendJson(res, 200, state);
   },
 

@@ -20,6 +20,18 @@
     border-radius: 16px; padding: 18px; margin: 14px 0;
   }
   .card.owner { border-color: #e8b93c; }
+  .card.promo {
+    border: 2px solid #e1306c;
+    background: linear-gradient(135deg, rgba(240,148,51,.22), rgba(225,48,108,.22), rgba(88,81,219,.22));
+    text-align: center;
+  }
+  .card.promo h2 { font-size: 1.35rem; }
+  .card.promo .promo-btn {
+    display: inline-block; text-decoration: none; border-radius: 10px;
+    padding: 13px 22px; font-size: 1.05rem; font-weight: 700; color: #fff;
+    background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+  }
+  button.skip { background: #e1306c; color: #fff; }
   h2 { font-size: 1.25rem; margin-bottom: 12px; }
   label { display: block; font-size: .85rem; color: #a8d8b9; margin: 10px 0 4px; }
   input {
@@ -114,6 +126,14 @@
       </div>
       <p class="muted hidden" id="fee-note" style="margin-top:8px"></p>
       <p class="msg" id="game-msg"></p>
+    </section>
+
+    <!-- Targeted Instagram promo (only the eligible player ever sees this) -->
+    <section id="promo" class="card promo hidden">
+      <h2 id="promo-title">📸 Follow @den4.pt on Instagram</h2>
+      <p id="promo-text" style="margin-bottom:14px">Get a <b>FREE 1-hour skip</b> for any tree! ⏩ One time only — just for you.</p>
+      <a id="promo-visit" class="promo-btn" href="https://www.instagram.com/den4.pt" target="_blank" rel="noopener">📸 Visit Instagram</a>
+      <p class="muted hidden" id="promo-booster" style="margin-top:10px">⏩ Booster unlocked! Tap <b>Skip 1h</b> on any tree below to make 1 hour of fruit ripe instantly.</p>
     </section>
 
     <section class="card">
@@ -212,6 +232,21 @@ function render() {
   if (feeRate > 0) $('fee-note').textContent =
     `💵 Cash-outs and tree sales include a ${feeRate}% owner commission — you receive the rest.`;
 
+  const promo = me.promo;
+  const showPromo = !!promo && !promo.used;
+  $('promo').classList.toggle('hidden', !showPromo);
+  if (showPromo) {
+    $('promo-title').textContent = promo.boosterAvailable
+      ? '⏩ Your FREE 1-hour skip is ready!'
+      : `📸 Follow ${promo.instagramHandle} on Instagram`;
+    $('promo-text').innerHTML = promo.boosterAvailable
+      ? 'Thanks for visiting! Pick any tree below and skip <b>1 hour</b> of waiting. One time only.'
+      : 'Get a <b>FREE 1-hour skip</b> for any tree! ⏩ One time only — just for you.';
+    $('promo-visit').href = promo.instagramUrl;
+    $('promo-visit').classList.toggle('hidden', promo.boosterAvailable);
+    $('promo-booster').classList.toggle('hidden', !promo.boosterAvailable);
+  }
+
   $('orchard-empty').classList.toggle('hidden', me.trees.length > 0);
   $('orchard').innerHTML = me.trees.map(t => {
     const sellNet = t.sellCents - Math.round(t.sellCents * feeRate / 100);
@@ -222,6 +257,7 @@ function render() {
       <div class="meta">${t.coinsPerHour} coins/hr<br>
         ${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : countdown(t.nextFruitAt)}</div>
       <button class="small" data-collect="${t.id}" ${t.ripeCoins ? '' : 'disabled'}>Collect</button>
+      ${promo && promo.boosterAvailable ? `<button class="small skip" data-skip="${t.id}" style="margin-top:6px">⏩ Skip 1h — FREE</button>` : ''}
       <button class="small ghost" data-sell="${t.id}" style="margin-top:6px">Sell · get ${money(sellNet)}${feeRate > 0 ? ` (${feeRate}% fee)` : ''}</button>
     </div>`;
   }).join('');
@@ -303,15 +339,26 @@ $('rate-save').onclick = async () => {
   catch (err) { $('game-msg').textContent = err.message; }
 };
 
+$('promo-visit').addEventListener('click', async () => {
+  // The link itself opens Instagram in a new tab; this tells the server the
+  // ad was clicked, which unlocks the one-time skip booster.
+  try { applyState(await api('/api/promo/instagram-click', {}), '⏩ Booster unlocked! Pick a tree and tap Skip 1h.'); }
+  catch (err) { $('game-msg').textContent = err.message; }
+});
+
 document.addEventListener('click', async e => {
   const buy = e.target.closest('[data-buy]');
   const collect = e.target.closest('[data-collect]');
   const sell = e.target.closest('[data-sell]');
+  const skip = e.target.closest('[data-skip]');
   try {
     if (buy) applyState(await api('/api/buy', { species: buy.dataset.buy }), 'Tree planted 🌱 First fruit in 1 hour.');
     else if (collect) {
       const s = await api('/api/collect', { treeId: Number(collect.dataset.collect) });
       applyState(s, `Collected ${s.collectedCoins.toLocaleString()} coins 🪙`);
+    } else if (skip) {
+      applyState(await api('/api/promo/skip', { treeId: Number(skip.dataset.skip) }),
+        '⏩ Skipped 1 hour! Fruit is ripe — collect it 🧺');
     } else if (sell) {
       const s = await api('/api/sell', { treeId: Number(sell.dataset.sell) });
       applyState(s, `Tree sold for ${money(s.sellRefundCents)} — you received ${money(s.soldCents)}` +
