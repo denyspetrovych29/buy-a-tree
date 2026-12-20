@@ -250,6 +250,31 @@
   }
   .tab-panel.hidden { display: none; }
   .tab-panel:not(.hidden){animation:panelIn .26s ease both}
+  /* owner sub-tabs: Overview | Ledger | Messages */
+  .owner-subtabs {
+    display: flex; gap: 8px; margin: 16px 0 4px;
+  }
+  .owner-subtabs button {
+    flex: 1; position: relative; padding: 10px 4px; border-radius: 999px;
+    font-size: .95rem; white-space: nowrap; box-shadow: none;
+    background: rgba(255,255,255,.06); color: #d7e8cf;
+    border: 2px solid rgba(163,230,53,.22);
+  }
+  .owner-subtabs button.active {
+    background: linear-gradient(135deg,#d9f99d,var(--lime) 50%,var(--lime2));
+    color: #0a1a05; border-color: var(--lime); box-shadow: var(--glow);
+  }
+  .subtab-badge {
+    display: inline-block; min-width: 20px; padding: 1px 6px; margin-left: 5px;
+    border-radius: 999px; vertical-align: middle;
+    background: linear-gradient(135deg,#fde68a,var(--gold)); color: #3a2a00;
+    font-size: .72rem; font-weight: 800; line-height: 1.35;
+    box-shadow: 0 0 10px rgba(251,191,36,.55);
+  }
+  .subtab-badge.hidden { display: none; }
+  .owner-subpanel.hidden { display: none; }
+  .owner-subpanel:not(.hidden){animation:panelIn .26s ease both}
+  .table-scroll { overflow-x: auto; }
   #menu-btn {
     position: fixed; right: 14px; top: 14px; z-index: 60;
     width: 52px; height: 52px; border-radius: 50%; font-size: 1.35rem;
@@ -465,35 +490,52 @@
     <section id="owner" class="card owner hidden">
       <h2>👑 Owner dashboard</h2>
       <p class="muted">You earn <span id="owner-rate-label">10</span>% commission on tree purchases, coin cash-outs, and tree sell-backs — automatically.</p>
-      <p class="lbl muted" style="margin-top:12px">PENDING COMMISSION</p>
-      <p class="pending" id="pending">$0</p>
-      <div class="row" style="margin-top:10px">
-        <button id="grab" class="gold" type="button">Grab commission</button>
+
+      <nav class="owner-subtabs" id="owner-subtabs" aria-label="Owner dashboard sections">
+        <button type="button" data-owner-tab="overview">📊 Overview</button>
+        <button type="button" data-owner-tab="ledger">📒 Ledger</button>
+        <button type="button" data-owner-tab="messages">📬 Messages<span class="subtab-badge hidden" id="messages-unread-tab"></span></button>
+      </nav>
+
+      <div class="owner-subpanel" id="owner-panel-overview">
+        <p class="lbl muted" style="margin-top:12px">PENDING COMMISSION</p>
+        <p class="pending" id="pending">$0</p>
+        <div class="row" style="margin-top:10px">
+          <button id="grab" class="gold" type="button">Grab commission</button>
+        </div>
+        <p class="muted" id="owner-stats" style="margin-top:12px"></p>
+
+        <h2 style="margin-top:20px">Players</h2>
+        <div class="table-scroll">
+        <table><thead><tr><th>Username</th><th>Balance</th><th>Coins</th><th>Trees</th><th>Joined</th></tr></thead>
+        <tbody id="players"></tbody></table>
+        </div>
+
+        <h2 style="margin-top:20px">Commission by player</h2>
+        <table><thead><tr><th>Username</th><th>Events</th><th>Commission</th></tr></thead>
+        <tbody id="by-player"></tbody></table>
+        <p class="muted hidden" id="by-player-empty">No commission yet.</p>
+
+        <h2 style="margin-top:20px">Commission rate</h2>
+        <div class="row">
+          <input id="rate-input" type="number" min="0" max="50" step="1">
+          <button id="rate-save" class="ghost" type="button">Save rate %</button>
+        </div>
       </div>
-      <p class="muted" id="owner-stats" style="margin-top:12px"></p>
 
-      <h2 style="margin-top:20px">Players</h2>
-      <table><thead><tr><th>Username</th><th>Balance</th><th>Coins</th><th>Trees</th><th>Joined</th></tr></thead>
-      <tbody id="players"></tbody></table>
+      <div class="owner-subpanel hidden" id="owner-panel-ledger">
+        <h2 style="margin-top:16px">📒 Commission ledger</h2>
+        <div class="table-scroll">
+        <table><thead><tr><th>When</th><th>Player</th><th>Type</th><th>Detail</th><th>Amount</th><th>Your cut</th></tr></thead>
+        <tbody id="ledger"></tbody></table>
+        </div>
+        <p class="muted hidden" id="ledger-empty">Nothing here yet — it fills in automatically when players buy trees, cash out, or sell trees back.</p>
+      </div>
 
-      <h2 style="margin-top:20px">Commission by player</h2>
-      <table><thead><tr><th>Username</th><th>Events</th><th>Commission</th></tr></thead>
-      <tbody id="by-player"></tbody></table>
-      <p class="muted hidden" id="by-player-empty">No commission yet.</p>
-
-      <h2 style="margin-top:20px">Commission ledger</h2>
-      <table><thead><tr><th>When</th><th>Player</th><th>Type</th><th>Detail</th><th>Amount</th><th>Your cut</th></tr></thead>
-      <tbody id="ledger"></tbody></table>
-      <p class="muted hidden" id="ledger-empty">Nothing here yet — it fills in automatically when players buy trees, cash out, or sell trees back.</p>
-
-      <h2 style="margin-top:20px">📬 Messages <span class="badge hidden" id="messages-unread"></span></h2>
-      <div id="messages"></div>
-      <p class="muted hidden" id="messages-empty">No player messages yet.</p>
-
-      <h2 style="margin-top:20px">Commission rate</h2>
-      <div class="row">
-        <input id="rate-input" type="number" min="0" max="50" step="1">
-        <button id="rate-save" class="ghost" type="button">Save rate %</button>
+      <div class="owner-subpanel hidden" id="owner-panel-messages">
+        <h2 style="margin-top:16px">📬 Messages <span class="badge hidden" id="messages-unread"></span></h2>
+        <div id="messages"></div>
+        <p class="muted hidden" id="messages-empty">No player messages yet.</p>
       </div>
     </section>
     </div>
@@ -667,6 +709,9 @@ function render() {
     const unread = owner.unreadMessages || 0;
     $('messages-unread').classList.toggle('hidden', unread === 0);
     $('messages-unread').textContent = unread ? unread + ' new' : '';
+    // Badge on the Messages sub-tab too, so unread is visible from any sub-tab.
+    $('messages-unread-tab').classList.toggle('hidden', unread === 0);
+    $('messages-unread-tab').textContent = unread ? String(unread) : '';
     setHtml('messages', msgs.map(m => `
       <div class="msg-item ${m.read ? '' : 'unread'}">
         <div class="msg-head">
@@ -976,6 +1021,25 @@ function showTab(name) {
 document.querySelectorAll('#game-tabs [data-tab]').forEach(b =>
   b.addEventListener('click', () => showTab(b.dataset.tab)));
 showTab(activeTab);
+
+// ---------- owner sub-tabs: Overview | Ledger | Messages ----------
+let activeOwnerTab = localStorage.getItem('bat-owner-tab') || 'overview';
+if (!['overview', 'ledger', 'messages'].includes(activeOwnerTab)) activeOwnerTab = 'overview';
+function showOwnerTab(name) {
+  activeOwnerTab = name;
+  localStorage.setItem('bat-owner-tab', name);
+  for (const t of ['overview', 'ledger', 'messages']) {
+    $('owner-panel-' + t).classList.toggle('hidden', t !== name);
+  }
+  document.querySelectorAll('#owner-subtabs [data-owner-tab]').forEach(b => {
+    const isActive = b.dataset.ownerTab === name;
+    b.classList.toggle('active', isActive);
+    b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+}
+document.querySelectorAll('#owner-subtabs [data-owner-tab]').forEach(b =>
+  b.addEventListener('click', () => showOwnerTab(b.dataset.ownerTab)));
+showOwnerTab(activeOwnerTab);
 
 // ---------- menu: rules, game info, questions/concerns ----------
 function openMenu() {
