@@ -782,13 +782,16 @@
 
       <div class="owner-subpanel hidden" id="owner-panel-vault">
         <h2 style="margin-top:16px">🏦 Owner Vault</h2>
-        <p class="muted">Players fund players: <b id="vault-revenue-label">40</b>% of every tree purchase &amp; roulette spin flows into the payout pool, and commission splits <b id="vault-split-label">50</b>% to the pool / the rest to your protected profit. Per $1,000 players spend: pool +$450, your profit +$50 (plus cash-out/sell-back fees). Players can never touch your profit, payouts pause if the pool runs dry — you never put money in, and your profit never goes negative.</p>
+        <p class="muted">Players fund players: <b id="vault-revenue-label">40</b>% of every tree purchase &amp; roulette spin flows into the payout pool, and commission splits <b id="vault-split-label">50</b>% to the pool / the rest to your protected profit. Per $1,000 players spend: pool +$450, your profit +$50 (plus cash-out/sell-back fees). Players can never touch your profit, payouts pause if the pool runs dry, and your profit never goes negative.</p>
         <div class="vault-grid">
           <div class="box"><div class="big" id="vault-pool">$0</div><div class="lbl">🏦 Payout pool</div></div>
           <div class="box gold-box"><div class="big" id="vault-profit">$0</div><div class="lbl">👑 My profit</div></div>
           <div class="box"><div class="big" id="vault-paidout">$0</div><div class="lbl">💸 Total paid out</div></div>
           <div class="box"><div class="big" id="vault-commission">$0</div><div class="lbl">Commission earned</div></div>
+          <div class="box"><div class="big" id="vault-owner-balance">$0</div><div class="lbl">👑 My balance</div></div>
+          <div class="box"><div class="big" id="vault-seed-total">$0</div><div class="lbl">🌱 Seed funding</div></div>
         </div>
+        <p class="muted" id="vault-seed-note">🌱 Seed money: $20,000 float seeded into the payout pool so early players can cash out smoothly until the game is active and revenue keeps the pool filled on its own.</p>
 
         <h2 style="margin-top:20px">Move money</h2>
         <div class="row">
@@ -797,6 +800,12 @@
         <div class="row" style="margin-top:8px">
           <button id="vault-pool-to-profit" class="gold" type="button">Pool → My profit</button>
           <button id="vault-profit-to-pool" class="ghost" type="button">My profit → Pool</button>
+          <button id="vault-profit-to-balance" class="ghost" type="button">My profit → My balance</button>
+        </div>
+        <label for="vault-seed-amount" style="margin-top:14px">Seed from my balance (leave blank = all of it)</label>
+        <div class="row">
+          <input id="vault-seed-amount" type="number" min="0" step="1" placeholder="All my balance">
+          <button id="vault-balance-to-pool" class="gold" type="button">Move my balance → Pool</button>
         </div>
 
         <h2 style="margin-top:20px">Vault settings</h2>
@@ -1119,6 +1128,8 @@ function render() {
     $('vault-profit').textContent = money(vault.profitCents);
     $('vault-paidout').textContent = money(vault.totalPaidOutCents);
     $('vault-commission').textContent = money(vault.totalCommissionCents);
+    $('vault-owner-balance').textContent = money(vault.ownerBalanceCents ?? me.balanceCents ?? 0);
+    $('vault-seed-total').textContent = money(vault.seedFundingCents || 0);
     $('vault-split-label').textContent = vault.splitPct;
     $('vault-revenue-label').textContent = vault.revenueToPoolPct ?? 40;
     const payouts = vault.recentPayouts || [];
@@ -1141,7 +1152,7 @@ function render() {
     setHtml('by-player', owner.byPlayer.map(p => `<tr>
       <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
-    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding' };
+    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding' };
     setHtml('ledger', owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
@@ -1791,14 +1802,33 @@ $('goto-vault').onclick = () => showOwnerTab('vault');
 async function vaultMove(direction) {
   const amountCents = Math.round(Number($('vault-move-amount').value) * 100);
   if (!amountCents || amountCents <= 0) { $('game-msg').textContent = 'Enter an amount to move.'; return; }
+  const doneMsg = {
+    'pool-to-profit': `Moved ${money(amountCents)} to your profit 👑`,
+    'profit-to-pool': `Moved ${money(amountCents)} to the payout pool 🏦`,
+    'profit-to-balance': `Moved ${money(amountCents)} to your balance 👑`,
+  }[direction];
   try {
-    applyState(await api('/api/owner/vault/move', { direction, amountCents }),
-      direction === 'pool-to-profit' ? `Moved ${money(amountCents)} to your profit 👑` : `Moved ${money(amountCents)} to the payout pool 🏦`);
+    applyState(await api('/api/owner/vault/move', { direction, amountCents }), doneMsg);
     $('vault-move-amount').value = '';
   } catch (err) { $('game-msg').textContent = err.message; }
 }
 $('vault-pool-to-profit').onclick = () => vaultMove('pool-to-profit');
 $('vault-profit-to-pool').onclick = () => vaultMove('profit-to-pool');
+$('vault-profit-to-balance').onclick = () => vaultMove('profit-to-balance');
+$('vault-balance-to-pool').onclick = async () => {
+  const raw = $('vault-seed-amount').value.trim();
+  const payload = { direction: 'balance-to-pool' };
+  if (raw !== '') {
+    const amountCents = Math.round(Number(raw) * 100);
+    if (!amountCents || amountCents <= 0) { $('game-msg').textContent = 'Enter an amount above $0, or leave blank for all of it.'; return; }
+    payload.amountCents = amountCents;
+  } // blank = server moves the entire balance
+  try {
+    applyState(await api('/api/owner/vault/move', payload),
+      'Seeded the payout pool from your balance 🌱🏦');
+    $('vault-seed-amount').value = '';
+  } catch (err) { $('game-msg').textContent = err.message; }
+};
 $('vault-split-save').onclick = async () => {
   try { applyState(await api('/api/owner/vault/settings', { splitPct: Number($('vault-split-input').value) }), 'Vault split updated 🏦'); }
   catch (err) { $('game-msg').textContent = err.message; }

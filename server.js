@@ -437,7 +437,7 @@ function freshDb() {
     commission: { ratePercent: 10, pendingCents: 0, collectedCents: 0, ledger: [] },
     // Owner Vault: commission splits into payout pool (funds player
     // cash-outs/sell-backs) and protected owner profit. Owner-only data.
-    vault: { payoutPoolCents: 0, profitCents: 0, splitPct: 50, totalPaidOutCents: 0, totalCommissionCents: 0 },
+    vault: { payoutPoolCents: 0, profitCents: 0, splitPct: 50, totalPaidOutCents: 0, totalCommissionCents: 0, seedFundingCents: 0 },
     settings: { dailyCashoutCapCents: 3000, treeLifespanDays: 7, revenueToPoolPct: 40 },
     nextTreeId: 1,
     grants: {},       // one-time grant key -> timestamp applied (idempotency flags)
@@ -465,7 +465,7 @@ function normalizeState() {
   if (typeof db.commission.pendingCents !== 'number') { db.commission.pendingCents = 0; changed = true; }
   if (typeof db.commission.collectedCents !== 'number') { db.commission.collectedCents = 0; changed = true; }
   if (!db.vault || typeof db.vault !== 'object') { db.vault = freshDb().vault; changed = true; }
-  for (const k of ['payoutPoolCents','profitCents','totalPaidOutCents','totalCommissionCents'])
+  for (const k of ['payoutPoolCents','profitCents','totalPaidOutCents','totalCommissionCents','seedFundingCents'])
     if (typeof db.vault[k] !== 'number' || db.vault[k] < 0) { db.vault[k] = 0; changed = true; }
   if (typeof db.vault.splitPct !== 'number' || db.vault.splitPct < 0 || db.vault.splitPct > 100) { db.vault.splitPct = 50; changed = true; }
   if (!db.settings || typeof db.settings !== 'object') { db.settings = freshDb().settings; changed = true; }
@@ -660,6 +660,38 @@ async function applyOneTimeGrants() {
     console.log(`grant: ${grant.username} +$${(grant.amountCents / 100).toLocaleString('en-US')}`);
   }
   if (changed) await save(); // persist balance + flag before serving traffic
+}
+
+// Owner-approved seed funding (2026-12-20): seed the payout pool with
+// $20,000 once, so early players can cash out smoothly until purchase/spin
+// revenue keeps the pool filled on its own. Deducted from the owner's
+// account balance only up to what's available (never drives it negative);
+// any remainder is seeded fake-money float. Flagged in db.grants and never
+// re-run — future owner earnings stay in the owner's balance. If no owner
+// account exists yet, leave the flag unset so it applies at a future startup.
+const OWNER_SEED_KEY = 'owner-balance-seed-2026-12-20';
+const OWNER_SEED_CENTS = 2000000; // $20,000
+async function applyOwnerSeedFunding() {
+  if (!db.grants || typeof db.grants !== 'object') db.grants = {};
+  if (db.grants[OWNER_SEED_KEY]) return; // already seeded — never seed twice
+  const owner = Object.values(db.users).find(u => u.isOwner);
+  if (!owner) {
+    console.log('owner seed funding pending: no owner account yet');
+    return;
+  }
+  const availableCents = Math.max(0, Math.floor(owner.balanceCents || 0));
+  const deductedCents = Math.min(availableCents, OWNER_SEED_CENTS);
+  owner.balanceCents = availableCents - deductedCents;
+  db.vault.payoutPoolCents += OWNER_SEED_CENTS;
+  db.vault.seedFundingCents = (db.vault.seedFundingCents || 0) + OWNER_SEED_CENTS;
+  db.commission.ledger.push({
+    username: owner.username, type: 'seed-funding',
+    tree: 'Seed money → Payout pool ($20,000 float)',
+    amountCents: OWNER_SEED_CENTS, commissionCents: 0, at: Date.now(),
+  });
+  db.grants[OWNER_SEED_KEY] = Date.now();
+  await save(); // persist transfer + flag before serving traffic
+  console.log(`owner seed funding: $20,000 → payout pool ($${(deductedCents / 100).toFixed(2)} from owner balance)`);
 }
 
 // ---------- helpers ----------
@@ -903,6 +935,9 @@ function publicState(sess) {
         dailyCashoutCapCents: db.settings.dailyCashoutCapCents,
         treeLifespanDays: db.settings.treeLifespanDays,
         revenueToPoolPct: db.settings.revenueToPoolPct,
+        ownerBalanceCents: u.balanceCents,
+        seedFundingCents: db.vault.seedFundingCents || 0,
+        seedAppliedAt: (db.grants && db.grants[OWNER_SEED_KEY]) || null,
         recentPayouts: db.commission.ledger.filter(e => e.type === 'payout').slice(-20).reverse(),
       },
       messages: (Array.isArray(db.messages) ? db.messages : []).slice(-200).reverse(),
@@ -1457,25 +1492,49 @@ const routes = {
   'POST /api/owner/vault/move': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
-    const { direction, amountCents } = await readBody(req);
-    if (!['pool-to-profit', 'profit-to-pool'].includes(direction))
+    const body = await readBody(req);
+    const { direction } = body;
+    if (!['pool-to-profit', 'profit-to-pool', 'balance-to-pool', 'profit-to-balance'].includes(direction))
       return sendJson(res, 400, { error: 'Unknown move direction.' });
+    // balance-to-pool defaults to the owner's entire balance when no
+    // amount is given; every other move needs an explicit amount.
+    let amountCents = body.amountCents;
+    if (direction === 'balance-to-pool' && (amountCents === undefined || amountCents === null))
+      amountCents = Math.max(0, Math.floor(sess.user.balanceCents || 0));
     if (!Number.isInteger(amountCents) || amountCents <= 0)
       return sendJson(res, 400, { error: 'Enter an amount above $0.' });
+    let ledgerType = 'vault-move';
+    let ledgerLabel;
     if (direction === 'pool-to-profit') {
       if (db.vault.payoutPoolCents < amountCents)
         return sendJson(res, 400, { error: 'Not enough in the payout pool.' });
       db.vault.payoutPoolCents -= amountCents;
       db.vault.profitCents += amountCents;
-    } else {
+      ledgerLabel = 'Payout pool → My profit';
+    } else if (direction === 'profit-to-pool') {
       if (db.vault.profitCents < amountCents)
         return sendJson(res, 400, { error: 'Not enough in your profit.' });
       db.vault.profitCents -= amountCents;
       db.vault.payoutPoolCents += amountCents;
+      ledgerLabel = 'My profit → Payout pool';
+    } else if (direction === 'balance-to-pool') {
+      if (sess.user.balanceCents < amountCents)
+        return sendJson(res, 400, { error: 'Not enough in your balance.' });
+      sess.user.balanceCents -= amountCents;
+      db.vault.payoutPoolCents += amountCents;
+      db.vault.seedFundingCents = (db.vault.seedFundingCents || 0) + amountCents;
+      ledgerType = 'seed-funding';
+      ledgerLabel = 'Owner balance → Payout pool (seed money)';
+    } else { // profit-to-balance
+      if (db.vault.profitCents < amountCents)
+        return sendJson(res, 400, { error: 'Not enough in your profit.' });
+      db.vault.profitCents -= amountCents;
+      sess.user.balanceCents += amountCents;
+      ledgerLabel = 'My profit → Owner balance';
     }
     db.commission.ledger.push({
-      username: sess.user.username, type: 'vault-move',
-      tree: direction === 'pool-to-profit' ? 'Payout pool → My profit' : 'My profit → Payout pool',
+      username: sess.user.username, type: ledgerType,
+      tree: ledgerLabel,
       amountCents, commissionCents: 0, at: now(),
     });
     await save();
@@ -1564,6 +1623,7 @@ const server = http.createServer(async (req, res) => {
     await loadDb();
     if (normalizeState()) await save(); // vault/tree-lifespan migration, no reset
     await applyOneTimeGrants();
+    await applyOwnerSeedFunding();
   } catch (err) {
     // Never start empty over existing data: exit so the host restarts us.
     console.error('Failed to load game state:', err.message);
