@@ -69,6 +69,11 @@ const SPECIAL_CATALOG = [
   { id: 'diamond-pine',          name: 'Diamond Pine',          emoji: '💎', priceCents: 200000, coinsPerHour: 220 },
   // CS2 Roulette grand prize (Artemthakilla123 only): best yield in the game.
   { id: 'galil-gun-tree',        name: 'Galil Gun Tree',        emoji: '🔫🌳', priceCents: 250000, coinsPerHour: 400 },
+  // CS2 Roulette #2 (Knife & Agents, $100/spin) prize-only species.
+  { id: 'knife-tree',            name: 'Knife Tree',            emoji: '🔪🌳', priceCents: 300000, coinsPerHour: 550 },
+  { id: 'agents-tree',           name: 'Agents Tree',           emoji: '🕵️🌳', priceCents: 270000, coinsPerHour: 480 },
+  { id: 'awp-tree',              name: 'AWP Tree',              emoji: '🎯🌳', priceCents: 200000, coinsPerHour: 350 },
+  { id: 'ak47-tree',             name: 'AK-47 Tree',            emoji: '💥🌳', priceCents: 180000, coinsPerHour: 300 },
 ];
 for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
 
@@ -319,6 +324,64 @@ function cs2State(user) {
 function pickCs2Prize() {
   // Owner's call: Artem always unboxes the best prize, the Galil Gun Tree.
   return CS2_ROULETTE.prizes.find(p => p.id === 'galil-gun-tree');
+}
+
+// CS2 Roulette #2 — Knife & Agents: a ONE-TIME paid case ($100/spin)
+// for Artemthakilla123 AND the owner (identical card, prizes and odds for
+// both, so the owner sees exactly what Artem sees; each gets their own
+// single spin, card disappears after use). Nobody else ever sees it.
+// Every prize is worth far more than the $100 cost — a profitable gift
+// either way. Normal roulette economics for Artem (40% of spend funds
+// the payout pool); owner spin pays no commission.
+const CS2_PAID_ROULETTE = {
+  username: 'Artemthakilla123',
+  name: '🔫 CS2 Roulette — Knife & Agents',
+  subtitle: 'Artemthakilla123 Case · $100/spin',
+  spinCostCents: 10000,
+  prizes: [
+    { id: 'knife-tree',     label: 'Knife Tree (550 coins/hr)',   emoji: '🔪', rarity: 'gold',   art: 'knife', weight: 3,  valueCents: 300000, kind: 'tree', species: 'knife-tree' },
+    { id: 'agents-tree',    label: 'Agents Tree (480 coins/hr)',  emoji: '🕵️', rarity: 'red',    art: 'agent', weight: 5,  valueCents: 270000, kind: 'tree', species: 'agents-tree' },
+    { id: 'galil-gun-tree', label: 'Galil Gun Tree (400 coins/hr)', emoji: '🔫', rarity: 'pink', weight: 7,  valueCents: 250000, kind: 'tree', species: 'galil-gun-tree' },
+    { id: 'awp-tree',       label: 'AWP Tree (350 coins/hr)',     emoji: '🎯', rarity: 'purple', weight: 10, valueCents: 200000, kind: 'tree', species: 'awp-tree' },
+    { id: 'ak47-tree',      label: 'AK-47 Tree (300 coins/hr)',   emoji: '💥', rarity: 'purple', weight: 12, valueCents: 180000, kind: 'tree', species: 'ak47-tree' },
+    { id: 'stattrak-5000',  label: 'StatTrak — 5,000 coins',      emoji: '⭐', rarity: 'blue',   weight: 28, valueCents: 50000,  kind: 'coins', coins: 5000 },
+    { id: 'booster-12h',    label: '2x Booster for 12 hours',     emoji: '⚡', rarity: 'blue',   weight: 20, valueCents: 40000,  kind: 'booster', hours: 12 },
+    { id: 'skip-12h',       label: 'Skip 12 hours (all trees)',   emoji: '⏩', rarity: 'blue',   weight: 15, valueCents: 30000,  kind: 'skip', hours: 12 },
+  ],
+};
+function cs2PaidEligible(user) {
+  return !!user && (user.isOwner
+    || usernameMatches(user.username, CS2_PAID_ROULETTE.username));
+}
+function cs2PaidState(user) {
+  if (!cs2PaidEligible(user)) return null;
+  const r = user.cs2PaidRoulette || {};
+  // One-time: once the spin is used the card disappears entirely — the
+  // client keeps it on screen only for the spin/reveal moment itself.
+  if (r.spunAt) return null;
+  return {
+    name: CS2_PAID_ROULETTE.name,
+    subtitle: CS2_PAID_ROULETTE.subtitle,
+    spinCostCents: CS2_PAID_ROULETTE.spinCostCents,
+    prizes: CS2_PAID_ROULETTE.prizes.map(p => ({
+      id: p.id, label: p.label, emoji: p.emoji, rarity: p.rarity,
+      art: p.art || null,
+    })),
+  };
+}
+function pickCs2PaidPrize() {
+  // Test hook only: CS2_PAID_TEST_PRIZE=<prizeId>. Never set in production.
+  const forced = process.env.CS2_PAID_TEST_PRIZE;
+  if (forced) {
+    const p = CS2_PAID_ROULETTE.prizes.find(p => p.id === forced);
+    if (p) return p;
+  }
+  let roll = crypto.randomInt(100);
+  for (const p of CS2_PAID_ROULETTE.prizes) {
+    if (roll < p.weight) return p;
+    roll -= p.weight;
+  }
+  return CS2_PAID_ROULETTE.prizes[CS2_PAID_ROULETTE.prizes.length - 1];
 }
 function pickGoldenPrize() {
   // Test hook only: GOLDEN_TEST_PRIZE=<prizeId>. Never set in production.
@@ -653,6 +716,12 @@ function normalizeState() {
         && (!user.cs2Roulette || typeof user.cs2Roulette !== 'object'
           || (user.cs2Roulette.spunAt !== undefined && typeof user.cs2Roulette.spunAt !== 'number'))) {
       delete user.cs2Roulette; changed = true;
+    }
+    // CS2 Knife & Agents one-time flag (Artemthakilla123 + owner): normalize.
+    if (user.cs2PaidRoulette !== undefined
+        && (!user.cs2PaidRoulette || typeof user.cs2PaidRoulette !== 'object'
+          || (user.cs2PaidRoulette.spunAt !== undefined && typeof user.cs2PaidRoulette.spunAt !== 'number'))) {
+      delete user.cs2PaidRoulette; changed = true;
     }
     for (const tree of user.trees) {
       // Grandfather pre-v2 trees at their original yield, forever.
@@ -1074,6 +1143,7 @@ function publicState(sess) {
     azRoulette: azState(u), // null for everyone except Beerbandit69 + owner
     goldenRoulette: goldenState(u), // null for everyone except Artemthakilla123
     cs2Roulette: cs2State(u), // Artemthakilla123 only, after his Golden spin
+    cs2PaidRoulette: cs2PaidState(u), // Artemthakilla123 + owner, one-time $100 spin
     streak: streakState(u),
     quests: questsState(u),
     leaderboard: leaderboardState(u),
@@ -1597,6 +1667,50 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.cs2Prize = { id: prize.id, label: prize.label, emoji: prize.emoji, message };
+    sendJson(res, 200, state);
+  },
+
+  // CS2 Roulette #2 — Knife & Agents: ONE-TIME $100 case for
+  // Artemthakilla123 and the owner (identical for both, each their own
+  // single spin, card disappears after). Every prize >> $100 value.
+  // Artem's spin funds the pool from revenue; owner pays no commission.
+  'POST /api/cs2-paid-roulette/spin': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const u = sess.user;
+    if (!cs2PaidEligible(u))
+      return sendJson(res, 403, { error: 'This roulette is not available for your account.' });
+    if (u.cs2PaidRoulette && u.cs2PaidRoulette.spunAt)
+      return sendJson(res, 400, { error: '🔫 You already opened your Knife & Agents case!' });
+    const cost = CS2_PAID_ROULETTE.spinCostCents;
+    if (u.balanceCents < cost)
+      return sendJson(res, 400, { error: `You need $${cost / 100} to open this case.` });
+    u.balanceCents -= cost;
+    u.stats = statsOf(u); u.stats.spins += 1;
+    const prize = pickCs2PaidPrize();
+    const message = applyWheelPrize(u, prize);
+    u.cs2PaidRoulette = {
+      spunAt: now(), prizeId: prize.id, label: prize.label,
+      emoji: prize.emoji, message,
+    };
+    fundPoolFromRevenue(u, CS2_PAID_ROULETTE.name, cost);
+    // House margin -> owner commission (dashboard only). Owner pays none.
+    let commissionCents = 0;
+    if (!u.isOwner) {
+      commissionCents = Math.max(0, cost - prize.valueCents);
+      if (commissionCents > 0) splitToVault(commissionCents);
+    }
+    db.commission.ledger.push({
+      username: u.username, type: 'cs2-paid-roulette',
+      tree: `CS2 Knife & Agents: ${prize.label}`,
+      amountCents: cost, commissionCents, at: now(),
+    });
+    await save();
+    const state = publicState(sess);
+    state.cs2PaidPrize = {
+      id: prize.id, label: prize.label, emoji: prize.emoji,
+      rarity: prize.rarity, art: prize.art || null, message,
+    };
     sendJson(res, 200, state);
   },
 

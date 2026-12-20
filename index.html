@@ -322,6 +322,15 @@
   .card.cs2 .prize-pop{ color:#fde68a; text-shadow:0 0 16px rgba(251,191,36,.9); }
   .card.cs2 { transition: opacity .6s ease, transform .6s ease; }
   .card.cs2.cs2-fade-out { opacity:0; transform:scale(.96) translateY(-6px); pointer-events:none; }
+  /* CS2 Roulette #2 — Knife & Agents (one-time paid) */
+  .cs2-art { display:inline-flex; vertical-align:middle; }
+  .cs2-art svg { width:44px; height:38px; filter:drop-shadow(0 3px 8px rgba(0,0,0,.65)); }
+  .wheel .seg .cs2-art svg { width:38px; height:33px; }
+  .cs2-art-hero { display:flex; justify-content:center; gap:18px; margin:6px 0 2px; }
+  .cs2-art-hero .cs2-art svg { width:104px; height:88px; }
+  .cs2-reveal-art { display:flex; justify-content:center; margin-top:8px; }
+  .cs2-reveal-art .cs2-art svg { width:150px; height:128px; }
+  .prize-list .cs2-art svg { width:30px; height:26px; margin-right:4px; }
   .tree.frozen{border-color:rgba(125,211,252,.75);box-shadow:0 0 16px rgba(125,211,252,.3)}
   .tree.frozen .emoji{filter:grayscale(.35) drop-shadow(0 0 10px rgba(125,211,252,.7))}
   .game-tabs {
@@ -747,6 +756,8 @@
     <!-- CS2 Roulette: one-time case opening, only rendered when the server
          says so (Artemthakilla123, after his Golden Roulette spin) -->
     <section id="cs2-roulette" class="card cs2 hidden"></section>
+    <!-- CS2 Roulette #2: paid Knife & Agents case, Artemthakilla123 + owner -->
+    <section id="cs2-paid-roulette" class="card cs2 hidden"></section>
     <!-- AZ Roulette: one-time special, only rendered when the server says
          this account is eligible (Beerbandit69 + owner) -->
     <section id="az-roulette" class="card az hidden"></section>
@@ -1087,6 +1098,7 @@ function render() {
   $('rate').textContent = me.trees.filter(t => !t.expired && !t.frozen).reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
   renderGolden(me);
   renderCs2(me);
+  renderCs2Paid(me);
   renderAz(me);
 
   const feeRate = me.isOwner ? 0 : state.commissionRatePercent;
@@ -1215,7 +1227,7 @@ function render() {
     setHtml('by-player', owner.byPlayer.map(p => `<tr>
       <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
-    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', grant: '🎁 Owner grant' };
+    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', 'cs2-paid-roulette': '🔫 CS2 Knife & Agents', grant: '🎁 Owner grant' };
     setHtml('ledger', owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
@@ -1846,6 +1858,178 @@ async function spinCs2Wheel() {
   }
 }
 
+// ---------- CS2 Roulette #2 — Knife & Agents (one-time, $100) ----------
+// Artemthakilla123 + owner only (identical card, each one spin, card
+// disappears after reveal). Original inline
+// SVG art: karambit-style knife + tactical agent operator. No external assets.
+const CS2_KNIFE_SVG = `<svg viewBox="0 0 140 100" role="img" aria-label="Karambit knife">
+  <defs>
+    <linearGradient id="kblade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0f2fe"/><stop offset=".35" stop-color="#38bdf8"/>
+      <stop offset=".62" stop-color="#1d4ed8"/><stop offset=".85" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="khandle" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4b5563"/><stop offset=".5" stop-color="#1f2937"/>
+      <stop offset="1" stop-color="#030712"/>
+    </linearGradient>
+  </defs>
+  <!-- curved claw blade -->
+  <path d="M46 58 Q52 18 96 6 Q126 0 136 14 Q112 14 92 28 Q66 46 58 68 Z"
+        fill="url(#kblade)" stroke="#e5e7eb" stroke-width="1.6"/>
+  <!-- sharpened inner edge -->
+  <path d="M58 68 Q66 46 92 28 Q112 14 136 14 Q118 22 98 36 Q74 52 64 70 Z"
+        fill="#f8fafc" opacity=".9"/>
+  <!-- fuller groove + spine jimping -->
+  <path d="M62 54 Q72 30 104 16" fill="none" stroke="#0f172a" stroke-width="3" opacity=".55" stroke-linecap="round"/>
+  <path d="M52 40 l6 3 M58 30 l6 3 M66 22 l6 2" stroke="#e5e7eb" stroke-width="2" stroke-linecap="round"/>
+  <!-- bolster -->
+  <path d="M40 56 L62 64 L56 78 L36 70 Z" fill="#9ca3af" stroke="#374151" stroke-width="1.4"/>
+  <!-- finger-groove handle -->
+  <path d="M38 68 Q30 82 18 88 L10 76 Q22 68 28 56 Z" fill="url(#khandle)" stroke="#6b7280" stroke-width="1.4"/>
+  <path d="M32 66 Q26 76 18 82 M26 60 Q20 70 14 76" fill="none" stroke="#030712" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="34" cy="64" r="2.6" fill="#d1d5db"/><circle cx="24" cy="74" r="2.4" fill="#d1d5db"/>
+  <!-- safety ring -->
+  <circle cx="14" cy="90" r="8.5" fill="none" stroke="#d1d5db" stroke-width="4"/>
+  <circle cx="14" cy="90" r="8.5" fill="none" stroke="#374151" stroke-width="1.2"/>
+</svg>`;
+const CS2_AGENT_SVG = `<svg viewBox="0 0 110 120" role="img" aria-label="CS2 agent">
+  <defs>
+    <linearGradient id="avest" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#57534e"/><stop offset="1" stop-color="#1c1917"/>
+    </linearGradient>
+    <linearGradient id="auniform" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3f6212"/><stop offset="1" stop-color="#1a2e05"/>
+    </linearGradient>
+  </defs>
+  <!-- shoulders / arms -->
+  <path d="M14 118 L20 74 Q22 60 38 54 L72 54 Q88 60 90 74 L96 118 Z" fill="url(#auniform)"/>
+  <path d="M20 74 L6 104 L20 110 L28 84 Z" fill="#365314"/>
+  <path d="M90 74 L104 104 L90 110 L82 84 Z" fill="#365314"/>
+  <!-- plate-carrier vest -->
+  <path d="M34 56 L76 56 L82 118 L28 118 Z" fill="url(#avest)" stroke="#0c0a09" stroke-width="1.6"/>
+  <path d="M34 56 L46 56 L44 72 L32 70 Z M64 56 L76 56 L78 70 L66 72 Z" fill="#292524"/>
+  <!-- MOLLE rows + mag pouches -->
+  <path d="M36 78 H74 M36 86 H74" stroke="#0c0a09" stroke-width="2.4"/>
+  <rect x="37" y="90" width="10" height="18" rx="2" fill="#44403c" stroke="#0c0a09"/>
+  <rect x="50" y="90" width="10" height="18" rx="2" fill="#44403c" stroke="#0c0a09"/>
+  <rect x="63" y="90" width="10" height="18" rx="2" fill="#44403c" stroke="#0c0a09"/>
+  <rect x="50" y="66" width="10" height="8" rx="1.5" fill="#de8b35"/>
+  <!-- rifle slung diagonally -->
+  <path d="M24 112 L78 62 L84 68 L34 118 Z" fill="#111827"/>
+  <path d="M78 62 L96 48 L100 54 L84 68 Z" fill="#1f2937"/>
+  <rect x="52" y="86" width="7" height="16" rx="2" transform="rotate(42 55 94)" fill="#030712"/>
+  <!-- neck + balaclava -->
+  <rect x="47" y="44" width="16" height="14" fill="#111827"/>
+  <!-- head -->
+  <path d="M36 34 Q36 12 55 12 Q74 12 74 34 Q74 50 55 52 Q36 50 36 34Z" fill="#d6a679"/>
+  <path d="M36 38 Q55 46 74 38 L74 44 Q70 52 55 52 Q40 52 36 44Z" fill="#1f2937"/>
+  <!-- cap -->
+  <path d="M34 24 Q38 8 55 8 Q72 8 76 24 L34 24Z" fill="#365314"/>
+  <path d="M30 24 H80 L76 29 H34Z" fill="#1a2e05"/>
+  <!-- headset: band, ear cups, mic boom -->
+  <path d="M34 30 Q34 8 55 8 Q76 8 76 30" fill="none" stroke="#111827" stroke-width="4"/>
+  <rect x="29" y="27" width="9" height="16" rx="3.5" fill="#111827" stroke="#4b5563"/>
+  <rect x="72" y="27" width="9" height="16" rx="3.5" fill="#111827" stroke="#4b5563"/>
+  <path d="M76 42 Q72 50 62 50" fill="none" stroke="#111827" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="61" cy="50" r="2.6" fill="#de8b35"/>
+  <!-- goggles / shades -->
+  <path d="M38 30 H72 L70 38 Q64 41 57 38 L55 36 L53 38 Q46 41 40 38Z" fill="#0ea5e9" opacity=".9" stroke="#082f49" stroke-width="1.4"/>
+  <path d="M42 32 L52 32 M60 32 L68 32" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/>
+</svg>`;
+function cs2Art(p) {
+  if (p && p.art === 'knife') return `<span class="cs2-art">${CS2_KNIFE_SVG}</span>`;
+  if (p && p.art === 'agent') return `<span class="cs2-art">${CS2_AGENT_SVG}</span>`;
+  return p ? p.emoji : '';
+}
+let cs2PaidTurns = 0, cs2PaidSpinning = false, cs2PaidRevealing = false, cs2PaidBuiltKey = '';
+function renderCs2Paid(me) {
+  const card = $('cs2-paid-roulette');
+  const c = me.cs2PaidRoulette;
+  if (!c && !cs2PaidSpinning && !cs2PaidRevealing) {
+    card.classList.add('hidden');
+    card.classList.remove('cs2-fade-out');
+    if (card.innerHTML) card.innerHTML = '';
+    cs2PaidBuiltKey = '';
+    return;
+  }
+  card.classList.remove('hidden');
+  if (!c || cs2PaidSpinning || cs2PaidRevealing) return; // keep reveal DOM untouched
+  if (cs2PaidBuiltKey === 'ready') return;
+  cs2PaidBuiltKey = 'ready';
+  const seg = 360 / c.prizes.length;
+  const gradient = c.prizes.map((p, i) =>
+    `${CS2_RARITY_COLORS[p.rarity] || '#4b5563'} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');
+  const knife = c.prizes.find(p => p.art === 'knife');
+  const agent = c.prizes.find(p => p.art === 'agent');
+  card.innerHTML = `
+    <h2>${esc(c.name)}</h2>
+    <div class="cs2-subtitle">${esc(c.subtitle)}</div>
+    <div class="cs2-art-hero">${cs2Art(knife)}${cs2Art(agent)}</div>
+    <p class="muted" style="color:#e5e7eb">One case for <b>$100</b> — win the <b>🔪 Knife Tree</b> or <b>🕵️ Agents Tree</b>! Every prize is worth way more than $100 📦</p>
+    <div class="wheel-wrap cs2-wheel-wrap">
+      <div class="wheel-pointer cs2-pointer">▼</div>
+      <div class="wheel cs2-wheel" id="cs2-paid-wheel" style="background: conic-gradient(${gradient})">
+        ${c.prizes.map((p, i) => {
+          const angle = i * seg + seg / 2;
+          return `<span class="seg" style="transform: rotate(${angle}deg) translate(0,-88px) translate(-50%,-50%) rotate(${-angle}deg)">${cs2Art(p)}</span>`;
+        }).join('')}
+      </div>
+      <div class="wheel-center cs2-center">📦</div>
+    </div>
+    <ul class="prize-list">${c.prizes.map(p => `<li>${cs2Art(p)} ${esc(p.label)}</li>`).join('')}</ul>
+    <button type="button" class="cs2-spin" id="cs2-paid-spin">📦 Open Case · $100</button>
+    <div class="cs2-reveal-art" id="cs2-paid-art"></div>
+    <p class="msg" id="cs2-paid-msg" style="font-size:1.1rem;font-weight:700"></p>`;
+  const btn = $('cs2-paid-spin');
+  if (btn) btn.onclick = spinCs2PaidWheel;
+}
+async function spinCs2PaidWheel() {
+  if (cs2PaidSpinning) return;
+  cs2PaidSpinning = true;
+  const btn = $('cs2-paid-spin');
+  if (btn) btn.disabled = true;
+  $('cs2-paid-msg').textContent = '📦 Opening case… 🍀';
+  $('cs2-paid-art').innerHTML = '';
+  spinSound();
+  try {
+    const s = await api('/api/cs2-paid-roulette/spin', {});
+    const c = state.me.cs2PaidRoulette;
+    const idx = c.prizes.findIndex(p => p.id === s.cs2PaidPrize.id);
+    const seg = 360 / c.prizes.length;
+    cs2PaidTurns += 5;
+    $('cs2-paid-wheel').style.transform = `rotate(${cs2PaidTurns * 360 - (idx * seg + seg / 2)}deg)`;
+    setTimeout(() => {
+      cs2PaidSpinning = false;
+      cs2PaidRevealing = true; // card stays for the reveal, then disappears
+      winSound();
+      applyState(s, s.cs2PaidPrize.message);
+      const btn2 = $('cs2-paid-spin');
+      if (btn2) { btn2.disabled = true; btn2.textContent = '✅ Done'; }
+      const art = $('cs2-paid-art');
+      if (art) art.innerHTML = cs2Art(s.cs2PaidPrize);
+      const msg = $('cs2-paid-msg');
+      if (msg) { msg.textContent = s.cs2PaidPrize.message; msg.classList.remove('prize-pop'); void msg.offsetWidth; msg.classList.add('prize-pop'); }
+      // Let the result sit ~5s, then fade the whole card out and remove it.
+      setTimeout(() => {
+        const card = $('cs2-paid-roulette');
+        card.classList.add('cs2-fade-out');
+        setTimeout(() => {
+          cs2PaidRevealing = false;
+          cs2PaidBuiltKey = '';
+          card.classList.add('hidden');
+          card.classList.remove('cs2-fade-out');
+          card.innerHTML = '';
+        }, 650);
+      }, 5000);
+    }, 4200);
+  } catch (err) {
+    cs2PaidSpinning = false;
+    $('cs2-paid-msg').textContent = err.message;
+    if (btn) btn.disabled = false;
+  }
+}
+
 // ---------- game tabs ----------
 let activeTab = localStorage.getItem('bat-tab') || 'orchard';
 if (!['orchard', 'roulettes', 'leaderboard', 'instagram', 'owner'].includes(activeTab)) activeTab = 'orchard';
@@ -2202,7 +2386,7 @@ function tickTimers() {
   }
   // A tree just ripened (or the daily skip reset): one refresh so Collect
   // buttons/ripe coins update. Throttled so it can't spam the server.
-  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning && !azSpinning && !goldenSpinning && !cs2Spinning) {
+  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning && !azSpinning && !goldenSpinning && !cs2Spinning && !cs2PaidSpinning) {
     ripeRefreshAt = Date.now();
     api('/api/state').then(applyState).catch(() => {});
   }
@@ -2211,7 +2395,7 @@ setInterval(tickTimers, 1000);
 // Periodic refresh so commission appears automatically. Paused while the
 // tab is hidden or a wheel is spinning; refreshes on return to the tab.
 async function pollState() {
-  if (!state || !state.me || document.hidden || tierSpinning || azSpinning || goldenSpinning || cs2Spinning) return;
+  if (!state || !state.me || document.hidden || tierSpinning || azSpinning || goldenSpinning || cs2Spinning || cs2PaidSpinning) return;
   try { applyState(await api('/api/state')); } catch {}
 }
 setInterval(pollState, 60000);
