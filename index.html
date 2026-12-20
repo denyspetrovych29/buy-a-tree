@@ -278,6 +278,27 @@
   .card.az .prize-pop{ color:#fdba74; text-shadow:0 0 16px rgba(249,115,22,.75); }
   .card.az { transition: opacity .6s ease, transform .6s ease; }
   .card.az.az-fade-out { opacity:0; transform:scale(.96) translateY(-6px); pointer-events:none; }
+  /* Golden Roulette — Artemthakilla123 Special Edition (gold theme) */
+  .card.golden { border: 2px solid rgba(251,191,36,.9); text-align: center; color:#fff;
+    background:
+      radial-gradient(520px 240px at 50% 0%, rgba(251,191,36,.28), transparent 70%),
+      linear-gradient(160deg, rgba(146,64,14,.45), rgba(69,26,3,.7)), #1c1005;
+    box-shadow:0 0 30px rgba(251,191,36,.45),0 10px 34px rgba(0,0,0,.55); }
+  .card.golden h2 { color:#fde68a; text-shadow:0 0 16px rgba(251,191,36,.9); margin-bottom:2px; }
+  .golden-subtitle { color:#fcd34d; font-style:italic; font-weight:700; letter-spacing:.04em;
+                 text-shadow:0 0 10px rgba(251,191,36,.7); margin-bottom:8px; }
+  .golden-wheel-wrap::before{ background:radial-gradient(circle, rgba(251,191,36,.45), transparent 68%); }
+  .wheel.golden-wheel { border-color:#fbbf24;
+    box-shadow:0 0 30px rgba(251,191,36,.65), inset 0 0 34px rgba(0,0,0,.55); }
+  .golden-pointer { color:#fbbf24; text-shadow:0 0 12px rgba(251,191,36,.95), 0 2px 4px rgba(0,0,0,.6); }
+  .golden-center { background:#451a03; border-color:#fbbf24;
+               box-shadow:0 0 18px rgba(251,191,36,.65); }
+  .golden-spin { background: linear-gradient(135deg,#fde68a,#f59e0b 55%,#b45309); color:#451a03;
+             font-size:1.15rem; padding:14px 28px; font-weight:800;
+             box-shadow:0 6px 22px rgba(245,158,11,.55); }
+  .card.golden .prize-pop{ color:#fde68a; text-shadow:0 0 16px rgba(251,191,36,.85); }
+  .card.golden { transition: opacity .6s ease, transform .6s ease; }
+  .card.golden.golden-fade-out { opacity:0; transform:scale(.96) translateY(-6px); pointer-events:none; }
   .tree.frozen{border-color:rgba(125,211,252,.75);box-shadow:0 0 16px rgba(125,211,252,.3)}
   .tree.frozen .emoji{filter:grayscale(.35) drop-shadow(0 0 10px rgba(125,211,252,.7))}
   .game-tabs {
@@ -686,6 +707,9 @@
     </div>
 
     <div class="tab-panel hidden" id="panel-roulettes">
+    <!-- Golden Roulette: one-time special, only rendered when the server
+         says this account is eligible (Artemthakilla123 only) -->
+    <section id="golden-roulette" class="card golden hidden"></section>
     <!-- AZ Roulette: one-time special, only rendered when the server says
          this account is eligible (Beerbandit69 + owner) -->
     <section id="az-roulette" class="card az hidden"></section>
@@ -1024,6 +1048,7 @@ function render() {
   $('balance').textContent = money(me.balanceCents);
   $('coins').textContent = me.coins.toLocaleString() + ' 🪙';
   $('rate').textContent = me.trees.filter(t => !t.expired && !t.frozen).reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
+  renderGolden(me);
   renderAz(me);
 
   const feeRate = me.isOwner ? 0 : state.commissionRatePercent;
@@ -1152,7 +1177,7 @@ function render() {
     setHtml('by-player', owner.byPlayer.map(p => `<tr>
       <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
-    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding' };
+    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', grant: '🎁 Owner grant' };
     setHtml('ledger', owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
@@ -1606,6 +1631,93 @@ async function spinAzWheel() {
   }
 }
 
+// ---------- Golden Roulette — Artemthakilla123 Special Edition ----------
+// One-time free spin; the server only includes it in state for
+// Artemthakilla123. Card disappears completely after spin + reveal.
+const GOLDEN_COLORS = ['#f59e0b', '#b45309', '#fbbf24', '#92400e', '#fde68a', '#d97706'];
+let goldenTurns = 0, goldenSpinning = false, goldenRevealing = false, goldenBuiltKey = '';
+function renderGolden(me) {
+  const card = $('golden-roulette');
+  const g = me.goldenRoulette;
+  // Used spin → server sends goldenRoulette:null and the card is gone for
+  // good. Only exception: the spin/reveal moment itself.
+  if (!g && !goldenSpinning && !goldenRevealing) {
+    card.classList.add('hidden');
+    card.classList.remove('golden-fade-out');
+    if (card.innerHTML) card.innerHTML = '';
+    goldenBuiltKey = '';
+    return;
+  }
+  card.classList.remove('hidden');
+  if (!g || goldenSpinning || goldenRevealing) return; // keep reveal DOM untouched
+  if (goldenBuiltKey === 'ready') return; // don't rebuild (keeps wheel rotation)
+  goldenBuiltKey = 'ready';
+  const seg = 360 / g.prizes.length;
+  const gradient = g.prizes.map((p, i) =>
+    `${GOLDEN_COLORS[i % GOLDEN_COLORS.length]} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');
+  card.innerHTML = `
+    <h2>${esc(g.name)}</h2>
+    <div class="golden-subtitle">${esc(g.subtitle)}</div>
+    <p class="muted" style="color:#fef3c7">One <b>FREE</b> spin — just for you! 👑 Gold trees and cool items inside ✨</p>
+    <div class="wheel-wrap golden-wheel-wrap">
+      <div class="wheel-pointer golden-pointer">▼</div>
+      <div class="wheel golden-wheel" id="golden-wheel" style="background: conic-gradient(${gradient})">
+        ${g.prizes.map((p, i) => {
+          const angle = i * seg + seg / 2;
+          return `<span class="seg" style="transform: rotate(${angle}deg) translate(0,-88px) translate(-50%,-50%) rotate(${-angle}deg)">${p.emoji}</span>`;
+        }).join('')}
+      </div>
+      <div class="wheel-center golden-center">👑</div>
+    </div>
+    <ul class="prize-list">${g.prizes.map(p => `<li>${p.emoji} ${esc(p.label)}</li>`).join('')}</ul>
+    <button type="button" class="golden-spin" id="golden-spin">🎡 Spin · FREE</button>
+    <p class="msg" id="golden-msg" style="font-size:1.1rem;font-weight:700"></p>`;
+  const btn = $('golden-spin');
+  if (btn) btn.onclick = spinGoldenWheel;
+}
+async function spinGoldenWheel() {
+  if (goldenSpinning) return;
+  goldenSpinning = true;
+  const btn = $('golden-spin');
+  if (btn) btn.disabled = true;
+  $('golden-msg').textContent = '👑 Spinning the golden wheel… ✨';
+  spinSound();
+  try {
+    const s = await api('/api/golden-roulette/spin', {});
+    const g = state.me.goldenRoulette;
+    const idx = g.prizes.findIndex(p => p.id === s.goldenPrize.id);
+    const seg = 360 / g.prizes.length;
+    goldenTurns += 5;
+    $('golden-wheel').style.transform = `rotate(${goldenTurns * 360 - (idx * seg + seg / 2)}deg)`;
+    setTimeout(() => {
+      goldenSpinning = false;
+      goldenRevealing = true; // card stays for the reveal, then disappears
+      winSound();
+      applyState(s, s.goldenPrize.message);
+      const btn2 = $('golden-spin');
+      if (btn2) { btn2.disabled = true; btn2.textContent = '✅ Done'; }
+      const msg = $('golden-msg');
+      if (msg) { msg.textContent = s.goldenPrize.message; msg.classList.remove('prize-pop'); void msg.offsetWidth; msg.classList.add('prize-pop'); }
+      // Let the result sit ~5s, then fade the whole card out and remove it.
+      setTimeout(() => {
+        const card = $('golden-roulette');
+        card.classList.add('golden-fade-out');
+        setTimeout(() => {
+          goldenRevealing = false;
+          goldenBuiltKey = '';
+          card.classList.add('hidden');
+          card.classList.remove('golden-fade-out');
+          card.innerHTML = '';
+        }, 650);
+      }, 5000);
+    }, 4200);
+  } catch (err) {
+    goldenSpinning = false;
+    $('golden-msg').textContent = err.message;
+    if (btn) btn.disabled = false;
+  }
+}
+
 // ---------- game tabs ----------
 let activeTab = localStorage.getItem('bat-tab') || 'orchard';
 if (!['orchard', 'roulettes', 'leaderboard', 'instagram', 'owner'].includes(activeTab)) activeTab = 'orchard';
@@ -1930,7 +2042,7 @@ function tickTimers() {
   }
   // A tree just ripened (or the daily skip reset): one refresh so Collect
   // buttons/ripe coins update. Throttled so it can't spam the server.
-  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning && !azSpinning) {
+  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning && !azSpinning && !goldenSpinning) {
     ripeRefreshAt = Date.now();
     api('/api/state').then(applyState).catch(() => {});
   }
@@ -1939,7 +2051,7 @@ setInterval(tickTimers, 1000);
 // Periodic refresh so commission appears automatically. Paused while the
 // tab is hidden or a wheel is spinning; refreshes on return to the tab.
 async function pollState() {
-  if (!state || !state.me || document.hidden || tierSpinning || azSpinning) return;
+  if (!state || !state.me || document.hidden || tierSpinning || azSpinning || goldenSpinning) return;
   try { applyState(await api('/api/state')); } catch {}
 }
 setInterval(pollState, 60000);

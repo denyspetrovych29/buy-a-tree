@@ -222,6 +222,57 @@ function applyAzPrize(user, prize) {
   return `📢 Martin Special call-out! Your ${sp.name} ${sp.emoji} just stopped working 🌳💤 (you can still sell it back)`;
 }
 
+// Golden Roulette — Artemthakilla123 Special Edition: a one-time FREE
+// gold-themed spin ONLY for player Artemthakilla123 (not the owner, not
+// anyone else). Gold trees + cool usable items. No cost, no commission,
+// no vault impact — it's a gift wheel. Card disappears after the spin.
+const GOLDEN_ROULETTE = {
+  username: 'Artemthakilla123',
+  name: '👑 Golden Roulette',
+  subtitle: 'Artemthakilla123 Special Edition',
+  prizes: [
+    { id: 'golden-mango',          label: 'Golden Mango tree (132 coins/hr)',        emoji: '🥭', weight: 10, kind: 'tree', species: 'golden-mango' },
+    { id: 'golden-christmas-tree', label: 'Golden Christmas Tree (66 coins/hr)',     emoji: '🌟', weight: 20, kind: 'tree', species: 'golden-christmas-tree' },
+    { id: 'diamond-pine',          label: 'Diamond Pine (220 coins/hr)',             emoji: '💎', weight: 5,  kind: 'tree', species: 'diamond-pine' },
+    { id: 'booster-6h',            label: '2x Booster for 6 hours',                  emoji: '⚡', weight: 25, kind: 'booster', hours: 6 },
+    { id: 'skip-6h',               label: 'Skip 6 hours (all trees)',                emoji: '⏩', weight: 20, kind: 'skip', hours: 6 },
+    { id: 'coins-3000',            label: '3,000 free coins',                        emoji: '🪙', weight: 20, kind: 'coins', coins: 3000 },
+  ],
+};
+function goldenEligible(user) {
+  return !!user && !user.isOwner && !!user.username
+    && user.username.toLowerCase() === GOLDEN_ROULETTE.username.toLowerCase();
+}
+function goldenState(user) {
+  if (!goldenEligible(user)) return null;
+  const r = user.goldenRoulette || {};
+  // Once the one spin is used the card disappears entirely — the client
+  // keeps it on screen only for the spin/reveal moment itself.
+  if (r.spunAt) return null;
+  return {
+    name: GOLDEN_ROULETTE.name,
+    subtitle: GOLDEN_ROULETTE.subtitle,
+    prizes: GOLDEN_ROULETTE.prizes.map(p => ({ id: p.id, label: p.label, emoji: p.emoji })),
+    used: false,
+    spunAt: null,
+    result: null,
+  };
+}
+function pickGoldenPrize() {
+  // Test hook only: GOLDEN_TEST_PRIZE=<prizeId>. Never set in production.
+  const forced = process.env.GOLDEN_TEST_PRIZE;
+  if (forced) {
+    const p = GOLDEN_ROULETTE.prizes.find(p => p.id === forced);
+    if (p) return p;
+  }
+  let roll = crypto.randomInt(100);
+  for (const p of GOLDEN_ROULETTE.prizes) {
+    if (roll < p.weight) return p;
+    roll -= p.weight;
+  }
+  return GOLDEN_ROULETTE.prizes[GOLDEN_ROULETTE.prizes.length - 1];
+}
+
 // Big Christmas Event: Dec 25, 2026 00:00 America/Los_Angeles = 08:00 UTC.
 const CHRISTMAS_EVENT_AT = Date.UTC(2026, 11, 25, 8, 0, 0);
 
@@ -529,6 +580,12 @@ function normalizeState() {
           || (user.azRoulette.spunAt !== undefined && typeof user.azRoulette.spunAt !== 'number'))) {
       delete user.azRoulette; changed = true;
     }
+    // Golden Roulette one-time flag (Artemthakilla123 only): normalize shape.
+    if (user.goldenRoulette !== undefined
+        && (!user.goldenRoulette || typeof user.goldenRoulette !== 'object'
+          || (user.goldenRoulette.spunAt !== undefined && typeof user.goldenRoulette.spunAt !== 'number'))) {
+      delete user.goldenRoulette; changed = true;
+    }
     for (const tree of user.trees) {
       // Grandfather pre-v2 trees at their original yield, forever.
       if (typeof tree.yieldCoinsPerHour !== 'number' || tree.yieldCoinsPerHour < 0) {
@@ -642,7 +699,33 @@ function save() {
 // flag is left unset so the grant applies at a future startup instead.
 const ONE_TIME_GRANTS = [
   { key: 'apryidun-10000-2026-12-19', username: 'Apryidun', amountCents: 1000000 },
+  // Owner-approved grant: $10,000 to player "Artemthakilla123" (2026-12-20).
+  { key: 'artemthakilla123-10000-2026-12-20', username: 'Artemthakilla123', amountCents: 1000000 },
 ];
+// Apply one grant to a specific user if it hasn't been applied yet.
+// Returns true when money moved. Caller persists via save().
+function applyGrantToUser(grant, user) {
+  if (!db.grants || typeof db.grants !== 'object') db.grants = {};
+  if (db.grants[grant.key]) return false; // already applied — never grant twice
+  if (!user || !user.username
+      || user.username.toLowerCase() !== grant.username.toLowerCase()) return false;
+  user.balanceCents += grant.amountCents;
+  db.grants[grant.key] = Date.now();
+  // Owner visibility only; a gift, never touches the vault/commission.
+  db.commission.ledger.push({
+    username: user.username, type: 'grant',
+    tree: `Owner grant +$${(grant.amountCents / 100).toLocaleString('en-US')}`,
+    amountCents: grant.amountCents, commissionCents: 0, at: Date.now(),
+  });
+  console.log(`grant: ${grant.username} +$${(grant.amountCents / 100).toLocaleString('en-US')}`);
+  return true;
+}
+// Pending grants for an account that registers after the grant was set up.
+function applyPendingGrantsFor(user) {
+  let changed = false;
+  for (const grant of ONE_TIME_GRANTS) changed = applyGrantToUser(grant, user) || changed;
+  return changed;
+}
 async function applyOneTimeGrants() {
   if (!db.grants || typeof db.grants !== 'object') db.grants = {};
   let changed = false;
@@ -654,10 +737,7 @@ async function applyOneTimeGrants() {
       console.log(`grant pending: ${grant.username} not found`);
       continue;
     }
-    user.balanceCents += grant.amountCents;
-    db.grants[grant.key] = Date.now();
-    changed = true;
-    console.log(`grant: ${grant.username} +$${(grant.amountCents / 100).toLocaleString('en-US')}`);
+    if (applyGrantToUser(grant, user)) changed = true;
   }
   if (changed) await save(); // persist balance + flag before serving traffic
 }
@@ -899,6 +979,7 @@ function publicState(sess) {
     avatar: avatarOf(u),
     avatarOptions: { icons: AVATAR_ICONS, rings: AVATAR_RINGS },
     azRoulette: azState(u), // null for everyone except Beerbandit69 + owner
+    goldenRoulette: goldenState(u), // null for everyone except Artemthakilla123
     streak: streakState(u),
     quests: questsState(u),
     leaderboard: leaderboardState(u),
@@ -1076,6 +1157,7 @@ const routes = {
       questsClaimed: {},
       joinedAt: now(), isOwner: wantsOwner,
     };
+    applyPendingGrantsFor(db.users[key]); // e.g. Artemthakilla123 $10,000 grant
     const token = newSession(key);
     await save();
     sendJson(res, 200, publicState({ key, user: db.users[key] }), { 'Set-Cookie': sessionCookie(token) });
@@ -1359,6 +1441,36 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.azPrize = { id: prize.id, label: prize.label, emoji: prize.emoji, message };
+    sendJson(res, 200, state);
+  },
+
+  // Golden Roulette — Artemthakilla123 Special Edition: one FREE spin,
+  // only for Artemthakilla123. No cost, no commission, no vault impact.
+  'POST /api/golden-roulette/spin': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const u = sess.user;
+    if (!goldenEligible(u))
+      return sendJson(res, 403, { error: 'This roulette is not available for your account.' });
+    if (u.goldenRoulette && u.goldenRoulette.spunAt)
+      return sendJson(res, 400, { error: '👑 You already used your one Golden Roulette spin!' });
+    const prize = pickGoldenPrize();
+    const message = applyWheelPrize(u, prize);
+    if (prize.species === 'golden-mango') { u.stats = statsOf(u); u.stats.goldenMango += 1; }
+    u.goldenRoulette = {
+      spunAt: now(), prizeId: prize.id, label: prize.label,
+      emoji: prize.emoji, message,
+    };
+    u.stats = statsOf(u); u.stats.spins += 1;
+    // Owner visibility only; $0 — free gift, never touches the vault.
+    db.commission.ledger.push({
+      username: u.username, type: 'golden-roulette',
+      tree: `Golden Roulette: ${prize.label}`,
+      amountCents: 0, commissionCents: 0, at: now(),
+    });
+    await save();
+    const state = publicState(sess);
+    state.goldenPrize = { id: prize.id, label: prize.label, emoji: prize.emoji, message };
     sendJson(res, 200, state);
   },
 
