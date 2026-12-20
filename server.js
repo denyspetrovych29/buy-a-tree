@@ -710,8 +710,13 @@ function save() {
 // flag is left unset so the grant applies at a future startup instead.
 const ONE_TIME_GRANTS = [
   { key: 'apryidun-10000-2026-12-19', username: 'Apryidun', amountCents: 1000000 },
-  // Owner-approved grant: $10,000 to player "Artemthakilla123" (2026-12-20).
-  { key: 'artemthakilla123-10000-2026-12-20', username: 'Artemthakilla123', amountCents: 1000000 },
+  // Owner-approved grant: $10,000 to player "Artemthakilla123." (2026-12-20).
+  // v2 key: the v1 attempt (key artemthakilla123-10000-2026-12-20) never
+  // credited the account — live balance stayed $2.50 after the username-dot
+  // fix deployed, yet its flag/ledger traces made grantAlreadyPaid() treat
+  // it as paid. This fresh key pays exactly once regardless of any v1
+  // flag or legacy ledger entry; idempotency is via this key + grantKey.
+  { key: 'artemthakilla123-10000-v2-2026-12-20', username: 'Artemthakilla123', amountCents: 1000000, ignoreLegacyLedger: true },
 ];
 // Has this grant already paid out? The ledger is the proof of payment
 // (new entries carry grantKey; legacy entries match by normalized username
@@ -723,7 +728,10 @@ function grantAlreadyPaid(grant) {
   const ledger = (db.commission && db.commission.ledger) || [];
   return ledger.some(e => e && e.type === 'grant' && (
     e.grantKey === grant.key
-    || (!e.grantKey && e.amountCents === grant.amountCents
+    // Legacy entries (no grantKey) only count for grants that don't opt
+    // out — a superseding v2 grant must not be blocked by a v1 trace.
+    || (!grant.ignoreLegacyLedger && !e.grantKey
+      && e.amountCents === grant.amountCents
       && usernameMatches(e.username, grant.username))));
 }
 // Apply one grant to a specific user if it hasn't been applied yet.
@@ -1072,9 +1080,8 @@ function sendJson(res, status, obj, extraHeaders) {
   res.end(body);
 }
 // index.html is read once at startup and served from memory (gzipped copy +
-// ETag), instead of a disk read on every page load. Cache-Control: no-cache
-// means browsers revalidate, so updates still reach players immediately —
-// repeat loads just cost a tiny 304 instead of the full page.
+// ETag), instead of a disk read on every page load. Served Cache-Control:
+// no-store so browsers/PWAs always fetch the fresh shell after a deploy.
 let indexCache = null;
 function loadIndex() {
   const html = fs.readFileSync(INDEX_FILE);
@@ -1091,7 +1098,7 @@ function loadIndex() {
 // (the SW refreshes them in the background anyway).
 const STATIC_FILES = {
   '/manifest.webmanifest': { file: 'manifest.webmanifest', type: 'application/manifest+json; charset=utf-8', cache: 'no-cache' },
-  '/sw.js': { file: 'sw.js', type: 'application/javascript; charset=utf-8', cache: 'no-cache', extra: { 'Service-Worker-Allowed': '/' } },
+  '/sw.js': { file: 'sw.js', type: 'application/javascript; charset=utf-8', cache: 'no-store, must-revalidate', extra: { 'Service-Worker-Allowed': '/' } },
   '/icon-192.png': { file: 'icon-192.png', type: 'image/png', cache: 'public, max-age=86400' },
   '/icon-512.png': { file: 'icon-512.png', type: 'image/png', cache: 'public, max-age=86400' },
   '/icon-maskable-512.png': { file: 'icon-maskable-512.png', type: 'image/png', cache: 'public, max-age=86400' },
@@ -1732,7 +1739,9 @@ const server = http.createServer(async (req, res) => {
       }
       const headers = {
         'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-cache',
+        // no-store (not just no-cache): installed PWAs must always fetch
+        // the fresh shell after a deploy, never a stored copy.
+        'Cache-Control': 'no-store, must-revalidate',
         'ETag': indexCache.etag,
       };
       if (req.headers['if-none-match'] === indexCache.etag) {

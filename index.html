@@ -404,10 +404,11 @@
   .menu-subtabs::-webkit-scrollbar{display:none}
   .menu-subtabs button{flex:0 0 auto;padding:10px 14px}
   .menu-subpanel:not(.hidden){animation:panelIn .26s ease both}
-  /* Refresh app: always visible in the menu footer, every sub-tab, logged in or out */
-  .menu-footer{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);text-align:center}
+  /* Refresh app: pinned at the TOP of the menu (under the sub-tab pills),
+     always visible without scrolling, every sub-tab, logged in or out */
+  .menu-refresh-top{margin:10px 0 14px;padding-bottom:14px;border-bottom:1px solid var(--line);text-align:center}
   #menu-refresh{width:100%;min-height:52px;font-size:1.05rem;border-radius:14px}
-  .menu-footer p{margin-top:8px;font-size:.85rem}
+  .menu-refresh-top p{margin-top:8px;font-size:.85rem}
   .info-card ul{margin:6px 0 6px 20px}
   .info-card li{margin:5px 0;line-height:1.45}
   .info-card p{line-height:1.5;margin:6px 0}
@@ -544,13 +545,18 @@
   <div id="menu-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Game menu">
     <div class="menu-panel">
       <button id="menu-close" type="button" aria-label="Close menu">✕</button>
-      <h2>☰ Menu</h2>
+      <h2 style="padding-right:52px">☰ Menu</h2>
       <nav class="owner-subtabs menu-subtabs" id="menu-subtabs" aria-label="Menu sections">
         <button type="button" data-menu-tab="rules">📜 Rules</button>
         <button type="button" data-menu-tab="info">ℹ️ Game info</button>
         <button type="button" data-menu-tab="settings">⚙️ Settings</button>
         <button type="button" data-menu-tab="questions">💬 Questions</button>
       </nav>
+
+      <div class="menu-refresh-top">
+        <button id="menu-refresh" type="button">🔄 Refresh app</button>
+        <p class="muted">Not seeing new updates? Tap to load the latest version. You'll stay logged in.</p>
+      </div>
 
       <div class="menu-subpanel info-card" id="menu-panel-rules">
       <h2>📜 Rules</h2>
@@ -636,10 +642,6 @@
       <p class="msg" id="menu-msg-status"></p>
       </div>
 
-      <div class="menu-footer">
-        <button id="menu-refresh" type="button">🔄 Refresh app</button>
-        <p class="muted">Not seeing new updates? Tap to load the latest version. You'll stay logged in.</p>
-      </div>
     </div>
   </div>
 
@@ -1853,7 +1855,7 @@ $('menu-overlay').addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeMenu();
 });
-// 🔄 Refresh app (menu footer, everyone): hard-refresh past stale caches so
+// 🔄 Refresh app (top of menu, everyone): hard-refresh past stale caches so
 // players actually see new deploys. Clears Cache Storage and unregisters
 // the service worker, then reloads with a cache-busting query. Cookies and
 // localStorage are deliberately NOT touched — the player stays logged in
