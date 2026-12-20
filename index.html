@@ -326,6 +326,46 @@
   .msg-item.unread { border-color: rgba(251,191,36,.7); box-shadow:0 0 14px rgba(251,191,36,.18); }
   .msg-item .msg-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .msg-item .msg-text { margin-top: 8px; white-space: pre-wrap; word-break: break-word; line-height: 1.45; }
+  /* avatars, streak, leaderboard, quests */
+  .avatar{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;
+    border-radius:50%;font-size:1.25rem;background:rgba(0,0,0,.5);flex:0 0 auto;
+    border:3px solid var(--lime);box-shadow:0 0 12px rgba(163,230,53,.35)}
+  .avatar.small{width:32px;height:32px;font-size:1.05rem;border-width:2px}
+  #avatar-btn{display:flex;align-items:center;gap:10px;background:none;border:0;box-shadow:none;
+    color:var(--text);padding:0;text-align:left}
+  #avatar-btn:hover{transform:none;box-shadow:none}
+  #avatar-overlay{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.72);
+    display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow-y:auto}
+  #avatar-overlay.hidden{display:none}
+  #avatar-overlay:not(.hidden){animation:fadeIn .2s ease both}
+  #avatar-overlay:not(.hidden) .menu-panel{animation:popIn .28s cubic-bezier(.2,1.3,.4,1) both}
+  .avatar-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:12px 0}
+  .avatar-grid button{background:rgba(0,0,0,.45);border:2px solid rgba(163,230,53,.22);
+    border-radius:50%;aspect-ratio:1;font-size:1.5rem;padding:0;box-shadow:none;color:#fff}
+  .avatar-grid button.selected{border-color:var(--lime);box-shadow:var(--glow);background:rgba(163,230,53,.16)}
+  .ring-row{display:flex;gap:10px;justify-content:center;margin:12px 0}
+  .ring-row button{width:44px;height:44px;border-radius:50%;padding:0;background:rgba(0,0,0,.5);box-shadow:none}
+  .ring-row button.selected{box-shadow:0 0 16px rgba(255,255,255,.45);transform:scale(1.12)}
+  .streak-track{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}
+  .streak-day{border:1px solid rgba(163,230,53,.22);border-radius:12px;padding:8px 2px;
+    text-align:center;background:rgba(0,0,0,.35);font-size:.68rem;color:var(--muted)}
+  .streak-day .ico{font-size:1.25rem;display:block}
+  .streak-day.done{border-color:var(--lime);color:#e9ffd2;background:rgba(163,230,53,.14)}
+  .streak-day.today{border-color:var(--gold);box-shadow:0 0 14px rgba(251,191,36,.45);color:#fff}
+  .lb-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;margin:6px 0;
+    background:rgba(0,0,0,.35);border:1px solid rgba(163,230,53,.16)}
+  .lb-row.me{border-color:var(--lime);background:rgba(163,230,53,.13);box-shadow:var(--glow)}
+  .lb-row.top1{border-color:var(--gold);box-shadow:0 0 18px rgba(251,191,36,.4)}
+  .lb-row.top2{border-color:#cbd5e1;box-shadow:0 0 14px rgba(203,213,225,.3)}
+  .lb-row.top3{border-color:#d97706;box-shadow:0 0 14px rgba(217,119,6,.35)}
+  .lb-rank{font-weight:800;min-width:38px;text-align:center;font-size:1.05rem}
+  .lb-name{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-value{font-weight:800;color:var(--lime)}
+  .quest{border:1px solid rgba(163,230,53,.2);border-radius:14px;padding:12px;margin:10px 0;background:rgba(0,0,0,.35)}
+  .quest.claimed{opacity:.55}
+  .quest-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin:8px 0}
+  .quest-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--lime2),var(--lime));
+    box-shadow:0 0 10px rgba(163,230,53,.6);transition:width .4s ease}
   @media (prefers-reduced-motion: reduce){
     *,*::before,*::after{animation:none !important;transition:none !important}
     html{scroll-behavior:auto}
@@ -363,6 +403,8 @@
         <li>↩️ Selling a tree back pays <b>half its price</b> (minus the fee shown). Uncollected fruit on a sold tree is lost.</li>
         <li>🎡 Roulettes are <b>chance-based</b>: every spin wins a prize, but which prize is random. Spin only what you're happy to spend.</li>
         <li>📸 Instagram rewards have cooldowns (the free skip is once every 24 hours) and one-time offers can only be claimed once.</li>
+        <li>🔥 Claim your <b>daily streak reward</b> every day — rewards grow for 7 days, ending in a free Bronze spin. Miss a day and the streak resets.</li>
+        <li>🎯 Complete <b>quests</b> for bonus coins, and climb the <b>🏆 leaderboard</b> (richest players, most trees, biggest orchard).</li>
         <li>👤 <b>One account per player.</b> Don't exploit bugs or try to cheat the game — accounts that do may be removed.</li>
         <li>🛠️ This is a beta: the owner may adjust prices, prizes, balance, and events as the game grows.</li>
       </ul>
@@ -388,6 +430,7 @@
       </ul>
       <p><b>⚡ Boosters</b> double the fruit your trees grow while active. <b>⏩ Skips</b> instantly grow hours of fruit on your trees. Both can be won on roulettes and through Instagram rewards. Boosters and skips only affect trees that are still growing.</p>
       <p><b>⏳ Tree lifespan:</b> every tree produces for <b><span class="lifespan-days">7</span> days</b> from planting, then expires. <b>💵 Cash-outs:</b> 10 coins = $1, up to $<span class="cashout-cap">50</span>/day, paid from the payout pool (payouts may pause while it refills).</p>
+      <p><b>🔥 Daily streak:</b> claim a reward every day — coins, skips, a booster, and a free Bronze spin on day 7. <b>🎯 Quests</b> pay bonus coins for milestones like collecting fruit and spinning roulettes. <b>🏆 Leaderboard</b> ranks the richest players, most trees, and biggest orchards — tap your avatar to pick your icon and ring color.</p>
       <p><b>🎄 Big Christmas Event</b> arrives <b>December 25</b> — watch the countdown at the top of the game! 🎁</p>
       <p class="muted">Beta version — updated December 2026. New features and events are added over time; your account, trees, and balance carry over with every update.</p>
 
@@ -402,6 +445,20 @@
       </div>
       <p class="muted hidden" id="menu-msg-login">Log in to send a message.</p>
       <p class="msg" id="menu-msg-status"></p>
+    </div>
+  </div>
+
+  <!-- Avatar picker: preset icons + ring colors, no photo uploads -->
+  <div id="avatar-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Choose your avatar">
+    <div class="menu-panel">
+      <button id="avatar-close" type="button" aria-label="Close avatar picker"
+        style="position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:50%;padding:0;font-size:1.1rem;background:rgba(163,230,53,.12);color:#e9ffd2;border:1px solid var(--line);box-shadow:none">✕</button>
+      <h2>🎭 Your avatar</h2>
+      <p class="muted">Pick an icon and a ring color — it shows on the leaderboard next to your name.</p>
+      <div class="avatar-grid" id="avatar-grid"></div>
+      <p class="muted" style="text-align:center">Ring color</p>
+      <div class="ring-row" id="ring-row"></div>
+      <p class="msg" id="avatar-status" style="text-align:center"></p>
     </div>
   </div>
 
@@ -431,13 +488,18 @@
     <nav class="game-tabs" id="game-tabs">
       <button type="button" data-tab="orchard">🌳 Orchard</button>
       <button type="button" data-tab="roulettes">🎡 Roulettes</button>
+      <button type="button" data-tab="leaderboard">🏆 Ranks</button>
       <button type="button" data-tab="instagram">📸 Instagram</button>
       <button type="button" data-tab="owner" id="tab-btn-owner" class="hidden">👑 Owner</button>
     </nav>
     <div class="tab-panel" id="panel-orchard">
     <section class="card">
       <div class="row" style="align-items:center">
-        <h2 id="hello" style="margin:0"></h2>
+        <button id="avatar-btn" type="button" title="Tap to change your avatar">
+          <span class="avatar" id="my-avatar">🌳</span>
+          <h2 id="hello" style="margin:0"></h2>
+        </button>
+        <span style="flex:1"></span>
         <button id="logout" class="ghost small" type="button" style="flex:0">Log out</button>
       </div>
       <div class="wallet" style="margin-top:14px">
@@ -453,6 +515,10 @@
       <p class="muted hidden" id="cashout-cap-note" style="margin-top:4px"></p>
       <p class="muted hidden" id="booster-note-all" style="margin-top:8px"></p>
       <p class="msg" id="game-msg"></p>
+    </section>
+
+    <section class="card" id="streak-card">
+      <div id="streak-body"></div>
     </section>
 
     <section class="card">
@@ -474,6 +540,25 @@
       <p class="muted">Pick a wheel — <b>every spin wins a prize!</b> 🎁</p>
       <div class="wheel-icons" id="wheel-icons"></div>
       <div id="wheel-panel"></div>
+    </section>
+    </div>
+
+    <div class="tab-panel hidden" id="panel-leaderboard">
+    <section class="card">
+      <h2>🏆 Leaderboard</h2>
+      <nav class="owner-subtabs" id="lb-cats" aria-label="Leaderboard categories" style="margin-top:4px">
+        <button type="button" data-lb-cat="richest">💰 Richest</button>
+        <button type="button" data-lb-cat="trees">🌳 Most trees</button>
+        <button type="button" data-lb-cat="orchard">🍎 Top orchard</button>
+      </nav>
+      <div id="lb-list" style="margin-top:12px"></div>
+      <p class="muted" id="lb-my-rank" style="margin-top:10px"></p>
+    </section>
+
+    <section class="card">
+      <h2>🎯 Quests</h2>
+      <p class="muted">Complete quests for bonus coins — each one pays once.</p>
+      <div id="quest-list"></div>
     </section>
     </div>
 
@@ -648,6 +733,91 @@ function countdown(nextFruitAt) {
   return 'next fruit in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
 
+function ringHex(me, ringId) {
+  const rings = (me && me.avatarOptions && me.avatarOptions.rings) || [];
+  const r = rings.find(x => x.id === ringId);
+  return r ? r.hex : '#a3e635';
+}
+function avatarHtml(me, avatar, small) {
+  const a = avatar || { icon: '🌳', ring: 'lime' };
+  const hex = ringHex(me, a.ring);
+  return `<span class="avatar${small ? ' small' : ''}" style="border-color:${hex};box-shadow:0 0 12px ${hex}66">${a.icon}</span>`;
+}
+let lbCat = localStorage.getItem('bat-lb-cat') || 'richest';
+if (!['richest', 'trees', 'orchard'].includes(lbCat)) lbCat = 'richest';
+function renderRetention(me) {
+  // header avatar
+  const av = $('my-avatar');
+  if (av && me.avatar) {
+    av.textContent = me.avatar.icon;
+    av.style.borderColor = ringHex(me, me.avatar.ring);
+    av.style.boxShadow = `0 0 12px ${ringHex(me, me.avatar.ring)}66`;
+  }
+  // daily streak card
+  const st = me.streak;
+  if (st) {
+    const track = st.rewards.map(r => {
+      const done = st.claimedToday ? r.day <= st.cycleDay : r.day < st.cycleDay;
+      const today = r.day === st.cycleDay;
+      return `<div class="streak-day${done ? ' done' : ''}${today ? ' today' : ''}">
+        <span class="ico">${done && !today ? '✅' : r.emoji}</span>Day ${r.day}<br>${esc(r.label)}</div>`;
+    }).join('');
+    let action;
+    if (st.canClaim) {
+      const r = st.rewards[st.cycleDay - 1];
+      action = `<button type="button" data-streak-claim="1" style="width:100%">🔥 Claim day ${r.day}: ${r.emoji} ${esc(r.label)}</button>`;
+    } else {
+      action = `<p class="muted" style="text-align:center">✅ Claimed today! Next reward <span id="streak-countdown">tomorrow</span> — don't break the streak 🔥</p>`;
+    }
+    setHtml('streak-body', `
+      <div class="row" style="align-items:center">
+        <h2 style="margin:0">🔥 Daily streak: ${st.count} day${st.count === 1 ? '' : 's'}</h2>
+        <span style="flex:1"></span><span class="muted">best ${st.best}</span>
+      </div>
+      <div class="streak-track">${track}</div>
+      ${action}`);
+  }
+  // leaderboard
+  const lb = me.leaderboard;
+  if (lb) {
+    document.querySelectorAll('#lb-cats [data-lb-cat]').forEach(b =>
+      b.classList.toggle('active', b.dataset.lbCat === lbCat));
+    const board = lb[lbCat];
+    const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
+    setHtml('lb-list', board.top.length ? board.top.map(p => `
+      <div class="lb-row${p.rank <= 3 ? ' top' + p.rank : ''}${p.isMe ? ' me' : ''}">
+        <span class="lb-rank">${medals[p.rank] || '#' + p.rank}</span>
+        ${avatarHtml(me, p.avatar, true)}
+        <span class="lb-name">${esc(p.username)}${p.isMe ? ' (you)' : ''}</span>
+        <span class="lb-value">${esc(p.valueLabel)}</span>
+      </div>`).join('')
+      : '<p class="muted">No players yet — be the first on the board! 🌱</p>');
+    $('lb-my-rank').textContent = lb.viewerIsOwner
+      ? '👑 You are the owner — you run the orchard, so you are not ranked.'
+      : (board.myRank
+          ? `Your rank: #${board.myRank} of ${lb.totalPlayers} · ${board.myValueLabel}`
+          : '');
+  }
+  // quests
+  if (me.quests) {
+    setHtml('quest-list', me.quests.map(q => {
+      const pct = Math.min(100, Math.round(q.progress / q.target * 100));
+      const btn = q.claimed
+        ? '<button class="small ghost" type="button" disabled>✅ Claimed</button>'
+        : q.complete
+          ? `<button class="small gold" type="button" data-quest-claim="${q.id}">🎁 Claim ${q.rewardCoins.toLocaleString()} 🪙</button>`
+          : `<span class="muted">${q.progress.toLocaleString()} / ${q.target.toLocaleString()}</span>`;
+      return `<div class="quest${q.claimed ? ' claimed' : ''}">
+        <div class="row" style="align-items:center">
+          <b>${q.emoji} ${esc(q.label)}</b><span style="flex:1"></span>${btn}
+        </div>
+        <div class="quest-bar"><div class="quest-fill" style="width:${pct}%"></div></div>
+        <span class="muted">Reward: ${q.rewardCoins.toLocaleString()} coins</span>
+      </div>`;
+    }).join(''));
+  }
+}
+
 function render() {
   const me = state.me;
   $('auth').classList.toggle('hidden', !!me);
@@ -655,6 +825,7 @@ function render() {
   if (!me) return;
 
   $('hello').innerHTML = '👋 ' + esc(me.username) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
+  renderRetention(me);
   $('balance').textContent = money(me.balanceCents);
   $('coins').textContent = me.coins.toLocaleString() + ' 🪙';
   $('rate').textContent = me.trees.filter(t => !t.expired).reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
@@ -771,7 +942,7 @@ function render() {
     $('owner-stats').textContent =
       `${owner.players.length} accounts (${playerCount} players) · ${money(vault.totalCommissionCents)} commission earned · ${money(vault.totalPaidOutCents)} paid out to players`;
     setHtml('players', owner.players.map(p => `<tr>
-      <td>${esc(p.username)}${p.isOwner ? ' <span class="badge">OWNER</span>' : ''}</td>
+      <td>${avatarHtml(me, p.avatar, true)} ${esc(p.username)}${p.isOwner ? ' <span class="badge">OWNER</span>' : ''}</td>
       <td>${money(p.balanceCents)}</td><td>${p.coins.toLocaleString()}</td>
       <td>${p.treeCount}</td><td>${new Date(p.joinedAt).toLocaleDateString()}</td></tr>`).join(''));
     $('by-player-empty').classList.toggle('hidden', owner.byPlayer.length > 0);
@@ -832,12 +1003,38 @@ function ensureAudio() {
 const HOUSE = {
   bpm: 115,
   bars: [
-    { bass: 55.00,  chord: [220.00, 261.63, 329.63, 493.88] }, // Am9
-    { bass: 43.65,  chord: [174.61, 220.00, 261.63, 392.00] }, // Fmaj9
-    { bass: 65.41,  chord: [196.00, 246.94, 293.66, 329.63] }, // Cmaj9 (G B D E)
-    { bass: 49.00,  chord: [196.00, 246.94, 293.66, 440.00] }, // G9
+    { bass: 55.00,  chord: [220.00, 261.63, 329.63, 493.88], // Am9
+      hook: [659.25, 523.25, 440.00, 493.88] },               // E5 C5 A4 B4
+    { bass: 43.65,  chord: [174.61, 220.00, 261.63, 392.00], // Fmaj9
+      hook: [523.25, 440.00, 349.23, 392.00] },               // C5 A4 F4 G4
+    { bass: 65.41,  chord: [196.00, 246.94, 293.66, 329.63], // Cmaj9 (G B D E)
+      hook: [659.25, 587.33, 493.88, 523.25] },               // E5 D5 B4 C5
+    { bass: 49.00,  chord: [196.00, 246.94, 293.66, 440.00], // G9
+      hook: [587.33, 493.88, 440.00, 659.25] },               // D5 B4 A4 E5 (lift home)
   ],
 };
+// Adaptive layers: energy 0 = chill orchard groove, 1 = roulette energy.
+// Crossfades smoothly; wins add a short musical lift on top.
+let musicEnergy = 0, musicEnergyTarget = 0, musicLiftUntil = 0;
+function setMusicEnergy(v) { musicEnergyTarget = v; }
+function musicLift() {
+  if (!audioCtx) return;
+  musicLiftUntil = audioCtx.currentTime + 2.4;
+  // little riser into the win
+  const at = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 6;
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(220, at);
+  osc.frequency.exponentialRampToValueAtTime(880, at + 0.45);
+  f.frequency.setValueAtTime(400, at);
+  f.frequency.exponentialRampToValueAtTime(3200, at + 0.45);
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(0.035, at + 0.3);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.55);
+  osc.connect(f); f.connect(g); g.connect(musicGain || masterGain);
+  osc.start(at); osc.stop(at + 0.6);
+}
 let musicGain = null, noiseBuffer = null, houseStep = 0, nextStepAt = 0;
 function getNoise() {
   if (!noiseBuffer) {
@@ -906,15 +1103,27 @@ function padChord(chord, at, dur) { // airy sustained pad under each bar
     }
   }
 }
-function houseBass(freq, at, dur) { // smooth rolling bassline
+function housePluck(freq, at, gain) { // catchy melody hook pluck
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass';
+  f.frequency.setValueAtTime(2600, at);
+  f.frequency.exponentialRampToValueAtTime(700, at + 0.28);
+  osc.type = 'triangle'; osc.frequency.value = freq;
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(gain, at + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
+  osc.connect(f); f.connect(g); g.connect(musicGain);
+  osc.start(at); osc.stop(at + 0.4);
+}
+function houseBass(freq, at, dur, gainScale) { // smooth rolling bassline
   const osc = audioCtx.createOscillator(), sub = audioCtx.createOscillator();
   const g = audioCtx.createGain();
-  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520; f.Q.value = 2;
+  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520 + 380 * musicEnergy; f.Q.value = 2;
   osc.type = 'sawtooth'; osc.frequency.value = freq * 2;
   sub.type = 'sine'; sub.frequency.value = freq;
   const sg = audioCtx.createGain(); sg.gain.value = 0.8;
   g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(0.13, at + 0.015);
+  g.gain.linearRampToValueAtTime(0.13 * (gainScale || 1), at + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   osc.connect(f); sub.connect(sg); sg.connect(f); f.connect(g); g.connect(musicGain);
   osc.start(at); osc.stop(at + dur + 0.05);
@@ -924,16 +1133,26 @@ function scheduleStep(step, at) {
   const barDur = 60 / HOUSE.bpm * 4;
   const bar = HOUSE.bars[Math.floor(step / 16) % HOUSE.bars.length];
   const s16 = step % 16;
+  const e = musicEnergy; // 0 chill orchard → 1 roulette energy (crossfaded)
   if (s16 % 4 === 0) houseKick(at);                       // four-on-the-floor
   if (s16 === 4 || s16 === 12) houseClap(at);             // beats 2 & 4
   if (s16 % 4 === 2) houseHat(at, true, true);            // warm offbeat open hats
   else if (s16 % 2 === 0) houseHat(at, false, false);     // soft closed hats
+  if (e > 0.25 && s16 % 2 === 1)                          // energy layer: 16th hats
+    noiseHit(at, 0.035, 0.02 * e, 'highpass', 9000);
+  if (e > 0.5 && (s16 === 7 || s16 === 15))               // energy layer: shaker push
+    noiseHit(at, 0.09, 0.022 * e, 'bandpass', 6000, 0.8);
   if (s16 === 0) padChord(bar.chord, at, barDur + 0.2);   // airy pad
-  if (s16 === 6 || s16 === 14)                           // jazzy deep stabs
-    for (const fq of bar.chord) chordTone(fq, at, 0.42, 0.032, 1800);
+  if (s16 === 6 || s16 === 14)                           // jazzy deep stabs (brighter with energy)
+    for (const fq of bar.chord) chordTone(fq, at, 0.42, 0.032, 1800 + 1400 * e);
+  // memorable hook: pluck melody, syncopated, answers itself each bar
+  const hookSteps = [0, 3, 6, 10];
+  const hi = hookSteps.indexOf(s16);
+  if (hi >= 0) housePluck(bar.hook[hi], at, 0.055 + 0.02 * e);
+  if (s16 === 14) housePluck(bar.hook[3] * 2, at, 0.03 + 0.015 * e); // sparkle octave
   if (s16 === 2 || s16 === 6 || s16 === 10 || s16 === 14) // offbeat bass groove
-    houseBass(bar.bass, at, 0.24);
-  if (s16 === 11) houseBass(bar.bass * 1.5, at, 0.18);    // little lift
+    houseBass(bar.bass, at, 0.24, 1 + 0.35 * e);
+  if (s16 === 11) houseBass(bar.bass * 1.5, at, 0.18, 1 + 0.3 * e); // little lift
 }
 function startMusic() {
   if (!musicGain) {
@@ -946,6 +1165,10 @@ function startMusic() {
   houseStep = 0;
   musicTimer = setInterval(() => {
     if (!soundOn || !audioCtx) return;
+    // smooth crossfade toward the tab's energy (win lift overrides briefly)
+    const target = audioCtx.currentTime < musicLiftUntil ? 1 : musicEnergyTarget;
+    musicEnergy += (target - musicEnergy) * 0.08;
+    if (Math.abs(target - musicEnergy) < 0.01) musicEnergy = target;
     if (nextStepAt < audioCtx.currentTime - 0.3) nextStepAt = audioCtx.currentTime + 0.05;
     while (nextStepAt < audioCtx.currentTime + 0.35) {
       scheduleStep(houseStep, nextStepAt);
@@ -979,6 +1202,7 @@ function spinSound() {
 }
 function winSound() {
   if (!ensureAudio()) return;
+  musicLift(); // musical lift/fill under the win chime
   const at = audioCtx.currentTime + 0.02;
   [659.25, 783.99, 987.77, 1318.51].forEach((f, i) => softNote(f, at + i * 0.13, 1.1, 0.085, 'triangle'));
   softNote(1567.98, at + 0.56, 1.4, 0.055, 'sine');
@@ -1087,11 +1311,12 @@ document.addEventListener('click', e => {
 
 // ---------- game tabs ----------
 let activeTab = localStorage.getItem('bat-tab') || 'orchard';
-if (!['orchard', 'roulettes', 'instagram', 'owner'].includes(activeTab)) activeTab = 'orchard';
+if (!['orchard', 'roulettes', 'leaderboard', 'instagram', 'owner'].includes(activeTab)) activeTab = 'orchard';
 function showTab(name) {
   activeTab = name;
   localStorage.setItem('bat-tab', name);
-  for (const t of ['orchard', 'roulettes', 'instagram', 'owner']) {
+  setMusicEnergy(name === 'roulettes' ? 1 : 0); // adaptive music layers
+  for (const t of ['orchard', 'roulettes', 'leaderboard', 'instagram', 'owner']) {
     $('panel-' + t).classList.toggle('hidden', t !== name);
   }
   document.querySelectorAll('#game-tabs [data-tab]').forEach(b =>
@@ -1119,6 +1344,69 @@ function showOwnerTab(name) {
 document.querySelectorAll('#owner-subtabs [data-owner-tab]').forEach(b =>
   b.addEventListener('click', () => showOwnerTab(b.dataset.ownerTab)));
 showOwnerTab(activeOwnerTab);
+
+// ---------- retention: leaderboard cats, streak/quest claims, avatar picker ----------
+document.querySelectorAll('#lb-cats [data-lb-cat]').forEach(b =>
+  b.addEventListener('click', () => {
+    lbCat = b.dataset.lbCat;
+    localStorage.setItem('bat-lb-cat', lbCat);
+    if (state && state.me) renderRetention(state.me);
+  }));
+document.addEventListener('click', async e => {
+  const streakBtn = e.target.closest('[data-streak-claim]');
+  const questBtn = e.target.closest('[data-quest-claim]');
+  try {
+    if (streakBtn) {
+      streakBtn.disabled = true;
+      const s = await api('/api/streak/claim', {});
+      winSound();
+      applyState(s, s.streakReward ? s.streakReward.message : '🔥 Daily reward claimed!');
+    } else if (questBtn) {
+      questBtn.disabled = true;
+      const s = await api('/api/quest/claim', { id: questBtn.dataset.questClaim });
+      winSound();
+      applyState(s, s.questReward
+        ? `🎯 Quest complete: ${s.questReward.label} — +${s.questReward.rewardCoins.toLocaleString()} coins! 🪙`
+        : '🎯 Quest reward claimed!');
+    }
+  } catch (err) { $('game-msg').textContent = err.message; }
+});
+let avatarDraft = null;
+function openAvatarPicker() {
+  if (!state || !state.me) return;
+  avatarDraft = { ...state.me.avatar };
+  const opts = state.me.avatarOptions;
+  $('avatar-grid').innerHTML = opts.icons.map(icon =>
+    `<button type="button" data-avatar-icon="${icon}" class="${icon === avatarDraft.icon ? 'selected' : ''}">${icon}</button>`).join('');
+  $('ring-row').innerHTML = opts.rings.map(r =>
+    `<button type="button" data-avatar-ring="${r.id}" title="${esc(r.label)}"
+      class="${r.id === avatarDraft.ring ? 'selected' : ''}"
+      style="border:4px solid ${r.hex}"></button>`).join('');
+  $('avatar-status').textContent = '';
+  $('avatar-overlay').classList.remove('hidden');
+}
+function closeAvatarPicker() { $('avatar-overlay').classList.add('hidden'); }
+$('avatar-btn').onclick = openAvatarPicker;
+$('avatar-close').onclick = closeAvatarPicker;
+$('avatar-overlay').addEventListener('click', e => {
+  if (e.target === $('avatar-overlay')) closeAvatarPicker();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAvatarPicker(); });
+document.addEventListener('click', async e => {
+  const iconBtn = e.target.closest('[data-avatar-icon]');
+  const ringBtn = e.target.closest('[data-avatar-ring]');
+  if (!iconBtn && !ringBtn) return;
+  if (iconBtn) avatarDraft.icon = iconBtn.dataset.avatarIcon;
+  if (ringBtn) avatarDraft.ring = ringBtn.dataset.avatarRing;
+  document.querySelectorAll('[data-avatar-icon]').forEach(b =>
+    b.classList.toggle('selected', b.dataset.avatarIcon === avatarDraft.icon));
+  document.querySelectorAll('[data-avatar-ring]').forEach(b =>
+    b.classList.toggle('selected', b.dataset.avatarRing === avatarDraft.ring));
+  try {
+    applyState(await api('/api/avatar', avatarDraft));
+    $('avatar-status').textContent = '✅ Avatar saved!';
+  } catch (err) { $('avatar-status').textContent = err.message; }
+});
 
 // ---------- menu: rules, game info, questions/concerns ----------
 function openMenu() {
@@ -1292,6 +1580,15 @@ function tickTimers() {
     if (el.textContent !== text) el.textContent = text;
     if (next - (Date.now() + clockSkew) <= 0) becameRipe = true;
   });
+  const streakCd = $('streak-countdown');
+  const streak = state.me.streak;
+  if (streakCd && streak && streak.nextClaimAt) {
+    const ms = Math.max(0, streak.nextClaimAt - (Date.now() + clockSkew));
+    const hrs = Math.floor(ms / 3600000), mins = Math.floor(ms % 3600000 / 60000);
+    const text = `in ${hrs}h ${mins}m`;
+    if (streakCd.textContent !== text) streakCd.textContent = text;
+    if (ms <= 0) becameRipe = true; // new day: streak claimable again
+  }
   const ig = state.me.instagramDaily;
   const cd = $('ig-daily-cooldown');
   if (ig && cd && !cd.classList.contains('hidden') && ig.nextAvailableAt) {

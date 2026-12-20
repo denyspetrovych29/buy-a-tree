@@ -190,6 +190,156 @@ function igDailyState(user) {
   };
 }
 
+// ---------- retention: avatars, daily streak, quests, leaderboard ----------
+// Preset avatars only (no photo uploads): emoji icon + ring color, both
+// validated server-side against these allowlists.
+const AVATAR_ICONS = ['🌳','🦊','🐺','🤖','👾','🦁','🔥','💎','🌲','🐼','🦉','🐸',
+  '🚀','⭐','🍎','🥭','🦄','🐲','🎧','⚡','🌙','☀️','🍀','👑'];
+const AVATAR_RINGS = [
+  { id: 'lime',   label: 'Lime',   hex: '#a3e635' },
+  { id: 'gold',   label: 'Gold',   hex: '#fbbf24' },
+  { id: 'purple', label: 'Purple', hex: '#a78bfa' },
+  { id: 'cyan',   label: 'Cyan',   hex: '#22d3ee' },
+  { id: 'pink',   label: 'Pink',   hex: '#f472b6' },
+  { id: 'orange', label: 'Orange', hex: '#fb923c' },
+];
+const DEFAULT_AVATAR = { icon: '🌳', ring: 'lime' };
+function validAvatar(a) {
+  return a && AVATAR_ICONS.includes(a.icon) && AVATAR_RINGS.some(r => r.id === a.ring);
+}
+function avatarOf(user) { return validAvatar(user.avatar) ? user.avatar : { ...DEFAULT_AVATAR }; }
+
+// Daily streak: claim once per calendar day (America/Los_Angeles),
+// escalating 7-day reward cycle that repeats.
+const STREAK_REWARDS = [
+  { day: 1, label: '100 coins',          emoji: '🪙', kind: 'coins',   coins: 100 },
+  { day: 2, label: '200 coins',          emoji: '🪙', kind: 'coins',   coins: 200 },
+  { day: 3, label: '15-min skip',        emoji: '⏩', kind: 'skip15' },
+  { day: 4, label: '400 coins',          emoji: '🪙', kind: 'coins',   coins: 400 },
+  { day: 5, label: '2x Booster 1h',      emoji: '⚡', kind: 'booster', hours: 1 },
+  { day: 6, label: '800 coins',          emoji: '🪙', kind: 'coins',   coins: 800 },
+  { day: 7, label: 'FREE Bronze spin',   emoji: '🎡', kind: 'free-spin' },
+];
+const laDateFmt = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+function laDateStr(ts) { return laDateFmt.format(new Date(ts)); } // YYYY-MM-DD in LA
+function shiftDateStr(dateStr, days) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+function laNextMidnight(ts) {
+  // Offset trick: read LA wall-clock parts, treat them as UTC, derive offset.
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(ts)).map(p => [p.type, p.value]));
+  const wallAsUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day,
+    +parts.hour, +parts.minute, +parts.second);
+  const offsetMs = wallAsUtc - Math.floor(ts / 1000) * 1000;
+  return Date.UTC(+parts.year, +parts.month - 1, +parts.day + 1) - offsetMs;
+}
+function streakOf(user) {
+  const s = user.streak || {};
+  return {
+    count: typeof s.count === 'number' ? s.count : 0,
+    best: typeof s.best === 'number' ? s.best : 0,
+    lastClaimDate: typeof s.lastClaimDate === 'string' ? s.lastClaimDate : null,
+  };
+}
+function streakState(user) {
+  const at = now();
+  const today = laDateStr(at);
+  const s = streakOf(user);
+  const claimedToday = s.lastClaimDate === today;
+  const alive = claimedToday || s.lastClaimDate === shiftDateStr(today, -1);
+  const count = alive ? s.count : 0; // missed a day: streak already reset
+  const nextDay = claimedToday ? ((count - 1) % 7) + 1 : (count % 7) + 1;
+  return {
+    count, best: Math.max(s.best, count), claimedToday,
+    canClaim: !claimedToday,
+    cycleDay: nextDay, // reward day claimed today / claimable now
+    nextClaimAt: claimedToday ? laNextMidnight(at) : null,
+    rewards: STREAK_REWARDS.map(r => ({ day: r.day, label: r.label, emoji: r.emoji })),
+  };
+}
+
+// Quests: one-time goals with coin rewards. Progress from server counters
+// (stats) or live state (trees owned, best streak).
+const QUESTS = [
+  { id: 'collect-500',    emoji: '🧺', label: 'Collect 500 coins',        target: 500,  rewardCoins: 100,  metric: 'coinsCollected' },
+  { id: 'collect-5000',   emoji: '🧺', label: 'Collect 5,000 coins',      target: 5000, rewardCoins: 750,  metric: 'coinsCollected' },
+  { id: 'own-3-trees',    emoji: '🌱', label: 'Own 3 trees',              target: 3,    rewardCoins: 150,  metric: 'treesOwned' },
+  { id: 'own-10-trees',   emoji: '🌳', label: 'Own 10 trees',             target: 10,   rewardCoins: 1000, metric: 'treesOwned' },
+  { id: 'golden-mango',   emoji: '🥭', label: 'Buy a Golden Mango',       target: 1,    rewardCoins: 500,  metric: 'goldenMango' },
+  { id: 'spin-1',         emoji: '🎡', label: 'Spin a roulette',          target: 1,    rewardCoins: 100,  metric: 'spins' },
+  { id: 'spin-10',        emoji: '🎡', label: 'Spin roulettes 10 times',  target: 10,   rewardCoins: 600,  metric: 'spins' },
+  { id: 'cashout-1',      emoji: '💵', label: 'Cash out coins',           target: 1,    rewardCoins: 150,  metric: 'cashouts' },
+  { id: 'streak-7',       emoji: '🔥', label: 'Reach a 7-day streak',     target: 7,    rewardCoins: 1000, metric: 'bestStreak' },
+];
+function statsOf(user) {
+  const s = user.stats || {};
+  const num = k => (typeof s[k] === 'number' && s[k] >= 0 ? s[k] : 0);
+  return {
+    coinsCollected: num('coinsCollected'), spins: num('spins'),
+    cashouts: num('cashouts'), goldenMango: num('goldenMango'),
+  };
+}
+function questProgress(user, metric) {
+  if (metric === 'treesOwned') return user.trees.length;
+  if (metric === 'bestStreak') return Math.max(streakOf(user).best, streakState(user).count);
+  return statsOf(user)[metric] || 0;
+}
+function questsState(user) {
+  const claimed = user.questsClaimed || {};
+  return QUESTS.map(q => {
+    const progress = Math.min(questProgress(user, q.metric), q.target);
+    return {
+      id: q.id, emoji: q.emoji, label: q.label, target: q.target,
+      rewardCoins: q.rewardCoins, progress,
+      complete: progress >= q.target, claimed: !!claimed[q.id],
+    };
+  });
+}
+
+// Leaderboard: players only (owner is the house, excluded from rankings).
+// Richest = balance + coin value (10 coins = $1). No vault data exposed.
+function leaderboardState(viewer) {
+  const at = now();
+  const players = Object.values(db.users).filter(u => !u.isOwner).map(u => ({
+    username: u.username,
+    avatar: avatarOf(u),
+    joinedAt: u.joinedAt,
+    richestCents: u.balanceCents + u.coins * 10,
+    treeCount: u.trees.length,
+    orchardRate: u.trees.filter(t => !treeExpired(t, at))
+      .reduce((a, t) => a + speciesById[t.species].coinsPerHour, 0),
+  }));
+  const board = (key, fmt) => {
+    const sorted = [...players].sort((a, b) => b[key] - a[key] || a.joinedAt - b.joinedAt);
+    const myIdx = viewer.isOwner ? -1
+      : sorted.findIndex(p => p.username.toLowerCase() === viewer.username.toLowerCase());
+    return {
+      top: sorted.slice(0, 20).map((p, i) => ({
+        rank: i + 1, username: p.username, avatar: p.avatar,
+        value: p[key], valueLabel: fmt(p[key]),
+        isMe: !viewer.isOwner && p.username.toLowerCase() === viewer.username.toLowerCase(),
+      })),
+      myRank: viewer.isOwner ? null : (myIdx >= 0 ? myIdx + 1 : null),
+      myValue: myIdx >= 0 ? sorted[myIdx][key] : null,
+      myValueLabel: myIdx >= 0 ? fmt(sorted[myIdx][key]) : null,
+    };
+  };
+  const moneyLabel = c => '$' + (c / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  return {
+    totalPlayers: players.length,
+    viewerIsOwner: !!viewer.isOwner, // client shows 👑 instead of a rank
+    richest: board('richestCents', moneyLabel),
+    trees: board('treeCount', v => v + (v === 1 ? ' tree' : ' trees')),
+    orchard: board('orchardRate', v => v.toLocaleString() + ' coins/hr'),
+  };
+}
+
 // ---------- persistence ----------
 function freshDb() {
   return {
@@ -251,6 +401,27 @@ function normalizeState() {
   for (const user of Object.values(db.users)) {
     if (!Array.isArray(user.trees)) { user.trees = []; changed = true; }
     if (!Array.isArray(user.cashoutLog)) { user.cashoutLog = []; changed = true; }
+    // Retention fields: normalize without resetting anything. Quest
+    // counters backfill from the ledger / current trees where easy.
+    if (!validAvatar(user.avatar)) { user.avatar = { ...DEFAULT_AVATAR }; changed = true; }
+    if (!user.streak || typeof user.streak !== 'object') {
+      user.streak = { count: 0, best: 0, lastClaimDate: null }; changed = true;
+    }
+    if (!user.questsClaimed || typeof user.questsClaimed !== 'object') {
+      user.questsClaimed = {}; changed = true;
+    }
+    if (!user.stats || typeof user.stats !== 'object') {
+      const mine = db.commission.ledger.filter(e =>
+        e.username && e.username.toLowerCase() === (user.username || '').toLowerCase());
+      user.stats = {
+        coinsCollected: 0,
+        spins: mine.filter(e => e.type === 'roulette').length,
+        cashouts: mine.filter(e => e.type === 'cashout').length,
+        goldenMango: (user.trees.some(t => t.species === 'golden-mango')
+          || mine.some(e => e.type === 'purchase' && e.tree === 'Golden Mango')) ? 1 : 0,
+      };
+      changed = true;
+    }
     for (const tree of user.trees) {
       if (typeof tree.expiresAt !== 'number') {
         tree.expiresAt = now() + lifespanMs();
@@ -500,6 +671,11 @@ function publicState(sess) {
       usedCents: cashoutUsedCents(u, at),
       remainingCents: Math.max(0, db.settings.dailyCashoutCapCents - cashoutUsedCents(u, at)),
     },
+    avatar: avatarOf(u),
+    avatarOptions: { icons: AVATAR_ICONS, rings: AVATAR_RINGS },
+    streak: streakState(u),
+    quests: questsState(u),
+    leaderboard: leaderboardState(u),
     serverNow: at,
   };
   if (u.isOwner) {
@@ -518,7 +694,7 @@ function publicState(sess) {
       players: Object.values(db.users)
         .sort((a, b) => a.joinedAt - b.joinedAt)
         .map(p => ({
-          username: p.username, isOwner: !!p.isOwner,
+          username: p.username, isOwner: !!p.isOwner, avatar: avatarOf(p),
           balanceCents: p.balanceCents, coins: p.coins,
           treeCount: p.trees.length, joinedAt: p.joinedAt,
         })),
@@ -604,6 +780,10 @@ const routes = {
     db.users[key] = {
       username: name, salt, passHash: hashPassword(password, salt),
       balanceCents: 100000, coins: 0, trees: [], cashoutLog: [],
+      avatar: { ...DEFAULT_AVATAR },
+      streak: { count: 0, best: 0, lastClaimDate: null },
+      stats: { coinsCollected: 0, spins: 0, cashouts: 0, goldenMango: 0 },
+      questsClaimed: {},
       joinedAt: now(), isOwner: wantsOwner,
     };
     const token = newSession(key);
@@ -640,6 +820,7 @@ const routes = {
     if (u.balanceCents < sp.priceCents) return sendJson(res, 400, { error: 'Not enough money for that tree.' });
     u.balanceCents -= sp.priceCents;
     u.trees.push(newTree(sp.id));
+    if (sp.id === 'golden-mango') { u.stats = statsOf(u); u.stats.goldenMango += 1; }
     recordCommission(u, 'purchase', sp.name, sp.priceCents);
     await save();
     sendJson(res, 200, publicState(sess));
@@ -660,6 +841,7 @@ const routes = {
       }
     }
     sess.user.coins += gained;
+    if (gained > 0) { sess.user.stats = statsOf(sess.user); sess.user.stats.coinsCollected += gained; }
     await save();
     const state = publicState(sess);
     state.collectedCoins = gained;
@@ -701,6 +883,7 @@ const routes = {
       u.cashoutLog = u.cashoutLog.filter(e => e.at > now() - 2 * DAY);
     }
     u.balanceCents += netCents;
+    u.stats = statsOf(u); u.stats.cashouts += 1;
     await save();
     const state = publicState(sess);
     state.cashedOutCents = netCents;
@@ -829,6 +1012,7 @@ const routes = {
     if (u.balanceCents < wheel.spinCostCents)
       return sendJson(res, 400, { error: `You need $${wheel.spinCostCents / 100} to spin the ${wheel.name}.` });
     u.balanceCents -= wheel.spinCostCents;
+    u.stats = statsOf(u); u.stats.spins += 1;
     const prize = pickWheelPrize(wheel);
     const message = applyWheelPrize(u, prize);
     // House margin -> owner commission (dashboard only). Owner pays none.
@@ -846,6 +1030,85 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.wheelPrize = { tier: wheel.id, id: prize.id, label: prize.label, emoji: prize.emoji, message };
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/avatar': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const { icon, ring } = await readBody(req);
+    if (!AVATAR_ICONS.includes(icon) || !AVATAR_RINGS.some(r => r.id === ring))
+      return sendJson(res, 400, { error: 'Pick an avatar and ring color from the list.' });
+    sess.user.avatar = { icon, ring };
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
+  'POST /api/streak/claim': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const u = sess.user;
+    const today = laDateStr(now());
+    const s = streakOf(u);
+    if (s.lastClaimDate === today)
+      return sendJson(res, 400, { error: '🔥 Daily reward already claimed — come back tomorrow!' });
+    const count = s.lastClaimDate === shiftDateStr(today, -1) ? s.count + 1 : 1;
+    u.streak = { count, best: Math.max(s.best, count), lastClaimDate: today };
+    const reward = STREAK_REWARDS[(count - 1) % 7];
+    let message;
+    if (reward.kind === 'coins') {
+      u.coins += reward.coins;
+      message = `🔥 Day ${reward.day} streak reward: ${reward.coins.toLocaleString()} free coins! 🪙`;
+    } else if (reward.kind === 'skip15') {
+      const liveTrees = u.trees.filter(t => !treeExpired(t, now()));
+      if (liveTrees.length > 0) {
+        for (const tree of liveTrees) {
+          tree.lastCollectAt -= 15 * 60 * 1000;
+          if (tree.plantedAt) tree.plantedAt -= 15 * 60 * 1000;
+        }
+        message = '🔥 Day 3 streak reward: 15-minute skip! All your trees just grew 15 minutes of fruit ⏩';
+      } else {
+        u.coins += 150;
+        message = '🔥 Day 3 streak reward: 150 free coins! 🪙';
+      }
+    } else if (reward.kind === 'booster') {
+      applyBooster(u, reward.hours);
+      message = '🔥 Day 5 streak reward: 2x Booster for 1 hour! All your trees grow double fruit ⚡';
+    } else { // free Bronze spin: no charge, no commission
+      const wheel = WHEELS.find(w => w.id === 'bronze');
+      const prize = pickWheelPrize(wheel);
+      const prizeMessage = applyWheelPrize(u, prize);
+      u.stats = statsOf(u); u.stats.spins += 1;
+      message = `🔥 Day 7 streak reward: FREE Bronze spin! ${prizeMessage}`;
+      const state = publicState(sess);
+      state.streakReward = { day: reward.day, label: reward.label, message };
+      state.wheelPrize = { tier: wheel.id, id: prize.id, label: prize.label, emoji: prize.emoji, message: prizeMessage };
+      await save();
+      return sendJson(res, 200, state);
+    }
+    await save();
+    const state = publicState(sess);
+    state.streakReward = { day: reward.day, label: reward.label, message };
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/quest/claim': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const { id } = await readBody(req);
+    const quest = QUESTS.find(q => q.id === id);
+    if (!quest) return sendJson(res, 400, { error: 'Unknown quest.' });
+    const u = sess.user;
+    if (!u.questsClaimed || typeof u.questsClaimed !== 'object') u.questsClaimed = {};
+    if (u.questsClaimed[quest.id])
+      return sendJson(res, 400, { error: 'Quest reward already claimed.' });
+    if (questProgress(u, quest.metric) < quest.target)
+      return sendJson(res, 400, { error: 'Quest not complete yet — keep going! 🌱' });
+    u.questsClaimed[quest.id] = now();
+    u.coins += quest.rewardCoins;
+    await save();
+    const state = publicState(sess);
+    state.questReward = { id: quest.id, label: quest.label, rewardCoins: quest.rewardCoins };
     sendJson(res, 200, state);
   },
 
