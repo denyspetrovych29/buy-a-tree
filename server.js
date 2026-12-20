@@ -40,6 +40,7 @@ function freshDb() {
     sessions: {},     // token -> username key
     commission: { ratePercent: 10, pendingCents: 0, collectedCents: 0, ledger: [] },
     nextTreeId: 1,
+    grants: {},       // one-time grant key -> timestamp applied (idempotency flags)
   };
 }
 let db = freshDb();
@@ -119,6 +120,33 @@ function save() {
   const result = writeChain.then(write, write);
   writeChain = result.catch(err => console.error('save failed:', err.message));
   return result;
+}
+
+// ---------- one-time grants (idempotent startup migrations) ----------
+// Owner-approved grant: $10,000 to player "Apryidun" (2026-12-19). Applied
+// once, the first time the server starts with that account present; the flag
+// in db.grants prevents any repeat. If the account doesn't exist yet, the
+// flag is left unset so the grant applies at a future startup instead.
+const ONE_TIME_GRANTS = [
+  { key: 'apryidun-10000-2026-12-19', username: 'Apryidun', amountCents: 1000000 },
+];
+async function applyOneTimeGrants() {
+  if (!db.grants || typeof db.grants !== 'object') db.grants = {};
+  let changed = false;
+  for (const grant of ONE_TIME_GRANTS) {
+    if (db.grants[grant.key]) continue; // already applied — never grant twice
+    const user = db.users[grant.username.toLowerCase()]
+      || Object.values(db.users).find(u => u.username && u.username.toLowerCase() === grant.username.toLowerCase());
+    if (!user) {
+      console.log(`grant pending: ${grant.username} not found`);
+      continue;
+    }
+    user.balanceCents += grant.amountCents;
+    db.grants[grant.key] = Date.now();
+    changed = true;
+    console.log(`grant: ${grant.username} +$${(grant.amountCents / 100).toLocaleString('en-US')}`);
+  }
+  if (changed) await save(); // persist balance + flag before serving traffic
 }
 
 // ---------- helpers ----------
@@ -400,6 +428,7 @@ const server = http.createServer(async (req, res) => {
 (async () => {
   try {
     await loadDb();
+    await applyOneTimeGrants();
   } catch (err) {
     // Never start empty over existing data: exit so the host restarts us.
     console.error('Failed to load game state:', err.message);
