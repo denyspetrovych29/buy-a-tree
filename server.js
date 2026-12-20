@@ -24,25 +24,38 @@ const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
 // priceCents / coinsPerHour — all game math is server-side; client values are never trusted.
+// Economy v2 (2026-12-20): new trees yield ~11% of price in coins/hour, so
+// over a 7-day life gross fruit ≈1.7-1.9x price (10 coins = $1). After the
+// 10% cash-out fee + half-price sell-back the player roughly doubles their
+// money in a week — generous and fair, not the old 10-17x money printer.
+// Existing trees are GRANDFATHERED at their pre-v2 yield (LEGACY_YIELDS,
+// stamped onto each tree as yieldCoinsPerHour by migration).
 const CATALOG = [
-  { id: 'apple',        name: 'Apple Tree',   emoji: '🍎', priceCents: 2000,   coinsPerHour: 15 },
-  { id: 'peach',        name: 'Peach Tree',   emoji: '🍑', priceCents: 4500,   coinsPerHour: 38 },
-  { id: 'grape',        name: 'Grape Vine',   emoji: '🍇', priceCents: 9000,   coinsPerHour: 80 },
-  { id: 'orange',       name: 'Orange Tree',  emoji: '🍊', priceCents: 15000,  coinsPerHour: 140 },
-  { id: 'pistachio',    name: 'Pistachio',    emoji: '🌰', priceCents: 32000,  coinsPerHour: 320 },
-  { id: 'avocado',      name: 'Avocado Tree', emoji: '🥑', priceCents: 60000,  coinsPerHour: 640 },
-  { id: 'golden-mango', name: 'Golden Mango', emoji: '🥭', priceCents: 120000, coinsPerHour: 1400 },
+  { id: 'apple',        name: 'Apple Tree',   emoji: '🍎', priceCents: 2000,   coinsPerHour: 2 },
+  { id: 'peach',        name: 'Peach Tree',   emoji: '🍑', priceCents: 4500,   coinsPerHour: 5 },
+  { id: 'grape',        name: 'Grape Vine',   emoji: '🍇', priceCents: 9000,   coinsPerHour: 10 },
+  { id: 'orange',       name: 'Orange Tree',  emoji: '🍊', priceCents: 15000,  coinsPerHour: 17 },
+  { id: 'pistachio',    name: 'Pistachio',    emoji: '🌰', priceCents: 32000,  coinsPerHour: 35 },
+  { id: 'avocado',      name: 'Avocado Tree', emoji: '🥑', priceCents: 60000,  coinsPerHour: 66 },
+  { id: 'golden-mango', name: 'Golden Mango', emoji: '🥭', priceCents: 120000, coinsPerHour: 132 },
 ];
+// Pre-v2 yields, only for grandfathering trees planted before the rebalance.
+const LEGACY_YIELDS = {
+  'apple': 15, 'peach': 38, 'grape': 80, 'orange': 140,
+  'pistachio': 320, 'avocado': 640, 'golden-mango': 1400,
+  'christmas-tree': 120, 'golden-christmas-tree': 200,
+  'pine-tree': 40, 'frost-pine': 150, 'diamond-pine': 500,
+};
 const speciesById = Object.fromEntries(CATALOG.map(s => [s.id, s]));
 
 // Special prize-only species (not in the shop): won on the roulettes.
 // priceCents is the nominal value; sell-back pays half, like shop trees.
 const SPECIAL_CATALOG = [
-  { id: 'christmas-tree',        name: 'Christmas Tree',        emoji: '🎄', priceCents: 40000,  coinsPerHour: 120 },
-  { id: 'golden-christmas-tree', name: 'Golden Christmas Tree', emoji: '🌟', priceCents: 60000,  coinsPerHour: 200 },
-  { id: 'pine-tree',             name: 'Pine Tree',             emoji: '🌲', priceCents: 12000,  coinsPerHour: 40 },
-  { id: 'frost-pine',            name: 'Frost Pine',            emoji: '❄️', priceCents: 45000,  coinsPerHour: 150 },
-  { id: 'diamond-pine',          name: 'Diamond Pine',          emoji: '💎', priceCents: 200000, coinsPerHour: 500 },
+  { id: 'christmas-tree',        name: 'Christmas Tree',        emoji: '🎄', priceCents: 40000,  coinsPerHour: 44 },
+  { id: 'golden-christmas-tree', name: 'Golden Christmas Tree', emoji: '🌟', priceCents: 60000,  coinsPerHour: 66 },
+  { id: 'pine-tree',             name: 'Pine Tree',             emoji: '🌲', priceCents: 12000,  coinsPerHour: 13 },
+  { id: 'frost-pine',            name: 'Frost Pine',            emoji: '❄️', priceCents: 45000,  coinsPerHour: 50 },
+  { id: 'diamond-pine',          name: 'Diamond Pine',          emoji: '💎', priceCents: 200000, coinsPerHour: 220 },
 ];
 for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
 
@@ -56,22 +69,22 @@ for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
 //   Gold   $1000: EV $587.50 / commission $512.50
 const WHEELS = [
   { id: 'bronze', name: 'Bronze Roulette', emoji: '🥉', spinCostCents: 5000, prizes: [
-    { id: 'pine-tree', label: 'Pine Tree (40 coins/hr)', emoji: '🌲', weight: 8,  valueCents: 12000, kind: 'tree', species: 'pine-tree' },
+    { id: 'pine-tree', label: 'Pine Tree (13 coins/hr)', emoji: '🌲', weight: 8,  valueCents: 12000, kind: 'tree', species: 'pine-tree' },
     { id: 'coins-300', label: '300 free coins',          emoji: '🪙', weight: 32, valueCents: 3000,  kind: 'coins', coins: 300 },
     { id: 'booster-1h', label: '2x Booster for 1 hour',  emoji: '⚡', weight: 20, valueCents: 3000,  kind: 'booster', hours: 1 },
     { id: 'skip-1h',   label: 'Skip 1 hour (all trees)', emoji: '⏩', weight: 20, valueCents: 2500,  kind: 'skip', hours: 1 },
     { id: 'coins-150', label: '150 free coins',          emoji: '🪙', weight: 20, valueCents: 1500,  kind: 'coins', coins: 150 },
   ]},
   { id: 'silver', name: 'Silver Roulette', emoji: '🥈', spinCostCents: 25000, prizes: [
-    { id: 'frost-pine',     label: 'Frost Pine (150 coins/hr)', emoji: '❄️', weight: 10, valueCents: 45000, kind: 'tree', species: 'frost-pine' },
-    { id: 'christmas-tree', label: 'Christmas Tree (120 coins/hr)', emoji: '🎄', weight: 15, valueCents: 40000, kind: 'tree', species: 'christmas-tree' },
+    { id: 'frost-pine',     label: 'Frost Pine (50 coins/hr)', emoji: '❄️', weight: 10, valueCents: 45000, kind: 'tree', species: 'frost-pine' },
+    { id: 'christmas-tree', label: 'Christmas Tree (44 coins/hr)', emoji: '🎄', weight: 15, valueCents: 40000, kind: 'tree', species: 'christmas-tree' },
     { id: 'coins-1500',     label: '1,500 free coins', emoji: '🪙', weight: 30, valueCents: 15000, kind: 'coins', coins: 1500 },
     { id: 'booster-3h',     label: '2x Booster for 3 hours', emoji: '⚡', weight: 20, valueCents: 10000, kind: 'booster', hours: 3 },
     { id: 'skip-3h',        label: 'Skip 3 hours (all trees)', emoji: '⏩', weight: 25, valueCents: 7500, kind: 'skip', hours: 3 },
   ]},
   { id: 'gold', name: 'Gold Roulette', emoji: '🥇', spinCostCents: 100000, prizes: [
-    { id: 'diamond-pine',          label: 'Diamond Pine (500 coins/hr)', emoji: '💎', weight: 10, valueCents: 200000, kind: 'tree', species: 'diamond-pine' },
-    { id: 'golden-christmas-tree', label: 'Golden Christmas Tree (200 coins/hr)', emoji: '🌟', weight: 20, valueCents: 60000, kind: 'tree', species: 'golden-christmas-tree' },
+    { id: 'diamond-pine',          label: 'Diamond Pine (220 coins/hr)', emoji: '💎', weight: 10, valueCents: 200000, kind: 'tree', species: 'diamond-pine' },
+    { id: 'golden-christmas-tree', label: 'Golden Christmas Tree (66 coins/hr)', emoji: '🌟', weight: 20, valueCents: 60000, kind: 'tree', species: 'golden-christmas-tree' },
     { id: 'coins-6000',            label: '6,000 free coins', emoji: '🪙', weight: 30, valueCents: 60000, kind: 'coins', coins: 6000 },
     { id: 'booster-6h',            label: '2x Booster for 6 hours', emoji: '⚡', weight: 15, valueCents: 25000, kind: 'booster', hours: 6 },
     { id: 'skip-6h',               label: 'Skip 6 hours (all trees)', emoji: '⏩', weight: 25, valueCents: 20000, kind: 'skip', hours: 6 },
@@ -389,7 +402,7 @@ function leaderboardState(viewer) {
     richestCents: u.balanceCents + u.coins * 10,
     treeCount: u.trees.length,
     orchardRate: u.trees.filter(t => !treeExpired(t, at))
-      .reduce((a, t) => a + speciesById[t.species].coinsPerHour, 0),
+      .reduce((a, t) => a + treeYield(t), 0),
   }));
   const board = (key, fmt) => {
     const sorted = [...players].sort((a, b) => b[key] - a[key] || a.joinedAt - b.joinedAt);
@@ -424,8 +437,8 @@ function freshDb() {
     commission: { ratePercent: 10, pendingCents: 0, collectedCents: 0, ledger: [] },
     // Owner Vault: commission splits into payout pool (funds player
     // cash-outs/sell-backs) and protected owner profit. Owner-only data.
-    vault: { payoutPoolCents: 0, profitCents: 0, splitPct: 70, totalPaidOutCents: 0, totalCommissionCents: 0 },
-    settings: { dailyCashoutCapCents: 5000, treeLifespanDays: 7 },
+    vault: { payoutPoolCents: 0, profitCents: 0, splitPct: 50, totalPaidOutCents: 0, totalCommissionCents: 0 },
+    settings: { dailyCashoutCapCents: 3000, treeLifespanDays: 7, revenueToPoolPct: 40 },
     nextTreeId: 1,
     grants: {},       // one-time grant key -> timestamp applied (idempotency flags)
     messages: [],     // player questions/concerns for the owner {id, username, text, at, read}
@@ -454,10 +467,22 @@ function normalizeState() {
   if (!db.vault || typeof db.vault !== 'object') { db.vault = freshDb().vault; changed = true; }
   for (const k of ['payoutPoolCents','profitCents','totalPaidOutCents','totalCommissionCents'])
     if (typeof db.vault[k] !== 'number' || db.vault[k] < 0) { db.vault[k] = 0; changed = true; }
-  if (typeof db.vault.splitPct !== 'number' || db.vault.splitPct < 0 || db.vault.splitPct > 100) { db.vault.splitPct = 70; changed = true; }
+  if (typeof db.vault.splitPct !== 'number' || db.vault.splitPct < 0 || db.vault.splitPct > 100) { db.vault.splitPct = 50; changed = true; }
   if (!db.settings || typeof db.settings !== 'object') { db.settings = freshDb().settings; changed = true; }
-  if (typeof db.settings.dailyCashoutCapCents !== 'number' || db.settings.dailyCashoutCapCents < 0) { db.settings.dailyCashoutCapCents = 5000; changed = true; }
+  if (typeof db.settings.dailyCashoutCapCents !== 'number' || db.settings.dailyCashoutCapCents < 0) { db.settings.dailyCashoutCapCents = 3000; changed = true; }
+  if (typeof db.settings.revenueToPoolPct !== 'number' || db.settings.revenueToPoolPct < 0 || db.settings.revenueToPoolPct > 100) { db.settings.revenueToPoolPct = 40; changed = true; }
   if (typeof db.settings.treeLifespanDays !== 'number' || db.settings.treeLifespanDays <= 0) { db.settings.treeLifespanDays = 7; changed = true; }
+  // Economy v2 one-time migration (2026-12-20): commission split 70→50 and
+  // daily cap $50→$30, but ONLY if still at the old defaults (owner-customized
+  // values are kept). Revenue-to-pool funding starts at 40% (set above).
+  // Existing trees keep their pre-v2 yield via LEGACY_YIELDS stamping below.
+  if (!db.economyV2At) {
+    if (db.vault.splitPct === 70) db.vault.splitPct = 50;
+    if (db.settings.dailyCashoutCapCents === 5000) db.settings.dailyCashoutCapCents = 3000;
+    db.economyV2At = now();
+    changed = true;
+    console.log('economy v2: split/cap defaults migrated, revenue-to-pool 40%');
+  }
   // One-time migration: pending commission moves into the vault by split.
   if (db.commission.pendingCents > 0) {
     const pending = db.commission.pendingCents;
@@ -505,6 +530,12 @@ function normalizeState() {
       delete user.azRoulette; changed = true;
     }
     for (const tree of user.trees) {
+      // Grandfather pre-v2 trees at their original yield, forever.
+      if (typeof tree.yieldCoinsPerHour !== 'number' || tree.yieldCoinsPerHour < 0) {
+        tree.yieldCoinsPerHour = LEGACY_YIELDS[tree.species]
+          ?? (speciesById[tree.species] ? speciesById[tree.species].coinsPerHour : 0);
+        changed = true;
+      }
       if (typeof tree.expiresAt !== 'number') {
         tree.expiresAt = now() + lifespanMs();
         changed = true;
@@ -656,7 +687,18 @@ function sessionUser(req) {
 function lifespanMs() { return (db.settings ? db.settings.treeLifespanDays : 7) * DAY; }
 function newTree(speciesId) {
   const at = now();
-  return { id: db.nextTreeId++, species: speciesId, plantedAt: at, lastCollectAt: at, expiresAt: at + lifespanMs() };
+  const sp = speciesById[speciesId];
+  return {
+    id: db.nextTreeId++, species: speciesId, plantedAt: at, lastCollectAt: at,
+    expiresAt: at + lifespanMs(),
+    yieldCoinsPerHour: sp ? sp.coinsPerHour : 0, // locked in at planting
+  };
+}
+// A tree's own yield (grandfathered trees keep theirs); catalog is fallback.
+function treeYield(tree) {
+  if (typeof tree.yieldCoinsPerHour === 'number') return tree.yieldCoinsPerHour;
+  const sp = speciesById[tree.species];
+  return sp ? sp.coinsPerHour : 0;
 }
 function treeExpired(tree, at) {
   return typeof tree.expiresAt === 'number' && at >= tree.expiresAt;
@@ -700,9 +742,9 @@ function ripeHours(tree, at) {
 // booster window earns double. Bonus is proportional to the overlap
 // between the ripe period and the booster window (frozen time excluded).
 function ripeCoinsFor(user, tree, at) {
-  const sp = speciesById[tree.species];
+  const yieldPerHour = treeYield(tree);
   const hours = ripeHours(tree, at);
-  let coins = hours * sp.coinsPerHour;
+  let coins = hours * yieldPerHour;
   const b = user.booster;
   if (b && hours > 0) {
     const ripeEnd = Math.min(growthWallTime(tree, tree.lastCollectAt, hours * HOUR),
@@ -710,7 +752,7 @@ function ripeCoinsFor(user, tree, at) {
     const from = Math.max(tree.lastCollectAt, b.startAt);
     const to = Math.min(ripeEnd, b.until);
     const overlapMs = Math.max(0, to - from) - frozenOverlapMs(tree, from, to);
-    coins += Math.floor(sp.coinsPerHour * Math.max(0, overlapMs) / HOUR);
+    coins += Math.floor(yieldPerHour * Math.max(0, overlapMs) / HOUR);
   }
   return coins;
 }
@@ -722,7 +764,7 @@ function treeView(tree, at, user) {
   const fUntil = frozen ? frozenUntil(tree, at) : null;
   return {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
-    coinsPerHour: sp.coinsPerHour, sellCents: Math.floor(sp.priceCents / 2),
+    coinsPerHour: treeYield(tree), sellCents: Math.floor(sp.priceCents / 2),
     ripeCoins: ripeCoinsFor(user, tree, at),
     nextFruitAt: expired ? null : growthWallTime(tree, tree.lastCollectAt, (hours + 1) * HOUR),
     expiresAt: tree.expiresAt || null,
@@ -756,6 +798,26 @@ function recordCommission(user, type, label, amountCents) {
     });
   }
   return commissionCents;
+}
+// Economy v2 pool funding: a share of every non-owner purchase/spin spend
+// flows into the payout pool, so payouts are funded by player revenue —
+// not just commission. Owner profit is never touched; players never see
+// this (owner ledger only). Per $1,000 spent at defaults: pool +$400 here
+// + $50 commission share = $450, owner profit +$50 (+ cash-out/sell fees).
+function fundPoolFromRevenue(user, label, spendCents) {
+  if (user.isOwner || spendCents <= 0) return 0;
+  const pct = (db.settings && typeof db.settings.revenueToPoolPct === 'number')
+    ? db.settings.revenueToPoolPct : 40;
+  const amountCents = Math.round(spendCents * pct / 100);
+  if (amountCents > 0) {
+    db.vault.payoutPoolCents += amountCents;
+    db.commission.ledger.push({
+      username: user.username, type: 'pool-funding',
+      tree: `Pool funding: ${label} (${pct}% of spend)`,
+      amountCents, commissionCents: 0, at: now(),
+    });
+  }
+  return amountCents;
 }
 const PAYOUT_PAUSED_MSG = '💸 Payouts are temporarily paused — the payout pool is refilling. Try again later.';
 // Pay a player out of the payout pool. Caller checks pool >= net first.
@@ -840,6 +902,7 @@ function publicState(sess) {
         totalCommissionCents: db.vault.totalCommissionCents,
         dailyCashoutCapCents: db.settings.dailyCashoutCapCents,
         treeLifespanDays: db.settings.treeLifespanDays,
+        revenueToPoolPct: db.settings.revenueToPoolPct,
         recentPayouts: db.commission.ledger.filter(e => e.type === 'payout').slice(-20).reverse(),
       },
       messages: (Array.isArray(db.messages) ? db.messages : []).slice(-200).reverse(),
@@ -1014,6 +1077,7 @@ const routes = {
     u.trees.push(newTree(sp.id));
     if (sp.id === 'golden-mango') { u.stats = statsOf(u); u.stats.goldenMango += 1; }
     recordCommission(u, 'purchase', sp.name, sp.priceCents);
+    fundPoolFromRevenue(u, sp.name, sp.priceCents);
     await save();
     sendJson(res, 200, publicState(sess));
   },
@@ -1215,6 +1279,7 @@ const routes = {
     u.stats = statsOf(u); u.stats.spins += 1;
     const prize = pickWheelPrize(wheel);
     const message = applyWheelPrize(u, prize);
+    fundPoolFromRevenue(u, wheel.name, wheel.spinCostCents);
     // House margin -> owner commission (dashboard only). Owner pays none.
     if (!u.isOwner) {
       const commissionCents = Math.max(0, wheel.spinCostCents - prize.valueCents);
@@ -1430,6 +1495,11 @@ const routes = {
       if (!Number.isInteger(body.dailyCashoutCapCents) || body.dailyCashoutCapCents < 0 || body.dailyCashoutCapCents > 10000000)
         return sendJson(res, 400, { error: 'Daily cap must be between $0 and $100,000.' });
       db.settings.dailyCashoutCapCents = body.dailyCashoutCapCents;
+    }
+    if (body.revenueToPoolPct !== undefined) {
+      if (typeof body.revenueToPoolPct !== 'number' || body.revenueToPoolPct < 0 || body.revenueToPoolPct > 100)
+        return sendJson(res, 400, { error: 'Revenue to pool must be between 0 and 100%.' });
+      db.settings.revenueToPoolPct = body.revenueToPoolPct;
     }
     if (body.treeLifespanDays !== undefined) {
       if (typeof body.treeLifespanDays !== 'number' || body.treeLifespanDays <= 0 || body.treeLifespanDays > 365)
