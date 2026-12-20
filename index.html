@@ -141,6 +141,45 @@
   }
   .game-tabs button.active { background: #2fbf71; color: #06240f; border-color: #2fbf71; }
   .tab-panel.hidden { display: none; }
+  #menu-btn {
+    position: fixed; right: 14px; top: 14px; z-index: 60;
+    width: 52px; height: 52px; border-radius: 50%; font-size: 1.35rem;
+    background: rgba(14,51,31,.94); border: 2px solid #2fbf71; color: #fff;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  #menu-overlay {
+    position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.62);
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 14px; overflow-y: auto;
+  }
+  #menu-overlay.hidden { display: none; }
+  .menu-panel {
+    background: #123d24; border: 1px solid rgba(255,255,255,.18);
+    border-radius: 18px; max-width: 640px; width: 100%;
+    padding: 20px; margin: auto 0; position: relative;
+  }
+  .menu-panel h2 { margin-top: 18px; }
+  .menu-panel h2:first-of-type { margin-top: 4px; }
+  .menu-panel ul { margin: 6px 0 6px 20px; }
+  .menu-panel li { margin: 5px 0; line-height: 1.45; }
+  .menu-panel p { line-height: 1.5; margin: 6px 0; }
+  #menu-close {
+    position: absolute; right: 12px; top: 12px; width: 40px; height: 40px;
+    border-radius: 50%; padding: 0; font-size: 1.1rem;
+    background: rgba(255,255,255,.12); color: #eaf7ee;
+  }
+  .menu-panel textarea {
+    width: 100%; min-height: 110px; padding: 12px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25);
+    color: #fff; font-size: 1rem; font-family: inherit; resize: vertical;
+  }
+  .msg-item {
+    background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.1);
+    border-radius: 12px; padding: 12px; margin: 10px 0;
+  }
+  .msg-item.unread { border-color: #e8b93c; }
+  .msg-item .msg-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .msg-item .msg-text { margin-top: 8px; white-space: pre-wrap; word-break: break-word; line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -156,6 +195,62 @@
     <div class="sub" id="event-sub">Something big is coming to the orchard… 🎁</div>
   </section>
   <button id="audio-toggle" type="button" title="Music & sounds on/off">🔊</button>
+  <button id="menu-btn" type="button" title="Menu — rules, game info, questions" aria-label="Open menu">☰</button>
+
+  <!-- Menu: rules, game info, questions/concerns -->
+  <div id="menu-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Game menu">
+    <div class="menu-panel">
+      <button id="menu-close" type="button" aria-label="Close menu">✕</button>
+
+      <h2>📜 Rules</h2>
+      <ul>
+        <li>🌳 <b>Buy a Tree</b> is a beta game with <b>fake money</b> — nothing here is real currency, and prizes can't be exchanged for real money.</li>
+        <li>💵 Every new player starts with <b>$1,000</b>.</li>
+        <li>🍎 Trees produce <b>fruit coins every hour</b>, in real time. Fruit stacks while you're away — collect it whenever you come back.</li>
+        <li>🪙 Cash out coins at <b>10 coins = $1</b>. Cash-outs and tree sell-backs include the owner commission fee shown in the game — you receive the rest.</li>
+        <li>↩️ Selling a tree back pays <b>half its price</b> (minus the fee shown). Uncollected fruit on a sold tree is lost.</li>
+        <li>🎡 Roulettes are <b>chance-based</b>: every spin wins a prize, but which prize is random. Spin only what you're happy to spend.</li>
+        <li>📸 Instagram rewards have cooldowns (the free skip is once every 24 hours) and one-time offers can only be claimed once.</li>
+        <li>👤 <b>One account per player.</b> Don't exploit bugs or try to cheat the game — accounts that do may be removed.</li>
+        <li>🛠️ This is a beta: the owner may adjust prices, prizes, balance, and events as the game grows.</li>
+      </ul>
+
+      <h2>ℹ️ Game info</h2>
+      <p><b>🌱 Tree shop</b> — buy trees, they pay fruit coins every hour:</p>
+      <table><thead><tr><th>Tree</th><th>Price</th><th>Fruit</th></tr></thead>
+      <tbody id="menu-catalog">
+        <tr><td>🍎 Apple Tree</td><td>$20</td><td>15 coins/hr</td></tr>
+        <tr><td>🍑 Peach Tree</td><td>$45</td><td>38 coins/hr</td></tr>
+        <tr><td>🍇 Grape Vine</td><td>$90</td><td>80 coins/hr</td></tr>
+        <tr><td>🍊 Orange Tree</td><td>$150</td><td>140 coins/hr</td></tr>
+        <tr><td>🌰 Pistachio</td><td>$320</td><td>320 coins/hr</td></tr>
+        <tr><td>🥑 Avocado Tree</td><td>$600</td><td>640 coins/hr</td></tr>
+        <tr><td>🥭 Golden Mango</td><td>$1,200</td><td>1,400 coins/hr</td></tr>
+      </tbody></table>
+      <p style="margin-top:10px"><b>🎁 Special trees</b> (won on roulettes, not sold in the shop): 🌲 Pine Tree 40/hr · 🎄 Christmas Tree 120/hr · ❄️ Frost Pine 150/hr · 🌟 Golden Christmas Tree 200/hr · 💎 Diamond Pine 500/hr.</p>
+      <p><b>🎡 Roulettes</b> — three permanent wheels, every spin wins a prize:</p>
+      <ul>
+        <li>🥉 <b>Bronze</b> — $50/spin: coins, Pine Tree, 2x booster, time skips.</li>
+        <li>🥈 <b>Silver</b> — $250/spin: bigger coins, Frost Pine / Christmas Tree, longer boosters and skips.</li>
+        <li>🥇 <b>Gold</b> — $1,000/spin: huge coins, Golden Christmas Tree / Diamond Pine, longest boosters and skips.</li>
+      </ul>
+      <p><b>⚡ Boosters</b> double the fruit your trees grow while active. <b>⏩ Skips</b> instantly grow hours of fruit on your trees. Both can be won on roulettes and through Instagram rewards.</p>
+      <p><b>🎄 Big Christmas Event</b> arrives <b>December 25</b> — watch the countdown at the top of the game! 🎁</p>
+      <p class="muted">Beta version — updated December 2026. New features and events are added over time; your account, trees, and balance carry over with every update.</p>
+
+      <h2>💬 Questions or concerns</h2>
+      <p>Something broken, confusing, or an idea for the game? Leave a message and the owner will see it. (Up to 5 messages a day.)</p>
+      <div id="menu-msg-form">
+        <textarea id="menu-msg-text" maxlength="1000" placeholder="Write your question or concern…"></textarea>
+        <div class="row" style="margin-top:10px; align-items:center">
+          <span class="muted" id="menu-msg-count">0 / 1000</span>
+          <button id="menu-msg-send" type="button">Send message</button>
+        </div>
+      </div>
+      <p class="muted hidden" id="menu-msg-login">Log in to send a message.</p>
+      <p class="msg" id="menu-msg-status"></p>
+    </div>
+  </div>
 
   <!-- Auth -->
   <section id="auth" class="card hidden">
@@ -272,6 +367,10 @@
       <table><thead><tr><th>When</th><th>Player</th><th>Type</th><th>Detail</th><th>Amount</th><th>Your cut</th></tr></thead>
       <tbody id="ledger"></tbody></table>
       <p class="muted hidden" id="ledger-empty">Nothing here yet — it fills in automatically when players buy trees, cash out, or sell trees back.</p>
+
+      <h2 style="margin-top:20px">📬 Messages <span class="badge hidden" id="messages-unread"></span></h2>
+      <div id="messages"></div>
+      <p class="muted hidden" id="messages-empty">No player messages yet.</p>
 
       <h2 style="margin-top:20px">Commission rate</h2>
       <div class="row">
@@ -445,6 +544,23 @@ function render() {
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
       <td>${esc(e.tree)}</td><td>${money(e.amountCents)}</td><td>${money(e.commissionCents)}</td></tr>`).join(''));
+    const msgs = owner.messages || [];
+    $('messages-empty').classList.toggle('hidden', msgs.length > 0);
+    const unread = owner.unreadMessages || 0;
+    $('messages-unread').classList.toggle('hidden', unread === 0);
+    $('messages-unread').textContent = unread ? unread + ' new' : '';
+    setHtml('messages', msgs.map(m => `
+      <div class="msg-item ${m.read ? '' : 'unread'}">
+        <div class="msg-head">
+          <b>${esc(m.username)}</b>
+          <span class="muted">${new Date(m.at).toLocaleString()}</span>
+          ${m.read ? '' : '<span class="badge">NEW</span>'}
+          <span style="flex:1"></span>
+          ${m.read ? '' : `<button class="small ghost" data-msg-read="${m.id}" type="button">Mark read</button>`}
+          <button class="small ghost" data-msg-delete="${m.id}" type="button">Delete</button>
+        </div>
+        <div class="msg-text">${esc(m.text)}</div>
+      </div>`).join(''));
     if (document.activeElement !== $('rate-input')) $('rate-input').value = owner.ratePercent;
   }
 }
@@ -728,6 +844,55 @@ function showTab(name) {
 document.querySelectorAll('#game-tabs [data-tab]').forEach(b =>
   b.addEventListener('click', () => showTab(b.dataset.tab)));
 showTab(activeTab);
+
+// ---------- menu: rules, game info, questions/concerns ----------
+function openMenu() {
+  // Fill the tree catalog from live state (falls back to nothing pre-load).
+  if (state && state.catalog) {
+    $('menu-catalog').innerHTML = state.catalog.map(s =>
+      `<tr><td>${s.emoji} ${esc(s.name)}</td><td>${money(s.priceCents)}</td><td>${s.coinsPerHour.toLocaleString()} coins/hr</td></tr>`).join('');
+  }
+  const loggedIn = !!(state && state.me);
+  $('menu-msg-form').classList.toggle('hidden', !loggedIn);
+  $('menu-msg-login').classList.toggle('hidden', loggedIn);
+  $('menu-overlay').classList.remove('hidden');
+}
+function closeMenu() { $('menu-overlay').classList.add('hidden'); }
+$('menu-btn').onclick = openMenu;
+$('menu-close').onclick = closeMenu;
+$('menu-overlay').addEventListener('click', e => {
+  if (e.target === $('menu-overlay')) closeMenu(); // tap outside closes
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeMenu();
+});
+$('menu-msg-text').addEventListener('input', () => {
+  $('menu-msg-count').textContent = $('menu-msg-text').value.length + ' / 1000';
+});
+$('menu-msg-send').onclick = async () => {
+  const text = $('menu-msg-text').value.trim();
+  const status = $('menu-msg-status');
+  if (!text) { status.textContent = 'Write a message first.'; return; }
+  $('menu-msg-send').disabled = true;
+  try {
+    applyState(await api('/api/message', { text }));
+    $('menu-msg-text').value = '';
+    $('menu-msg-count').textContent = '0 / 1000';
+    status.textContent = '✅ Thanks! The owner will see your message.';
+  } catch (err) {
+    status.textContent = err.message;
+  } finally {
+    $('menu-msg-send').disabled = false;
+  }
+};
+document.addEventListener('click', async e => {
+  const readBtn = e.target.closest('[data-msg-read]');
+  const delBtn = e.target.closest('[data-msg-delete]');
+  try {
+    if (readBtn) applyState(await api('/api/owner/message/read', { id: Number(readBtn.dataset.msgRead) }));
+    else if (delBtn) applyState(await api('/api/owner/message/delete', { id: Number(delBtn.dataset.msgDelete) }), 'Message deleted.');
+  } catch (err) { $('game-msg').textContent = err.message; }
+});
 
 // auth tabs
 function setMode(mode) {

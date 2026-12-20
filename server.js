@@ -196,7 +196,18 @@ function freshDb() {
     commission: { ratePercent: 10, pendingCents: 0, collectedCents: 0, ledger: [] },
     nextTreeId: 1,
     grants: {},       // one-time grant key -> timestamp applied (idempotency flags)
+    messages: [],     // player questions/concerns for the owner {id, username, text, at, read}
+    nextMessageId: 1,
   };
+}
+// Player messages (menu → Questions or concerns): max length and a
+// per-player daily cap, both enforced server-side. Only the owner can
+// read them; they are included in state only for the owner account.
+const MESSAGE_MAX_CHARS = 1000;
+const MESSAGE_DAILY_LIMIT = 5;
+function ensureMessages() {
+  if (!Array.isArray(db.messages)) db.messages = [];
+  if (typeof db.nextMessageId !== 'number') db.nextMessageId = 1;
 }
 let db = freshDb();
 function validDb(obj) {
@@ -413,6 +424,8 @@ function publicState(sess) {
         })),
       byPlayer: Object.values(byPlayer).sort((a, b) => b.commissionCents - a.commissionCents),
       ledger: db.commission.ledger.slice(-200).reverse(),
+      messages: (Array.isArray(db.messages) ? db.messages : []).slice(-200).reverse(),
+      unreadMessages: (Array.isArray(db.messages) ? db.messages : []).filter(m => !m.read).length,
     };
   }
   return state;
@@ -686,6 +699,54 @@ const routes = {
     sendJson(res, 200, state);
   },
 
+  'POST /api/message': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first to send a message.' });
+    const { text } = await readBody(req);
+    const clean = typeof text === 'string' ? text.trim() : '';
+    if (!clean) return sendJson(res, 400, { error: 'Write a message first.' });
+    if (clean.length > MESSAGE_MAX_CHARS)
+      return sendJson(res, 400, { error: `Message is too long — max ${MESSAGE_MAX_CHARS} characters.` });
+    ensureMessages();
+    const dayAgo = now() - 24 * HOUR;
+    const sentToday = db.messages.filter(m =>
+      m.username.toLowerCase() === sess.user.username.toLowerCase() && m.at > dayAgo).length;
+    if (sentToday >= MESSAGE_DAILY_LIMIT)
+      return sendJson(res, 429, { error: `You've reached the limit of ${MESSAGE_DAILY_LIMIT} messages per day. Try again tomorrow.` });
+    db.messages.push({
+      id: db.nextMessageId++, username: sess.user.username,
+      text: clean, at: now(), read: false,
+    });
+    await save();
+    const state = publicState(sess);
+    state.messageSent = true;
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/owner/message/read': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
+    const { id } = await readBody(req);
+    ensureMessages();
+    const msg = db.messages.find(m => m.id === id);
+    if (!msg) return sendJson(res, 404, { error: 'Message not found.' });
+    msg.read = true;
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
+  'POST /api/owner/message/delete': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
+    const { id } = await readBody(req);
+    ensureMessages();
+    const idx = db.messages.findIndex(m => m.id === id);
+    if (idx < 0) return sendJson(res, 404, { error: 'Message not found.' });
+    db.messages.splice(idx, 1);
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
   'POST /api/owner/grab': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
@@ -749,6 +810,7 @@ const server = http.createServer(async (req, res) => {
 (async () => {
   try {
     await loadDb();
+    ensureMessages();
     await applyOneTimeGrants();
   } catch (err) {
     // Never start empty over existing data: exit so the host restarts us.
