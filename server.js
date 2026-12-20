@@ -67,6 +67,8 @@ const SPECIAL_CATALOG = [
   { id: 'pine-tree',             name: 'Pine Tree',             emoji: '🌲', priceCents: 12000,  coinsPerHour: 13 },
   { id: 'frost-pine',            name: 'Frost Pine',            emoji: '❄️', priceCents: 45000,  coinsPerHour: 50 },
   { id: 'diamond-pine',          name: 'Diamond Pine',          emoji: '💎', priceCents: 200000, coinsPerHour: 220 },
+  // CS2 Roulette grand prize (Artemthakilla123 only): best yield in the game.
+  { id: 'galil-gun-tree',        name: 'Galil Gun Tree',        emoji: '🔫🌳', priceCents: 250000, coinsPerHour: 400 },
 ];
 for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
 
@@ -268,6 +270,55 @@ function goldenState(user) {
     spunAt: null,
     result: null,
   };
+}
+// CS2 Roulette — Artemthakilla123 Case Opening: a second one-time FREE
+// spin ONLY for Artemthakilla123, unlocked only AFTER he uses his Golden
+// Roulette. CS2 rarity-colored segments; the owner wants him to win the
+// best prize, so the outcome is always the Galil Gun Tree (400 coins/hr,
+// best in the game) — the other segments are case-opening decoration and
+// are never awarded. No cost, no commission, no vault impact. Card
+// disappears after the spin.
+const CS2_ROULETTE = {
+  username: 'Artemthakilla123',
+  name: '🔫 CS2 Roulette',
+  subtitle: 'Artemthakilla123 Case Opening',
+  prizes: [
+    { id: 'galil-gun-tree',  label: 'Galil Gun Tree (400 coins/hr)', emoji: '🔫', rarity: 'gold',   kind: 'tree', species: 'galil-gun-tree' },
+    { id: 'ak47-tree',       label: 'AK-47 Tree (300 coins/hr)',     emoji: '💥', rarity: 'red' },
+    { id: 'awp-tree',        label: 'AWP Tree (350 coins/hr)',       emoji: '🎯', rarity: 'pink' },
+    { id: 'knife-tree',      label: 'Knife Tree (250 coins/hr)',     emoji: '🔪', rarity: 'purple' },
+    { id: 'stattrak-coins',  label: 'StatTrak Coins — 5,000 coins',  emoji: '⭐', rarity: 'blue' },
+    { id: 'smoke-skip',      label: 'Smoke Skip — skip 6 hours',     emoji: '💣', rarity: 'blue' },
+  ],
+};
+function cs2Eligible(user) {
+  return !!user && !user.isOwner
+    && usernameMatches(user.username, CS2_ROULETTE.username);
+}
+function cs2Unlocked(user) {
+  // Sequential unlock: appears only after the Golden Roulette spin is used.
+  return !!(user.goldenRoulette && user.goldenRoulette.spunAt);
+}
+function cs2State(user) {
+  if (!cs2Eligible(user) || !cs2Unlocked(user)) return null;
+  const r = user.cs2Roulette || {};
+  // Once the one spin is used the card disappears entirely — the client
+  // keeps it on screen only for the spin/reveal moment itself.
+  if (r.spunAt) return null;
+  return {
+    name: CS2_ROULETTE.name,
+    subtitle: CS2_ROULETTE.subtitle,
+    prizes: CS2_ROULETTE.prizes.map(p => ({
+      id: p.id, label: p.label, emoji: p.emoji, rarity: p.rarity,
+    })),
+    used: false,
+    spunAt: null,
+    result: null,
+  };
+}
+function pickCs2Prize() {
+  // Owner's call: Artem always unboxes the best prize, the Galil Gun Tree.
+  return CS2_ROULETTE.prizes.find(p => p.id === 'galil-gun-tree');
 }
 function pickGoldenPrize() {
   // Test hook only: GOLDEN_TEST_PRIZE=<prizeId>. Never set in production.
@@ -596,6 +647,12 @@ function normalizeState() {
         && (!user.goldenRoulette || typeof user.goldenRoulette !== 'object'
           || (user.goldenRoulette.spunAt !== undefined && typeof user.goldenRoulette.spunAt !== 'number'))) {
       delete user.goldenRoulette; changed = true;
+    }
+    // CS2 Roulette one-time flag (Artemthakilla123 only): normalize shape.
+    if (user.cs2Roulette !== undefined
+        && (!user.cs2Roulette || typeof user.cs2Roulette !== 'object'
+          || (user.cs2Roulette.spunAt !== undefined && typeof user.cs2Roulette.spunAt !== 'number'))) {
+      delete user.cs2Roulette; changed = true;
     }
     for (const tree of user.trees) {
       // Grandfather pre-v2 trees at their original yield, forever.
@@ -1016,6 +1073,7 @@ function publicState(sess) {
     avatarOptions: { icons: AVATAR_ICONS, rings: AVATAR_RINGS },
     azRoulette: azState(u), // null for everyone except Beerbandit69 + owner
     goldenRoulette: goldenState(u), // null for everyone except Artemthakilla123
+    cs2Roulette: cs2State(u), // Artemthakilla123 only, after his Golden spin
     streak: streakState(u),
     quests: questsState(u),
     leaderboard: leaderboardState(u),
@@ -1506,6 +1564,39 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.goldenPrize = { id: prize.id, label: prize.label, emoji: prize.emoji, message };
+    sendJson(res, 200, state);
+  },
+
+  // CS2 Roulette — Artemthakilla123 Case Opening: one FREE spin, only for
+  // Artemthakilla123, only after his Golden Roulette spin. Always awards
+  // the Galil Gun Tree (owner's call). No cost/commission/vault impact.
+  'POST /api/cs2-roulette/spin': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const u = sess.user;
+    if (!cs2Eligible(u))
+      return sendJson(res, 403, { error: 'This roulette is not available for your account.' });
+    if (u.cs2Roulette && u.cs2Roulette.spunAt)
+      return sendJson(res, 400, { error: '🔫 You already opened your CS2 case!' });
+    if (!cs2Unlocked(u))
+      return sendJson(res, 400, { error: '👑 Use your Golden Roulette first — then the case unlocks!' });
+    const prize = pickCs2Prize();
+    applyWheelPrize(u, prize); // plants the Galil Gun Tree, yield locked in
+    const message = '🔫💛 UNBOXED: Galil Gun Tree! 400 coins/hr — the rarest drop in the orchard! 🌳';
+    u.cs2Roulette = {
+      spunAt: now(), prizeId: prize.id, label: prize.label,
+      emoji: prize.emoji, message,
+    };
+    u.stats = statsOf(u); u.stats.spins += 1;
+    // Owner visibility only; $0 — free gift, never touches the vault.
+    db.commission.ledger.push({
+      username: u.username, type: 'cs2-roulette',
+      tree: `CS2 Roulette: ${prize.label}`,
+      amountCents: 0, commissionCents: 0, at: now(),
+    });
+    await save();
+    const state = publicState(sess);
+    state.cs2Prize = { id: prize.id, label: prize.label, emoji: prize.emoji, message };
     sendJson(res, 200, state);
   },
 

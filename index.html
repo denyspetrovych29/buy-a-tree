@@ -299,6 +299,29 @@
   .card.golden .prize-pop{ color:#fde68a; text-shadow:0 0 16px rgba(251,191,36,.85); }
   .card.golden { transition: opacity .6s ease, transform .6s ease; }
   .card.golden.golden-fade-out { opacity:0; transform:scale(.96) translateY(-6px); pointer-events:none; }
+  /* CS2 Roulette — Artemthakilla123 Case Opening (gunmetal + CS orange/blue) */
+  .card.cs2 { border: 2px solid rgba(222,139,53,.9); text-align: center; color:#fff;
+    background:
+      radial-gradient(520px 240px at 50% 0%, rgba(222,139,53,.25), transparent 70%),
+      radial-gradient(420px 220px at 85% 100%, rgba(59,130,246,.22), transparent 70%),
+      linear-gradient(160deg, rgba(31,41,55,.85), rgba(17,24,39,.95)), #0b1220;
+    box-shadow:0 0 30px rgba(222,139,53,.4),0 10px 34px rgba(0,0,0,.6); }
+  .card.cs2 h2 { color:#fdba74; text-shadow:0 0 16px rgba(222,139,53,.9); margin-bottom:2px;
+    letter-spacing:.03em; text-transform:uppercase; }
+  .cs2-subtitle { color:#93c5fd; font-style:italic; font-weight:700; letter-spacing:.04em;
+                 text-shadow:0 0 10px rgba(59,130,246,.7); margin-bottom:8px; }
+  .cs2-wheel-wrap::before{ background:radial-gradient(circle, rgba(222,139,53,.45), transparent 68%); }
+  .wheel.cs2-wheel { border-color:#de8b35;
+    box-shadow:0 0 30px rgba(222,139,53,.6), inset 0 0 34px rgba(0,0,0,.6); }
+  .cs2-pointer { color:#de8b35; text-shadow:0 0 12px rgba(222,139,53,.95), 0 2px 4px rgba(0,0,0,.6); }
+  .cs2-center { background:#111827; border-color:#de8b35;
+               box-shadow:0 0 18px rgba(222,139,53,.65); }
+  .cs2-spin { background: linear-gradient(135deg,#fbbf24,#de8b35 55%,#9a3412); color:#1c1005;
+             font-size:1.15rem; padding:14px 28px; font-weight:800; text-transform:uppercase;
+             letter-spacing:.04em; box-shadow:0 6px 22px rgba(222,139,53,.55); }
+  .card.cs2 .prize-pop{ color:#fde68a; text-shadow:0 0 16px rgba(251,191,36,.9); }
+  .card.cs2 { transition: opacity .6s ease, transform .6s ease; }
+  .card.cs2.cs2-fade-out { opacity:0; transform:scale(.96) translateY(-6px); pointer-events:none; }
   .tree.frozen{border-color:rgba(125,211,252,.75);box-shadow:0 0 16px rgba(125,211,252,.3)}
   .tree.frozen .emoji{filter:grayscale(.35) drop-shadow(0 0 10px rgba(125,211,252,.7))}
   .game-tabs {
@@ -721,6 +744,9 @@
     <!-- Golden Roulette: one-time special, only rendered when the server
          says this account is eligible (Artemthakilla123 only) -->
     <section id="golden-roulette" class="card golden hidden"></section>
+    <!-- CS2 Roulette: one-time case opening, only rendered when the server
+         says so (Artemthakilla123, after his Golden Roulette spin) -->
+    <section id="cs2-roulette" class="card cs2 hidden"></section>
     <!-- AZ Roulette: one-time special, only rendered when the server says
          this account is eligible (Beerbandit69 + owner) -->
     <section id="az-roulette" class="card az hidden"></section>
@@ -1060,6 +1086,7 @@ function render() {
   $('coins').textContent = me.coins.toLocaleString() + ' 🪙';
   $('rate').textContent = me.trees.filter(t => !t.expired && !t.frozen).reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
   renderGolden(me);
+  renderCs2(me);
   renderAz(me);
 
   const feeRate = me.isOwner ? 0 : state.commissionRatePercent;
@@ -1188,7 +1215,7 @@ function render() {
     setHtml('by-player', owner.byPlayer.map(p => `<tr>
       <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
-    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', grant: '🎁 Owner grant' };
+    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', grant: '🎁 Owner grant' };
     setHtml('ledger', owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
@@ -1729,6 +1756,96 @@ async function spinGoldenWheel() {
   }
 }
 
+// ---------- CS2 Roulette — Artemthakilla123 Case Opening ----------
+// One-time free case opening; the server only includes it in state for
+// Artemthakilla123 after his Golden Roulette spin. Card disappears
+// completely after spin + reveal. Segment colors = CS2 rarity tiers.
+const CS2_RARITY_COLORS = {
+  gold: '#eab308', red: '#eb4b4b', pink: '#d32ce6', purple: '#8847ff', blue: '#4b69ff',
+};
+let cs2Turns = 0, cs2Spinning = false, cs2Revealing = false, cs2BuiltKey = '';
+function renderCs2(me) {
+  const card = $('cs2-roulette');
+  const c = me.cs2Roulette;
+  // Locked (Golden not spun yet) or used → server sends cs2Roulette:null
+  // and the card is gone. Only exception: the spin/reveal moment itself.
+  if (!c && !cs2Spinning && !cs2Revealing) {
+    card.classList.add('hidden');
+    card.classList.remove('cs2-fade-out');
+    if (card.innerHTML) card.innerHTML = '';
+    cs2BuiltKey = '';
+    return;
+  }
+  card.classList.remove('hidden');
+  if (!c || cs2Spinning || cs2Revealing) return; // keep reveal DOM untouched
+  if (cs2BuiltKey === 'ready') return; // don't rebuild (keeps wheel rotation)
+  cs2BuiltKey = 'ready';
+  const seg = 360 / c.prizes.length;
+  const gradient = c.prizes.map((p, i) =>
+    `${CS2_RARITY_COLORS[p.rarity] || '#4b5563'} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');
+  card.innerHTML = `
+    <h2>${esc(c.name)}</h2>
+    <div class="cs2-subtitle">${esc(c.subtitle)}</div>
+    <p class="muted" style="color:#e5e7eb">One <b>FREE</b> case — just for you! 📦 Gold rarity inside… good luck! 🍀</p>
+    <div class="wheel-wrap cs2-wheel-wrap">
+      <div class="wheel-pointer cs2-pointer">▼</div>
+      <div class="wheel cs2-wheel" id="cs2-wheel" style="background: conic-gradient(${gradient})">
+        ${c.prizes.map((p, i) => {
+          const angle = i * seg + seg / 2;
+          return `<span class="seg" style="transform: rotate(${angle}deg) translate(0,-88px) translate(-50%,-50%) rotate(${-angle}deg)">${p.emoji}</span>`;
+        }).join('')}
+      </div>
+      <div class="wheel-center cs2-center">📦</div>
+    </div>
+    <ul class="prize-list">${c.prizes.map(p => `<li>${p.emoji} ${esc(p.label)}</li>`).join('')}</ul>
+    <button type="button" class="cs2-spin" id="cs2-spin">📦 Open Case · FREE</button>
+    <p class="msg" id="cs2-msg" style="font-size:1.1rem;font-weight:700"></p>`;
+  const btn = $('cs2-spin');
+  if (btn) btn.onclick = spinCs2Wheel;
+}
+async function spinCs2Wheel() {
+  if (cs2Spinning) return;
+  cs2Spinning = true;
+  const btn = $('cs2-spin');
+  if (btn) btn.disabled = true;
+  $('cs2-msg').textContent = '📦 Opening case… 🍀';
+  spinSound();
+  try {
+    const s = await api('/api/cs2-roulette/spin', {});
+    const c = state.me.cs2Roulette;
+    const idx = c.prizes.findIndex(p => p.id === s.cs2Prize.id);
+    const seg = 360 / c.prizes.length;
+    cs2Turns += 5;
+    $('cs2-wheel').style.transform = `rotate(${cs2Turns * 360 - (idx * seg + seg / 2)}deg)`;
+    setTimeout(() => {
+      cs2Spinning = false;
+      cs2Revealing = true; // card stays for the reveal, then disappears
+      winSound();
+      applyState(s, s.cs2Prize.message);
+      const btn2 = $('cs2-spin');
+      if (btn2) { btn2.disabled = true; btn2.textContent = '✅ Done'; }
+      const msg = $('cs2-msg');
+      if (msg) { msg.textContent = s.cs2Prize.message; msg.classList.remove('prize-pop'); void msg.offsetWidth; msg.classList.add('prize-pop'); }
+      // Let the result sit ~5s, then fade the whole card out and remove it.
+      setTimeout(() => {
+        const card = $('cs2-roulette');
+        card.classList.add('cs2-fade-out');
+        setTimeout(() => {
+          cs2Revealing = false;
+          cs2BuiltKey = '';
+          card.classList.add('hidden');
+          card.classList.remove('cs2-fade-out');
+          card.innerHTML = '';
+        }, 650);
+      }, 5000);
+    }, 4200);
+  } catch (err) {
+    cs2Spinning = false;
+    $('cs2-msg').textContent = err.message;
+    if (btn) btn.disabled = false;
+  }
+}
+
 // ---------- game tabs ----------
 let activeTab = localStorage.getItem('bat-tab') || 'orchard';
 if (!['orchard', 'roulettes', 'leaderboard', 'instagram', 'owner'].includes(activeTab)) activeTab = 'orchard';
@@ -2085,7 +2202,7 @@ function tickTimers() {
   }
   // A tree just ripened (or the daily skip reset): one refresh so Collect
   // buttons/ripe coins update. Throttled so it can't spam the server.
-  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning && !azSpinning && !goldenSpinning) {
+  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning && !azSpinning && !goldenSpinning && !cs2Spinning) {
     ripeRefreshAt = Date.now();
     api('/api/state').then(applyState).catch(() => {});
   }
@@ -2094,7 +2211,7 @@ setInterval(tickTimers, 1000);
 // Periodic refresh so commission appears automatically. Paused while the
 // tab is hidden or a wheel is spinning; refreshes on return to the tab.
 async function pollState() {
-  if (!state || !state.me || document.hidden || tierSpinning || azSpinning || goldenSpinning) return;
+  if (!state || !state.me || document.hidden || tierSpinning || azSpinning || goldenSpinning || cs2Spinning) return;
   try { applyState(await api('/api/state')); } catch {}
 }
 setInterval(pollState, 60000);
