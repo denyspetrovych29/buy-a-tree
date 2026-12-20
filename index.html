@@ -257,6 +257,27 @@
   .tier-spin { background: linear-gradient(135deg,#fda4af,#e11d48 55%,#9f1239); color: #fff;
                font-size: 1.15rem; padding: 14px 28px;
                box-shadow:0 6px 22px rgba(225,29,72,.45); }
+  /* AZ Roulette — Felipon Special Edition (AutoZone red/orange/gray) */
+  .card.az { border: 2px solid rgba(227,24,55,.85); text-align: center; color:#fff;
+    background:
+      radial-gradient(520px 240px at 50% 0%, rgba(249,115,22,.22), transparent 70%),
+      linear-gradient(160deg, rgba(227,24,55,.28), rgba(31,41,55,.65)), #111827;
+    box-shadow:0 0 26px rgba(227,24,55,.35),0 10px 34px rgba(0,0,0,.55); }
+  .card.az h2 { color:#fff; text-shadow:0 0 14px rgba(249,115,22,.8); margin-bottom:2px; }
+  .az-subtitle { color:#fdba74; font-style:italic; font-weight:700; letter-spacing:.04em;
+                 text-shadow:0 0 10px rgba(249,115,22,.6); margin-bottom:8px; }
+  .az-wheel-wrap::before{ background:radial-gradient(circle, rgba(249,115,22,.4), transparent 68%); }
+  .wheel.az-wheel { border-color:#e31837;
+    box-shadow:0 0 26px rgba(227,24,55,.55), inset 0 0 34px rgba(0,0,0,.55); }
+  .az-pointer { color:#f97316; text-shadow:0 0 12px rgba(249,115,22,.95), 0 2px 4px rgba(0,0,0,.6); }
+  .az-center { background:#1f2937; border-color:#f97316;
+               box-shadow:0 0 18px rgba(249,115,22,.55); }
+  .az-spin { background: linear-gradient(135deg,#f97316,#e31837 60%,#991b1b); color:#fff;
+             font-size:1.15rem; padding:14px 28px;
+             box-shadow:0 6px 22px rgba(227,24,55,.55); }
+  .card.az .prize-pop{ color:#fdba74; text-shadow:0 0 16px rgba(249,115,22,.75); }
+  .tree.frozen{border-color:rgba(125,211,252,.75);box-shadow:0 0 16px rgba(125,211,252,.3)}
+  .tree.frozen .emoji{filter:grayscale(.35) drop-shadow(0 0 10px rgba(125,211,252,.7))}
   .game-tabs {
     display: flex; gap: 8px; position: sticky; top: var(--sat); z-index: 40;
     padding: 10px 2px; margin-top: 6px; overflow-x: auto; scrollbar-width: none;
@@ -663,6 +684,9 @@
     </div>
 
     <div class="tab-panel hidden" id="panel-roulettes">
+    <!-- AZ Roulette: one-time special, only rendered when the server says
+         this account is eligible (Beerbandit69 + owner) -->
+    <section id="az-roulette" class="card az hidden"></section>
     <!-- Permanent roulettes for everyone -->
     <section id="wheels" class="card wheels">
       <h2>🎡 Roulettes</h2>
@@ -862,6 +886,11 @@ function countdown(nextFruitAt) {
   const s = Math.floor(ms / 1000);
   return 'next fruit in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
+function frozenCountdown(frozenUntil) {
+  const ms = Math.max(0, (frozenUntil || 0) - (Date.now() + clockSkew));
+  const s = Math.ceil(ms / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' left';
+}
 
 function ringHex(me, ringId) {
   const rings = (me && me.avatarOptions && me.avatarOptions.rings) || [];
@@ -980,7 +1009,8 @@ function render() {
   fillRulesInfo();
   $('balance').textContent = money(me.balanceCents);
   $('coins').textContent = me.coins.toLocaleString() + ' 🪙';
-  $('rate').textContent = me.trees.filter(t => !t.expired).reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
+  $('rate').textContent = me.trees.filter(t => !t.expired && !t.frozen).reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
+  renderAz(me);
 
   const feeRate = me.isOwner ? 0 : state.commissionRatePercent;
   $('fee-note').classList.toggle('hidden', feeRate <= 0);
@@ -1045,15 +1075,18 @@ function render() {
       : '⏳ ' + (t.msLeft >= 86400000
           ? Math.floor(t.msLeft / 86400000) + 'd ' + Math.floor(t.msLeft % 86400000 / 3600000) + 'h left'
           : Math.max(1, Math.ceil(t.msLeft / 3600000)) + 'h left');
+    const frozenLeft = t.frozen
+      ? `<br><span class="frozen-timer" data-frozen-until="${t.frozenUntil || 0}">🧹 Frozen — ${frozenCountdown(t.frozenUntil)}</span>`
+      : '';
     return `
-    <div class="tree${t.ripeCoins > 0 && !t.expired ? ' ripe' : ''}${t.expired ? ' expired' : ''}">
-      <div class="emoji">${t.expired ? '💤' : t.emoji}</div>
+    <div class="tree${t.ripeCoins > 0 && !t.expired ? ' ripe' : ''}${t.expired ? ' expired' : ''}${t.frozen ? ' frozen' : ''}">
+      <div class="emoji">${t.expired ? '💤' : t.frozen ? '🧊' : t.emoji}</div>
       <div class="name">${esc(t.name)}</div>
-      <div class="meta">${t.expired ? 'no longer producing' : t.coinsPerHour + ' coins/hr'}<br>
+      <div class="meta">${t.expired ? 'no longer producing' : t.frozen ? '🧹 frozen — mopping the floor!' : t.coinsPerHour + ' coins/hr'}<br>
         <span class="tree-timer" data-next-fruit="${t.nextFruitAt || 0}" data-ripe="${t.ripeCoins}">${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : (t.expired ? '💤 expired' : countdown(t.nextFruitAt))}</span><br>
-        <span>${lifeLeft}</span></div>
+        <span>${lifeLeft}</span>${frozenLeft}</div>
       <button class="small" data-collect="${t.id}" ${t.ripeCoins ? '' : 'disabled'}>Collect</button>
-      ${promo && promo.boosterAvailable && !t.expired ? `<button class="small skip" data-skip="${t.id}" style="margin-top:6px">⏩ Skip 1h — FREE</button>` : ''}
+      ${promo && promo.boosterAvailable && !t.expired && !t.frozen ? `<button class="small skip" data-skip="${t.id}" style="margin-top:6px">⏩ Skip 1h — FREE</button>` : ''}
       <button class="small ghost" data-sell="${t.id}" style="margin-top:6px">Sell · get ${money(sellNet)}${feeRate > 0 ? ` (${feeRate}% fee)` : ''}</button>
     </div>`;
   }).join(''));
@@ -1101,7 +1134,7 @@ function render() {
     setHtml('by-player', owner.byPlayer.map(p => `<tr>
       <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
-    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move' };
+    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette' };
     setHtml('ledger', owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
@@ -1467,6 +1500,76 @@ document.addEventListener('click', e => {
   if (icon && !tierSpinning) { selectedWheel = icon.dataset.wheel; tierTurns = 0; buildWheels(); }
 });
 
+// ---------- AZ Roulette — Felipon Special Edition ----------
+// One-time free spin; the server only includes it in state for eligible
+// accounts (Beerbandit69 + owner, identical card for both).
+const AZ_COLORS = ['#e31837', '#f97316', '#4b5563', '#b91c1c', '#ea580c'];
+let azTurns = 0, azSpinning = false, azBuiltKey = '';
+function renderAz(me) {
+  const card = $('az-roulette');
+  const az = me.azRoulette;
+  card.classList.toggle('hidden', !az);
+  if (!az || azSpinning) return;
+  const key = az.used ? 'used:' + (az.result ? az.result.id : '') : 'ready';
+  if (azBuiltKey === key) return; // don't rebuild (keeps wheel rotation)
+  azBuiltKey = key;
+  const seg = 360 / az.prizes.length;
+  const gradient = az.prizes.map((p, i) =>
+    `${AZ_COLORS[i % AZ_COLORS.length]} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');
+  card.innerHTML = `
+    <h2>🔧 ${esc(az.name)}</h2>
+    <div class="az-subtitle">${esc(az.subtitle)}</div>
+    <p class="muted" style="color:#e5e7eb">${az.used
+      ? 'Your one special spin is done — thanks for playing! 🔧'
+      : 'One <b>FREE</b> spin — just for you! 🎁 WITT happens… choose wisely 😏'}</p>
+    <div class="wheel-wrap az-wheel-wrap">
+      <div class="wheel-pointer az-pointer">▼</div>
+      <div class="wheel az-wheel" id="az-wheel" style="background: conic-gradient(${gradient})">
+        ${az.prizes.map((p, i) => {
+          const angle = i * seg + seg / 2;
+          return `<span class="seg" style="transform: rotate(${angle}deg) translate(0,-88px) translate(-50%,-50%) rotate(${-angle}deg)">${p.emoji}</span>`;
+        }).join('')}
+      </div>
+      <div class="wheel-center az-center">🔧</div>
+    </div>
+    <ul class="prize-list">${az.prizes.map(p => `<li>${p.emoji} ${esc(p.label)}</li>`).join('')}</ul>
+    ${az.used
+      ? `<button type="button" class="az-spin" disabled>✅ Already used</button>
+         <p class="msg prize-pop" id="az-msg" style="font-size:1.1rem;font-weight:700">${az.result ? esc(az.result.message) : ''}</p>`
+      : `<button type="button" class="az-spin" id="az-spin">🎡 Spin · FREE</button>
+         <p class="msg" id="az-msg" style="font-size:1.1rem;font-weight:700"></p>`}`;
+  const btn = $('az-spin');
+  if (btn) btn.onclick = spinAzWheel;
+}
+async function spinAzWheel() {
+  if (azSpinning) return;
+  azSpinning = true;
+  const btn = $('az-spin');
+  if (btn) btn.disabled = true;
+  $('az-msg').textContent = '🔧 Spinning… WITT will it be? 🍀';
+  spinSound();
+  try {
+    const s = await api('/api/az-roulette/spin', {});
+    const az = state.me.azRoulette;
+    const idx = az.prizes.findIndex(p => p.id === s.azPrize.id);
+    const seg = 360 / az.prizes.length;
+    azTurns += 5;
+    $('az-wheel').style.transform = `rotate(${azTurns * 360 - (idx * seg + seg / 2)}deg)`;
+    setTimeout(() => {
+      azSpinning = false;
+      azBuiltKey = ''; // rebuild into the used state
+      winSound();
+      applyState(s, s.azPrize.message);
+      const msg = $('az-msg');
+      if (msg) { msg.textContent = s.azPrize.message; msg.classList.remove('prize-pop'); void msg.offsetWidth; msg.classList.add('prize-pop'); }
+    }, 4200);
+  } catch (err) {
+    azSpinning = false;
+    $('az-msg').textContent = err.message;
+    if (btn) btn.disabled = false;
+  }
+}
+
 // ---------- game tabs ----------
 let activeTab = localStorage.getItem('bat-tab') || 'orchard';
 if (!['orchard', 'roulettes', 'leaderboard', 'instagram', 'owner'].includes(activeTab)) activeTab = 'orchard';
@@ -1742,6 +1845,12 @@ function tickTimers() {
     if (el.textContent !== text) el.textContent = text;
     if (next - (Date.now() + clockSkew) <= 0) becameRipe = true;
   });
+  document.querySelectorAll('.frozen-timer').forEach(el => {
+    const until = Number(el.dataset.frozenUntil);
+    const text = '🧹 Frozen — ' + frozenCountdown(until);
+    if (el.textContent !== text) el.textContent = text;
+    if (until - (Date.now() + clockSkew) <= 0) becameRipe = true; // thawed: refresh once
+  });
   const streakCd = $('streak-countdown');
   const streak = state.me.streak;
   if (streakCd && streak && streak.nextClaimAt) {
@@ -1762,7 +1871,7 @@ function tickTimers() {
   }
   // A tree just ripened (or the daily skip reset): one refresh so Collect
   // buttons/ripe coins update. Throttled so it can't spam the server.
-  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning) {
+  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning && !azSpinning) {
     ripeRefreshAt = Date.now();
     api('/api/state').then(applyState).catch(() => {});
   }
@@ -1771,7 +1880,7 @@ setInterval(tickTimers, 1000);
 // Periodic refresh so commission appears automatically. Paused while the
 // tab is hidden or a wheel is spinning; refreshes on return to the tab.
 async function pollState() {
-  if (!state || !state.me || document.hidden || tierSpinning) return;
+  if (!state || !state.me || document.hidden || tierSpinning || azSpinning) return;
   try { applyState(await api('/api/state')); } catch {}
 }
 setInterval(pollState, 60000);

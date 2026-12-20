@@ -120,7 +120,7 @@ function applyWheelPrize(user, prize) {
     return `🎉 You won a 2x Booster for ${prize.hours} hour${prize.hours > 1 ? 's' : ''}! All your trees grow double fruit ⚡`;
   }
   // skip (only trees still producing; expired trees can't grow)
-  const liveTrees = user.trees.filter(t => !treeExpired(t, now()));
+  const liveTrees = user.trees.filter(t => !treeExpired(t, now()) && !treeFrozen(t, now()));
   if (liveTrees.length > 0) {
     for (const tree of liveTrees) {
       tree.lastCollectAt -= prize.hours * HOUR;
@@ -131,6 +131,79 @@ function applyWheelPrize(user, prize) {
   const fallback = prize.hours * 250;
   user.coins += fallback;
   return `🎉 You won ${fallback.toLocaleString()} free coins! 🪙`;
+}
+
+// AZ Roulette — Felipon Special Edition: a one-time FREE AutoZone-themed
+// spin for player Beerbandit69 AND the owner (identical card, prizes and
+// odds for both; each gets their own single spin). Nobody else ever sees
+// it. No cost, no commission, no vault impact — it's a gift/joke wheel.
+const AZ_ROULETTE = {
+  username: 'Beerbandit69',
+  name: 'AZ Roulette',
+  subtitle: 'Felipon Special Edition',
+  freezeMs: 5 * 60 * 1000,
+  prizes: [
+    { id: 'mop',         label: 'Mop the floor — freeze a tree 5 min', emoji: '🧹', weight: 15, kind: 'freeze' },
+    { id: 'oil-witt',    label: 'Oil WITT — +10 coins',                emoji: '🛢️', weight: 30, kind: 'coins', coins: 10 },
+    { id: 'battery-witt', label: 'Battery WITT — +20 coins',           emoji: '🔋', weight: 25, kind: 'coins', coins: 20 },
+    { id: 'wipers-witt', label: 'Wipers WITT — +30 coins',             emoji: '🌧️', weight: 20, kind: 'coins', coins: 30 },
+    { id: 'martin',      label: 'Martin Special call-out — a tree stops working', emoji: '📢', weight: 10, kind: 'martin' },
+  ],
+};
+function azEligible(user) {
+  return !!user && (user.isOwner
+    || (user.username && user.username.toLowerCase() === AZ_ROULETTE.username.toLowerCase()));
+}
+function azState(user) {
+  if (!azEligible(user)) return null;
+  const r = user.azRoulette || {};
+  return {
+    name: AZ_ROULETTE.name,
+    subtitle: AZ_ROULETTE.subtitle,
+    prizes: AZ_ROULETTE.prizes.map(p => ({ id: p.id, label: p.label, emoji: p.emoji })),
+    used: !!r.spunAt,
+    spunAt: r.spunAt || null,
+    result: r.spunAt ? { id: r.prizeId, label: r.label, emoji: r.emoji, message: r.message } : null,
+  };
+}
+function pickAzPrize() {
+  // Test hook only: AZ_TEST_PRIZE=<prizeId>. Never set in production.
+  const forced = process.env.AZ_TEST_PRIZE;
+  if (forced) {
+    const p = AZ_ROULETTE.prizes.find(p => p.id === forced);
+    if (p) return p;
+  }
+  let roll = crypto.randomInt(100);
+  for (const p of AZ_ROULETTE.prizes) {
+    if (roll < p.weight) return p;
+    roll -= p.weight;
+  }
+  return AZ_ROULETTE.prizes[AZ_ROULETTE.prizes.length - 1];
+}
+function applyAzPrize(user, prize) {
+  const at = now();
+  if (prize.kind === 'coins') {
+    user.coins += prize.coins;
+    return `${prize.emoji} ${prize.label.split(' — ')[0]}! You got +${prize.coins} coins 🪙`;
+  }
+  const liveTrees = user.trees.filter(t => !treeExpired(t, at) && !treeFrozen(t, at));
+  if (liveTrees.length === 0) {
+    user.coins += 5;
+    return prize.kind === 'freeze'
+      ? '🧹 Uh oh — you\'ve been assigned to mop the floor! But you have no trees to freeze… the floor is already clean. +5 consolation coins 🪙'
+      : '📢 Martin Special call-out! But you have no trees working right now… +5 consolation coins 🪙';
+  }
+  const tree = liveTrees[crypto.randomInt(liveTrees.length)];
+  const sp = speciesById[tree.species];
+  if (prize.kind === 'freeze') {
+    // Fruit already ripe stays ripe; growth just pauses for 5 minutes.
+    if (!Array.isArray(tree.freezes)) tree.freezes = [];
+    tree.freezes.push({ from: at, until: at + AZ_ROULETTE.freezeMs });
+    return `🧹 Uh oh — you've been assigned to mop the floor! Your ${sp.name} ${sp.emoji} is frozen for 5 minutes 🧊`;
+  }
+  // Martin Special call-out: the tree stops working (expires right now).
+  tree.expiresAt = at;
+  return `📢 Martin Special call-out! Your ${sp.name} ${sp.emoji} just stopped working 🌳💤 (you can still sell it back)`;
 }
 
 // Big Christmas Event: Dec 25, 2026 00:00 America/Los_Angeles = 08:00 UTC.
@@ -422,10 +495,28 @@ function normalizeState() {
       };
       changed = true;
     }
+    // AZ Roulette one-time flag (Beerbandit69 + owner): normalize shape.
+    if (user.azRoulette !== undefined
+        && (!user.azRoulette || typeof user.azRoulette !== 'object'
+          || (user.azRoulette.spunAt !== undefined && typeof user.azRoulette.spunAt !== 'number'))) {
+      delete user.azRoulette; changed = true;
+    }
     for (const tree of user.trees) {
       if (typeof tree.expiresAt !== 'number') {
         tree.expiresAt = now() + lifespanMs();
         changed = true;
+      }
+      if (tree.freezes !== undefined && !Array.isArray(tree.freezes)) {
+        delete tree.freezes; changed = true;
+      }
+      if (Array.isArray(tree.freezes)) {
+        // Drop malformed windows and ones fully before the last collect
+        // (they can no longer affect growth math).
+        const kept = tree.freezes.filter(f => f
+          && typeof f.from === 'number' && typeof f.until === 'number'
+          && f.until > f.from && f.until > tree.lastCollectAt);
+        if (kept.length !== tree.freezes.length) { tree.freezes = kept; changed = true; }
+        if (tree.freezes.length === 0) { delete tree.freezes; changed = true; }
       }
     }
   }
@@ -567,24 +658,56 @@ function newTree(speciesId) {
 function treeExpired(tree, at) {
   return typeof tree.expiresAt === 'number' && at >= tree.expiresAt;
 }
+// AZ mop freeze: tree.freezes = [{from, until}] windows where growth is
+// paused. Fruit already ripe stays ripe; frozen time simply doesn't count
+// toward growth (and boosters don't double it, skips don't unfreeze it).
+function treeFrozen(tree, at) {
+  return Array.isArray(tree.freezes)
+    && tree.freezes.some(f => at >= f.from && at < f.until);
+}
+function frozenUntil(tree, at) {
+  if (!Array.isArray(tree.freezes)) return null;
+  const active = tree.freezes.filter(f => at >= f.from && at < f.until);
+  return active.length ? Math.max(...active.map(f => f.until)) : null;
+}
+function frozenOverlapMs(tree, from, to) {
+  if (!Array.isArray(tree.freezes) || to <= from) return 0;
+  return tree.freezes.reduce((a, f) =>
+    a + Math.max(0, Math.min(to, f.until) - Math.max(from, f.from)), 0);
+}
+// Wall-clock time at which `growthMs` of effective (non-frozen) growth has
+// elapsed since `start`: frozen windows inside the span push it out.
+function growthWallTime(tree, start, growthMs) {
+  let t = start + growthMs;
+  for (let i = 0; i < 10; i++) {
+    const pushed = start + growthMs + frozenOverlapMs(tree, start, t);
+    if (pushed === t) break;
+    t = pushed;
+  }
+  return t;
+}
 function ripeHours(tree, at) {
   // Growth stops at expiry; fruit grown before expiry stays collectable.
+  // Frozen time doesn't grow anything.
   const end = typeof tree.expiresAt === 'number' ? Math.min(at, tree.expiresAt) : at;
-  return Math.max(0, Math.floor((end - tree.lastCollectAt) / HOUR));
+  const effectiveMs = (end - tree.lastCollectAt) - frozenOverlapMs(tree, tree.lastCollectAt, end);
+  return Math.max(0, Math.floor(effectiveMs / HOUR));
 }
 // Ripe coins including the 2x booster: growth time that fell inside the
 // booster window earns double. Bonus is proportional to the overlap
-// between the ripe period and the booster window.
+// between the ripe period and the booster window (frozen time excluded).
 function ripeCoinsFor(user, tree, at) {
   const sp = speciesById[tree.species];
   const hours = ripeHours(tree, at);
   let coins = hours * sp.coinsPerHour;
   const b = user.booster;
   if (b && hours > 0) {
-    const ripeEnd = Math.min(tree.lastCollectAt + hours * HOUR,
+    const ripeEnd = Math.min(growthWallTime(tree, tree.lastCollectAt, hours * HOUR),
       typeof tree.expiresAt === 'number' ? tree.expiresAt : Infinity);
-    const overlapMs = Math.max(0, Math.min(ripeEnd, b.until) - Math.max(tree.lastCollectAt, b.startAt));
-    coins += Math.floor(sp.coinsPerHour * overlapMs / HOUR);
+    const from = Math.max(tree.lastCollectAt, b.startAt);
+    const to = Math.min(ripeEnd, b.until);
+    const overlapMs = Math.max(0, to - from) - frozenOverlapMs(tree, from, to);
+    coins += Math.floor(sp.coinsPerHour * Math.max(0, overlapMs) / HOUR);
   }
   return coins;
 }
@@ -592,13 +715,18 @@ function treeView(tree, at, user) {
   const sp = speciesById[tree.species];
   const hours = ripeHours(tree, at);
   const expired = treeExpired(tree, at);
+  const frozen = !expired && treeFrozen(tree, at);
+  const fUntil = frozen ? frozenUntil(tree, at) : null;
   return {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
     coinsPerHour: sp.coinsPerHour, sellCents: Math.floor(sp.priceCents / 2),
     ripeCoins: ripeCoinsFor(user, tree, at),
-    nextFruitAt: expired ? null : tree.lastCollectAt + (hours + 1) * HOUR,
+    nextFruitAt: expired ? null : growthWallTime(tree, tree.lastCollectAt, (hours + 1) * HOUR),
     expiresAt: tree.expiresAt || null,
     expired,
+    frozen,
+    frozenUntil: fUntil,
+    frozenMsLeft: fUntil ? Math.max(0, fUntil - at) : 0,
     msLeft: expired ? 0 : Math.max(0, (tree.expiresAt || at) - at),
   };
 }
@@ -673,6 +801,7 @@ function publicState(sess) {
     },
     avatar: avatarOf(u),
     avatarOptions: { icons: AVATAR_ICONS, rings: AVATAR_RINGS },
+    azRoulette: azState(u), // null for everyone except Beerbandit69 + owner
     streak: streakState(u),
     quests: questsState(u),
     leaderboard: leaderboardState(u),
@@ -897,7 +1026,13 @@ const routes = {
       const hours = ripeHours(tree, at);
       if (hours > 0) {
         gained += ripeCoinsFor(sess.user, tree, at);
-        tree.lastCollectAt += hours * HOUR;
+        // Advance past exactly `hours` of effective growth (frozen windows
+        // inside the span don't count), so nothing is lost or duplicated.
+        tree.lastCollectAt = growthWallTime(tree, tree.lastCollectAt, hours * HOUR);
+        if (Array.isArray(tree.freezes)) {
+          tree.freezes = tree.freezes.filter(f => f.until > tree.lastCollectAt);
+          if (tree.freezes.length === 0) delete tree.freezes;
+        }
       }
     }
     sess.user.coins += gained;
@@ -1004,6 +1139,8 @@ const routes = {
     if (!tree) return sendJson(res, 404, { error: 'Tree not found.' });
     if (treeExpired(tree, now()))
       return sendJson(res, 400, { error: 'That tree has expired 💤 Pick a tree that is still growing.' });
+    if (treeFrozen(tree, now()))
+      return sendJson(res, 400, { error: 'That tree is frozen 🧹🧊 Pick a tree that is still growing.' });
     // Advance this tree by one hour of growth: shifting its timestamps back
     // makes exactly one extra hour of fruit ripe under the existing math.
     tree.lastCollectAt -= HOUR;
@@ -1042,7 +1179,7 @@ const routes = {
       return sendJson(res, 400, { error: `Your next free Instagram skip is in about ${hrs} hour${hrs === 1 ? '' : 's'}.` });
     }
     let message;
-    const liveTrees = u.trees.filter(t => !treeExpired(t, now()));
+    const liveTrees = u.trees.filter(t => !treeExpired(t, now()) && !treeFrozen(t, now()));
     if (liveTrees.length > 0) {
       // Advance every growing tree by 5 minutes under the existing math.
       for (const tree of liveTrees) {
@@ -1093,6 +1230,35 @@ const routes = {
     sendJson(res, 200, state);
   },
 
+  // AZ Roulette — Felipon Special Edition: one FREE spin for Beerbandit69
+  // and the owner (identical for both). No cost, no commission, no vault.
+  'POST /api/az-roulette/spin': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const u = sess.user;
+    if (!azEligible(u))
+      return sendJson(res, 403, { error: 'This roulette is not available for your account.' });
+    if (u.azRoulette && u.azRoulette.spunAt)
+      return sendJson(res, 400, { error: '🔧 You already used your one AZ Roulette spin!' });
+    const prize = pickAzPrize();
+    const message = applyAzPrize(u, prize);
+    u.azRoulette = {
+      spunAt: now(), prizeId: prize.id, label: prize.label,
+      emoji: prize.emoji, message,
+    };
+    u.stats = statsOf(u); u.stats.spins += 1;
+    // Owner visibility only; $0 — free gift, never touches the vault.
+    db.commission.ledger.push({
+      username: u.username, type: 'az-roulette',
+      tree: `AZ Roulette: ${prize.label}`,
+      amountCents: 0, commissionCents: 0, at: now(),
+    });
+    await save();
+    const state = publicState(sess);
+    state.azPrize = { id: prize.id, label: prize.label, emoji: prize.emoji, message };
+    sendJson(res, 200, state);
+  },
+
   'POST /api/avatar': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
@@ -1120,7 +1286,7 @@ const routes = {
       u.coins += reward.coins;
       message = `🔥 Day ${reward.day} streak reward: ${reward.coins.toLocaleString()} free coins! 🪙`;
     } else if (reward.kind === 'skip15') {
-      const liveTrees = u.trees.filter(t => !treeExpired(t, now()));
+      const liveTrees = u.trees.filter(t => !treeExpired(t, now()) && !treeFrozen(t, now()));
       if (liveTrees.length > 0) {
         for (const tree of liveTrees) {
           tree.lastCollectAt -= 15 * 60 * 1000;
