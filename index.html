@@ -382,6 +382,17 @@
   .trade-tree-opt input{width:20px;height:20px;flex:0 0 auto;accent-color:var(--lime)}
   .trade-tree-opt.locked{opacity:.5}
   .tree.locked{border-color:rgba(251,191,36,.6)}
+  /* 📋 Limit orders */
+  .limit-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:480px){ .limit-grid{grid-template-columns:1fr} }
+  .limit-form{border:1px solid rgba(163,230,53,.2);border-radius:14px;
+    padding:12px;background:rgba(0,0,0,.35)}
+  .limit-form h3{margin:0 0 8px}
+  .limit-form label{display:block;margin-top:8px}
+  .limit-form button{width:100%;margin-top:12px;min-height:48px}
+  .limit-card{border:1px solid rgba(163,230,53,.25);border-radius:14px;
+    padding:11px 13px;margin:8px 0;background:rgba(0,0,0,.35)}
+  .limit-card .trade-actions button{min-height:44px}
   /* 📈 Tree market */
   .market-ticker{display:flex;gap:14px;overflow-x:auto;padding:9px 12px;margin-top:12px;
     border:1px solid rgba(163,230,53,.3);border-radius:12px;background:rgba(0,0,0,.4);
@@ -792,7 +803,8 @@
         <li>📸 Instagram rewards have cooldowns (the free skip is once every 24 hours) and one-time offers can only be claimed once.</li>
         <li>🔥 Claim your <b>daily streak reward</b> every day — rewards grow for 7 days, ending in a free Bronze spin. Miss a day and the streak resets.</li>
         <li>🎯 Complete <b>quests</b> for bonus coins, and climb the <b>🏆 leaderboard</b> (richest players, most trees, biggest orchard).</li>
-        <li>🤝 <b>Trading:</b> swap money, coins and trees with other players in the Trades tab (unlocks 24h after joining). Offered items are held in escrow, offers expire after 48 hours, and a 5% fee applies on completed trades.</li>
+        <li>🤝 <b>Trading:</b> swap money, coins and trees with other players in the Trades tab (unlocks 24h after joining). Offered items are held in escrow, offers expire after 48 hours, and a 5% fee applies on completed trades. 🔫 CS2 trees can't be traded — they were made for one specific player.</li>
+        <li>📋 <b>Limit orders:</b> set a target price and the game trades for you. <b>Buy limit</b> (shop trees): escrow is held and it buys automatically when the market drops to your price or below, refunding the difference. <b>Sell limit:</b> your tree sells back automatically (half the market price minus the fee, paid from the payout pool) when the market rises to your target. Close an open order anytime for a full refund/unlock; orders expire after 7 days. Max 5 open orders.</li>
         <li>📈 <b>Tree market:</b> tree prices move like crypto — buys push a species' price up, sell-backs push it down, and trades move it toward the traded value. Prices stay between 50% and 150% of base and drift back toward base over time. The shop price, sell-back value and trade value all use the live market price; fruit yield (coins/hr) never changes. Watch the charts in the Trades tab!</li>
         <li>🛡️ <b>Anti-cheat active</b> — trades are monitored. Alt accounts, exploits and scams may result in removal.</li>
         <li>👤 <b>One account per player.</b> Don't exploit bugs or try to cheat the game — accounts that do may be removed.</li>
@@ -971,10 +983,43 @@
       <p class="muted">Tree prices move like crypto — buys push prices up, sell-backs push them down, trades move them toward the traded value. Shop, sell-back and trade values use these live prices (50%–150% of base). <b>Tap a tree to see its live chart 📈</b></p>
       <div id="market-list"></div>
     </section>
+    <section class="card" id="limit-orders-card">
+      <h2>📋 Limit orders</h2>
+      <p class="muted">Set a target price — the game executes automatically when the market hits it. Close an open order anytime for a full refund/unlock. Orders expire after 7 days, max 5 open. 🔫 CS2 trees can't be traded or put in limit orders.</p>
+      <p class="msg" id="limit-msg"></p>
+      <div class="limit-grid">
+        <div class="limit-form">
+          <h3>🟢 Buy limit</h3>
+          <label for="limit-buy-species">Tree (shop only)</label>
+          <select id="limit-buy-species"></select>
+          <label for="limit-buy-qty">Quantity (1–10)</label>
+          <input id="limit-buy-qty" type="number" min="1" max="10" step="1" value="1">
+          <label for="limit-buy-price">Limit price $ per tree</label>
+          <input id="limit-buy-price" type="number" min="0" step="0.01" placeholder="e.g. 18">
+          <p class="muted" id="limit-buy-estimate" style="margin-top:8px"></p>
+          <button id="limit-buy-send" type="button">🟢 Place buy limit</button>
+          <p class="muted small">Escrow (limit × qty) is held now; fills at the market price when it drops to your limit or below, difference refunded.</p>
+        </div>
+        <div class="limit-form">
+          <h3>🔴 Sell limit</h3>
+          <label for="limit-sell-tree">Your tree</label>
+          <select id="limit-sell-tree"></select>
+          <label for="limit-sell-price">Target market price $</label>
+          <input id="limit-sell-price" type="number" min="0" step="0.01" placeholder="e.g. 25">
+          <p class="muted" id="limit-sell-estimate" style="margin-top:8px"></p>
+          <button id="limit-sell-send" type="button">🔴 Place sell limit</button>
+          <p class="muted small">Tree locks while open. When market ≥ target it sells back automatically: pays <b>half the market price minus the 10% fee</b> from the payout pool (if the pool is refilling, the order stays open).</p>
+        </div>
+      </div>
+      <h3 style="margin-top:16px">📂 Open orders</h3>
+      <div id="limit-open"></div>
+      <h3 style="margin-top:16px">🕘 Order history</h3>
+      <div id="limit-history"></div>
+    </section>
     <section class="card">
       <h2>🤝 Trades</h2>
       <p class="anticheat-note" role="note">🛡️ <b>Anti-cheat active</b> — trades are monitored. Alt accounts, exploits and scams may result in removal.</p>
-      <p class="muted">Trade money, coins and trees with other players. Your offered side is held safely in escrow until they accept — cancel anytime for a full refund. Offers expire after 48 hours. A <b>5% fee</b> applies when a trade completes (paid by the player accepting).</p>
+      <p class="muted">Trade money, coins and trees with other players. 🔫 CS2 trees are excluded — they were made for one specific player. Your offered side is held safely in escrow until they accept — cancel anytime for a full refund. Offers expire after 48 hours. A <b>5% fee</b> applies when a trade completes (paid by the player accepting).</p>
       <p class="muted hidden" id="trades-locked-note"></p>
       <p class="msg" id="trades-msg"></p>
     </section>
@@ -1428,7 +1473,7 @@ function render() {
         <span>📈 market ${money(t.priceCents)} ${chgHtml(t.change24hPct)}</span><br>
         <span class="tree-timer" data-next-fruit="${t.nextFruitAt || 0}" data-ripe="${t.ripeCoins}">${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : (t.expired ? '💤 expired' : countdown(t.nextFruitAt))}</span><br>
         <span>${lifeLeft}</span>${frozenLeft}</div>
-      ${t.locked ? '<div class="meta">🔒 Locked in a pending trade</div>' : ''}
+      ${t.locked ? `<div class="meta">🔒 Locked in a pending ${t.lockedLimitOrder ? 'limit order' : 'trade'}</div>` : ''}
       <button class="small" data-collect="${t.id}" ${t.ripeCoins && !t.locked ? '' : 'disabled'}>Collect</button>
       ${promo && promo.boosterAvailable && !t.expired && !t.frozen ? `<button class="small skip" data-skip="${t.id}" style="margin-top:6px">⏩ Skip 1h — FREE</button>` : ''}
       <button class="small ghost" data-sell="${t.id}" style="margin-top:6px" ${t.locked ? 'disabled' : ''}>Sell · get ${money(sellNet)}${feeRate > 0 ? ` (${feeRate}% fee)` : ''}</button>
@@ -1489,7 +1534,7 @@ function render() {
     setHtml('by-player', owner.byPlayer.map(p => `<tr>
       <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
-    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', 'cs2-paid-roulette': '🔫 CS2 Knife & Agents', grant: '🎁 Owner grant', trade: '🤝 Trade', 'trade-fee': '🤝 Trade fee' };
+    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', 'cs2-paid-roulette': '🔫 CS2 Knife & Agents', grant: '🎁 Owner grant', trade: '🤝 Trade', 'trade-fee': '🤝 Trade fee', 'limit-order': '📋 Limit order' };
     setHtml('ledger', owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
@@ -2617,7 +2662,9 @@ function renderTrades(me) {
   // Tree checkbox lists (preserve checks across polls)
   const myChecked = checkedTreeIds('trade-offer-trees');
   setHtml('trade-offer-trees', tradeTreeOptions(
-    me.trees.map(t => ({ ...t, ripeCoins: t.ripeCoins })), myChecked));
+    // 🔫 CS2 trees never appear in trade pickers.
+    me.trees.filter(t => t.tradable !== false)
+      .map(t => ({ ...t, ripeCoins: t.ripeCoins })), myChecked));
   const player = tr.players.find(p => p.username === sel.value);
   const theirChecked = checkedTreeIds('trade-request-trees');
   setHtml('trade-request-trees', player
@@ -2633,7 +2680,123 @@ function renderTrades(me) {
   setHtml('trades-history', tr.history.length
     ? tr.history.map(t => tradeCardHtml(me, t)).join('')
     : '<p class="muted">Completed, declined and expired trades will show here.</p>');
+  renderLimitOrders(me);
 }
+
+// ---------- 📋 Limit orders ----------
+function limitOrderCardHtml(o) {
+  const buy = o.side === 'buy';
+  const statusLabel = {
+    open: '⏳ Open', filled: '✅ Filled', cancelled: '↩️ Closed', expired: '⌛ Expired',
+  }[o.status] || o.status;
+  const when = o.status === 'open'
+    ? 'expires ' + new Date(o.expiresAt).toLocaleString()
+    : new Date(o.resolvedAt || o.createdAt).toLocaleString();
+  const detail = buy
+    ? `${o.qty}× ${o.emoji} <b>${esc(o.name)}</b> at ≤ <b>${money(o.limitCents)}</b> · market now ${money(o.marketPriceCents)}` +
+      (o.status === 'open' ? ` · escrow held ${money(o.escrowCents)}` : '') +
+      (o.status === 'filled' ? ` · filled @ ${money(o.fillPriceCents)} (${money(o.fillTotalCents)} total${o.refundCents ? ', refunded ' + money(o.refundCents) : ''})` : '')
+    : `${o.emoji} <b>${esc(o.name)}</b> when market ≥ <b>${money(o.limitCents)}</b> · market now ${money(o.marketPriceCents)}` +
+      (o.status === 'filled' ? ` · filled @ market ${money(o.fillPriceCents)}, paid ${money(o.payoutCents)} (half market − fee)` : '');
+  return `<div class="limit-card">
+    <div class="trade-head"><b>${buy ? '🟢 Buy limit' : '🔴 Sell limit'}</b>
+      <span class="muted">${statusLabel} · ${when}</span></div>
+    <p style="margin:6px 0">${detail}</p>
+    ${o.note ? `<p class="muted">${esc(o.note)}</p>` : ''}
+    ${o.status === 'open' ? `<div class="trade-actions">
+      <button type="button" class="ghost" data-limit-cancel="${o.id}">✖ Close order (full refund/unlock)</button>
+    </div>` : ''}
+  </div>`;
+}
+function updateLimitEstimates() {
+  const me = state && state.me;
+  if (!me) return;
+  const buySel = $('limit-buy-species');
+  const sp = (state.catalog || []).find(c => c.id === buySel.value);
+  const qty = Math.min(10, Math.max(1, Math.floor(Number($('limit-buy-qty').value) || 1)));
+  const limitCents = Math.round((Number($('limit-buy-price').value) || 0) * 100);
+  $('limit-buy-estimate').textContent = sp
+    ? `Market now ${money(sp.priceCents)}${limitCents > 0 ? ` · escrow ${money(limitCents * qty)} held` : ''}${limitCents >= sp.priceCents && limitCents > 0 ? ' · ⚡ fills immediately' : ''}`
+    : '';
+  const tree = me.trees.find(t => t.id === Number($('limit-sell-tree').value));
+  const sellLimitCents = Math.round((Number($('limit-sell-price').value) || 0) * 100);
+  $('limit-sell-estimate').textContent = tree
+    ? `Market now ${money(tree.priceCents)} · sell-back now ≈ ${money(Math.floor(tree.priceCents / 2))} before fee${sellLimitCents > 0 && sellLimitCents <= tree.priceCents ? ' · ⚡ fills immediately' : ''}`
+    : 'No tradeable trees available.';
+}
+function renderLimitOrders(me) {
+  const lo = me.limitOrders;
+  const card = $('limit-orders-card');
+  if (!lo || !card) return;
+  card.classList.toggle('hidden', !lo.canTrade);
+  if (!lo.canTrade) return;
+  // Buy species picker: shop species only (CS2/prize species excluded).
+  const buySel = $('limit-buy-species');
+  const prevSpecies = buySel.value;
+  setHtml('limit-buy-species', (state.catalog || []).map(c =>
+    `<option value="${c.id}">${c.emoji} ${esc(c.name)} · market ${money(c.priceCents)}</option>`).join(''));
+  if ((state.catalog || []).some(c => c.id === prevSpecies)) buySel.value = prevSpecies;
+  // Sell tree picker: own trees, CS2 + locked excluded.
+  const sellSel = $('limit-sell-tree');
+  const prevTree = sellSel.value;
+  const sellable = me.trees.filter(t => t.tradable !== false && !t.locked);
+  setHtml('limit-sell-tree', sellable.length
+    ? sellable.map(t =>
+        `<option value="${t.id}">${t.emoji} ${esc(t.name)} · ${t.coinsPerHour}/hr · market ${money(t.priceCents)}</option>`).join('')
+    : '<option value="">No trees available</option>');
+  if (sellable.some(t => String(t.id) === prevTree)) sellSel.value = prevTree;
+  updateLimitEstimates();
+  setHtml('limit-open', lo.open.length
+    ? lo.open.map(limitOrderCardHtml).join('')
+    : `<p class="muted">No open orders. You can have up to ${lo.maxOpen} at a time.</p>`);
+  setHtml('limit-history', lo.history.length
+    ? lo.history.map(limitOrderCardHtml).join('')
+    : '<p class="muted">Filled, closed and expired orders will show here.</p>');
+}
+document.addEventListener('input', e => {
+  if (e.target.closest && e.target.closest('#limit-orders-card')) updateLimitEstimates();
+});
+document.addEventListener('change', e => {
+  if (e.target.closest && e.target.closest('#limit-orders-card')) updateLimitEstimates();
+});
+$('limit-buy-send').onclick = async () => {
+  const limitCents = Math.round((Number($('limit-buy-price').value) || 0) * 100);
+  if (limitCents <= 0) { $('limit-msg').textContent = 'Enter a limit price above $0.'; return; }
+  $('limit-buy-send').disabled = true;
+  try {
+    const s = await api('/api/limit-orders/create', {
+      side: 'buy', species: $('limit-buy-species').value,
+      qty: Math.min(10, Math.max(1, Math.floor(Number($('limit-buy-qty').value) || 1))),
+      limitCents,
+    });
+    applyState(s);
+    $('limit-msg').textContent = s.limitOrderMessage || '📋 Buy limit placed!';
+  } catch (err) { $('limit-msg').textContent = err.message; }
+  finally { $('limit-buy-send').disabled = false; }
+};
+$('limit-sell-send').onclick = async () => {
+  const treeId = Number($('limit-sell-tree').value);
+  const limitCents = Math.round((Number($('limit-sell-price').value) || 0) * 100);
+  if (!treeId) { $('limit-msg').textContent = 'Pick a tree first.'; return; }
+  if (limitCents <= 0) { $('limit-msg').textContent = 'Enter a target price above $0.'; return; }
+  $('limit-sell-send').disabled = true;
+  try {
+    const s = await api('/api/limit-orders/create', { side: 'sell', treeId, limitCents });
+    applyState(s);
+    $('limit-msg').textContent = s.limitOrderMessage || '📋 Sell limit placed!';
+  } catch (err) { $('limit-msg').textContent = err.message; }
+  finally { $('limit-sell-send').disabled = false; }
+};
+document.addEventListener('click', async e => {
+  const cancel = e.target.closest('[data-limit-cancel]');
+  if (!cancel) return;
+  cancel.disabled = true;
+  try {
+    const s = await api('/api/limit-orders/cancel', { id: Number(cancel.dataset.limitCancel) });
+    applyState(s);
+    $('limit-msg').textContent = s.limitOrderMessage || '📋 Order closed.';
+  } catch (err) { $('limit-msg').textContent = err.message; }
+});
 document.addEventListener('change', e => {
   if (e.target.id === 'trade-player') {
     // Their tree list changed: clear request checks, re-render from state.
@@ -2854,8 +3017,16 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.20-4';
+const APP_VERSION = '2026.12.20-5';
 const CHANGELOG = [
+  {
+    version: '2026.12.20-5',
+    title: 'Limit orders update',
+    items: [
+      '📋 <b>Limit orders</b> — in the 🤝 Trades tab, set a target price and the game trades for you: <b>buy limit</b> buys shop trees automatically when the market drops to your price, <b>sell limit</b> sells your tree back automatically when the market rises to your target. Close open orders anytime for a full refund.',
+      '🔫 <b>CS2 trees</b> (Knife, Agents, Galil, AWP, AK-47) are no longer in trading options — they were made for one specific player.',
+    ],
+  },
   {
     version: '2026.12.20-4',
     title: 'Chart fix update',

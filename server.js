@@ -76,6 +76,15 @@ const SPECIAL_CATALOG = [
   { id: 'ak47-tree',             name: 'AK-47 Tree',            emoji: '💥🌳', priceCents: 180000, coinsPerHour: 300 },
 ];
 for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
+// 🔫 CS2 species were made for one specific user (Artemthakilla123): they
+// can never be player-traded or put in limit orders. They stay in the
+// orchard, market charts and roulette prizes, and sell-back to the game
+// is still allowed.
+const CS2_SPECIES_IDS = new Set([
+  'galil-gun-tree', 'knife-tree', 'agents-tree', 'awp-tree', 'ak47-tree',
+]);
+function isCs2Species(speciesId) { return CS2_SPECIES_IDS.has(speciesId); }
+const CS2_NOT_TRADEABLE_MSG = '🔫 CS2 trees can\'t be traded — they were made for one specific player.';
 
 // ---------- 📈 crypto-style tree market ----------
 // Every species (shop + prize-only) has a base price (its catalog nominal)
@@ -300,6 +309,7 @@ function marketState() {
     return {
       id: sp.id, name: sp.name, emoji: sp.emoji, coinsPerHour: sp.coinsPerHour,
       inShop: CATALOG.some(c => c.id === sp.id),
+      tradable: !isCs2Species(sp.id), cs2: isCs2Species(sp.id),
       basePriceCents: sp.priceCents,
       priceCents: marketPriceCents(sp.id),
       change24hPct: marketChange24hPct(sp.id),
@@ -401,7 +411,7 @@ function applyWheelPrize(user, prize) {
     return `🎉 You won a 2x Booster for ${prize.hours} hour${prize.hours > 1 ? 's' : ''}! All your trees grow double fruit ⚡`;
   }
   // skip (only trees still producing; expired trees can't grow)
-  const liveTrees = user.trees.filter(t => !t.lockedTradeId && !treeExpired(t, now()) && !treeFrozen(t, now()));
+  const liveTrees = user.trees.filter(t => !treeLocked(t) && !treeExpired(t, now()) && !treeFrozen(t, now()));
   if (liveTrees.length > 0) {
     for (const tree of liveTrees) {
       tree.lastCollectAt -= prize.hours * HOUR;
@@ -470,7 +480,7 @@ function applyAzPrize(user, prize) {
     user.coins += prize.coins;
     return `${prize.emoji} ${prize.label.split(' — ')[0]}! You got +${prize.coins} coins 🪙`;
   }
-  const liveTrees = user.trees.filter(t => !t.lockedTradeId && !treeExpired(t, at) && !treeFrozen(t, at));
+  const liveTrees = user.trees.filter(t => !treeLocked(t) && !treeExpired(t, at) && !treeFrozen(t, at));
   if (liveTrees.length === 0) {
     user.coins += 5;
     return prize.kind === 'freeze'
@@ -871,6 +881,8 @@ function freshDb() {
     nextMessageId: 1,
     trades: [],       // player-to-player trade offers (escrowed)
     nextTradeId: 1,
+    limitOrders: [],  // 📋 buy/sell limit orders (escrowed/locked)
+    nextLimitOrderId: 1,
     market: { species: {}, lastReversionAt: Date.now() }, // 📈 live tree prices
   };
 }
@@ -1008,6 +1020,41 @@ function normalizeState() {
     db.nextTradeId = db.trades.reduce((a, t) => Math.max(a, (t && t.id) || 0), 0) + 1;
     changed = true;
   }
+  // 🔫 CS2 exclusion migration: pending trades containing CS2 trees are
+  // cancelled with a full escrow refund/unlock (they can no longer trade).
+  for (const trade of db.trades) {
+    if (trade && trade.status === 'pending'
+        && [...(trade.offerTrees || []), ...(trade.requestTrees || [])]
+          .some(t => t && isCs2Species(t.species))) {
+      trade.cancelReason = 'cs2-excluded';
+      resolveTrade(trade, 'cancelled');
+      changed = true;
+    }
+  }
+  if (!Array.isArray(db.limitOrders)) { db.limitOrders = []; changed = true; }
+  if (typeof db.nextLimitOrderId !== 'number' || db.nextLimitOrderId < 1) {
+    db.nextLimitOrderId = db.limitOrders.reduce((a, o) => Math.max(a, (o && o.id) || 0), 0) + 1;
+    changed = true;
+  }
+  // Open sell-limit orders whose tree vanished (or CS2 slipped in) cancel
+  // cleanly; orphan limit locks on trees are cleared.
+  for (const order of db.limitOrders) {
+    if (!order || order.status !== 'open') continue;
+    const owner = db.users[order.userKey];
+    if (!owner || isCs2Species(order.species)
+        || (order.side === 'sell'
+          && !owner.trees.some(t => t.id === order.treeId && t.lockedLimitOrderId === order.id))) {
+      cancelLimitOrder(order, 'cancelled');
+      changed = true;
+    }
+  }
+  for (const user of Object.values(db.users))
+    for (const tree of user.trees)
+      if (tree.lockedLimitOrderId
+          && !db.limitOrders.some(o => o && o.id === tree.lockedLimitOrderId && o.status === 'open')) {
+        delete tree.lockedLimitOrderId;
+        changed = true;
+      }
   return changed;
 }
 function validDb(obj) {
@@ -1233,6 +1280,9 @@ function treeYield(tree) {
   const sp = speciesById[tree.species];
   return sp ? sp.coinsPerHour : 0;
 }
+// A tree is locked while escrowed in a pending trade OR an open sell
+// limit order: no sell/collect/re-offer/skip until it resolves.
+function treeLocked(tree) { return !!(tree.lockedTradeId || tree.lockedLimitOrderId); }
 function treeExpired(tree, at) {
   return typeof tree.expiresAt === 'number' && at >= tree.expiresAt;
 }
@@ -1299,7 +1349,8 @@ function treeView(tree, at, user) {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
     coinsPerHour: treeYield(tree), sellCents: Math.floor(marketPriceCents(tree.species) / 2),
     priceCents: marketPriceCents(tree.species), basePriceCents: sp.priceCents,
-    change24hPct: marketChange24hPct(tree.species), locked: !!tree.lockedTradeId,
+    change24hPct: marketChange24hPct(tree.species), locked: treeLocked(tree),
+    lockedLimitOrder: !!tree.lockedLimitOrderId, tradable: !isCs2Species(tree.species),
     ripeCoins: ripeCoinsFor(user, tree, at),
     nextFruitAt: expired ? null : growthWallTime(tree, tree.lastCollectAt, (hours + 1) * HOUR),
     expiresAt: tree.expiresAt || null,
@@ -1418,6 +1469,7 @@ function treeSnapshot(tree, ownerUser, at) {
     coinsPerHour: treeYield(tree), priceCents: marketPriceCents(tree.species),
     basePriceCents: sp.priceCents, change24hPct: marketChange24hPct(tree.species),
     ripeCoins: ripeCoinsFor(ownerUser, tree, at),
+    tradable: !isCs2Species(tree.species),
     expiresAt: tree.expiresAt || null,
     expired: treeExpired(tree, at),
     frozen: !treeExpired(tree, at) && treeFrozen(tree, at),
@@ -1500,8 +1552,9 @@ function tradesState(viewer, viewerKey) {
       .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
       .map(([, p]) => ({
         username: p.username, avatar: avatarOf(p), isOwner: !!p.isOwner,
-        trees: p.trees.map(t => ({
-          ...treeSnapshot(t, p, at), locked: !!t.lockedTradeId,
+        // 🔫 CS2 trees are excluded from trade pickers entirely.
+        trees: p.trees.filter(t => !isCs2Species(t.species)).map(t => ({
+          ...treeSnapshot(t, p, at), locked: treeLocked(t),
         })),
       })),
     incoming: pending.filter(t => t.toKey === viewerKey).map(t => tradeView(t, viewerKey)),
@@ -1525,13 +1578,208 @@ function sideIsEmpty(side) {
   return side.cents === 0 && side.coins === 0 && side.treeIds.length === 0;
 }
 
+// ---------- 📋 limit orders (buy limit / sell limit) ----------
+// Robinhood-style limit orders in the Trades tab:
+//  - BUY limit: shop species only, qty 1–10, limit price per tree. The
+//    full escrow (limit × qty) is deducted on placement; the order fills
+//    automatically when live market price ≤ limit, buying at the market
+//    price and refunding the difference. Normal purchase commission +
+//    pool funding apply on fill; the fill moves the market like a buy.
+//  - SELL limit: one own tree (locked while open), limit = market-price
+//    target. When market price ≥ limit it fills as a SELL-BACK: pays
+//    half the live market price minus the 10% fee, from the payout pool
+//    (pool-only; if the pool can't cover it the order stays open with a
+//    note). Full-market payout was rejected on purpose: a $0.01 limit
+//    would instantly sell at ~90% instead of the normal 50% sell-back
+//    and drain the pool — half-market keeps the economy identical to a
+//    manual sell-back, just automated at your target price.
+// Orders are checked on every price-moving event (buy/sell/trade fill
+// all return through publicState) and on every state read. Max 5 open
+// per player, 24h account rule, 7-day expiry with full refund/unlock.
+// Owner orders allowed: no commission, fills never move prices.
+// 🔫 CS2 species can never be in a limit order (buy or sell).
+const LIMIT_MAX_OPEN = 5;
+const LIMIT_MAX_QTY = 10;
+const LIMIT_ORDER_EXPIRY_MS = Number(process.env.LIMIT_ORDER_EXPIRY_MS) > 0
+  ? Number(process.env.LIMIT_ORDER_EXPIRY_MS) : 7 * DAY; // test hook, never set in prod
+function ensureLimitOrders() {
+  if (!Array.isArray(db.limitOrders)) db.limitOrders = [];
+  if (typeof db.nextLimitOrderId !== 'number' || db.nextLimitOrderId < 1) db.nextLimitOrderId = 1;
+}
+function cancelLimitOrder(order, status) {
+  const user = db.users[order.userKey];
+  if (user) {
+    if (order.side === 'buy' && order.escrowCents > 0)
+      user.balanceCents += order.escrowCents; // full escrow refund
+    if (order.side === 'sell')
+      for (const t of user.trees)
+        if (t.lockedLimitOrderId === order.id) delete t.lockedLimitOrderId;
+  }
+  order.escrowCents = 0;
+  order.status = status;
+  order.resolvedAt = now();
+}
+function expireLimitOrders() {
+  ensureLimitOrders();
+  let changed = false;
+  for (const order of db.limitOrders)
+    if (order.status === 'open' && now() >= order.expiresAt) {
+      cancelLimitOrder(order, 'expired');
+      changed = true;
+    }
+  return changed;
+}
+function fillBuyLimit(order, user) {
+  const sp = speciesById[order.species];
+  const priceCents = marketPriceCents(order.species);
+  const totalCents = priceCents * order.qty;
+  const refundCents = Math.max(0, order.escrowCents - totalCents);
+  user.balanceCents += refundCents; // escrow difference back
+  for (let i = 0; i < order.qty; i++) user.trees.push(newTree(order.species));
+  if (order.species === 'golden-mango') {
+    user.stats = statsOf(user);
+    user.stats.goldenMango += order.qty;
+  }
+  recordCommission(user, 'purchase', `${sp.name} (limit order)`, totalCents);
+  fundPoolFromRevenue(user, `${sp.name} (limit order)`, totalCents);
+  db.commission.ledger.push({
+    username: user.username, type: 'limit-order',
+    tree: `📋 Buy limit filled: ${order.qty}× ${sp.name} @ $${(priceCents / 100).toFixed(2)} (limit $${(order.limitCents / 100).toFixed(2)})`,
+    amountCents: totalCents, commissionCents: 0, at: now(),
+  });
+  if (!user.isOwner)
+    moveMarket(order.species, marketImpactPct(order.species, totalCents),
+      'buy', order.qty, totalCents, user.username);
+  order.status = 'filled';
+  order.resolvedAt = now();
+  order.fillPriceCents = priceCents;
+  order.fillTotalCents = totalCents;
+  order.refundCents = refundCents;
+  order.escrowCents = 0;
+  delete order.note;
+}
+function fillSellLimit(order, user) {
+  const sp = speciesById[order.species];
+  const priceCents = marketPriceCents(order.species);
+  const refundCents = Math.floor(priceCents / 2); // sell-back: half market
+  const feeCents = user.isOwner ? 0
+    : Math.round(refundCents * db.commission.ratePercent / 100);
+  const netCents = refundCents - feeCents;
+  const idx = user.trees.findIndex(t => t.id === order.treeId
+    && t.lockedLimitOrderId === order.id);
+  if (idx < 0) { cancelLimitOrder(order, 'cancelled'); return true; }
+  user.trees.splice(idx, 1);
+  if (!user.isOwner) {
+    payFromPool(user, `Sell limit payout: ${sp.name}`, netCents);
+    recordCommission(user, 'sellback', `${sp.name} (limit order)`, refundCents);
+  }
+  user.balanceCents += netCents;
+  db.commission.ledger.push({
+    username: user.username, type: 'limit-order',
+    tree: `📋 Sell limit filled: ${sp.name} @ market $${(priceCents / 100).toFixed(2)} (limit $${(order.limitCents / 100).toFixed(2)}) — sell-back $${(netCents / 100).toFixed(2)}`,
+    amountCents: netCents, commissionCents: 0, at: now(),
+  });
+  if (!user.isOwner)
+    moveMarket(order.species, -marketImpactPct(order.species, priceCents),
+      'sell', 1, refundCents, user.username);
+  order.status = 'filled';
+  order.resolvedAt = now();
+  order.fillPriceCents = priceCents;
+  order.payoutCents = netCents;
+  order.feeCents = feeCents;
+  delete order.note;
+  return true;
+}
+// Fill every order whose target is met, oldest first, re-scanning after
+// each fill (fills move prices and can trigger further orders). Sell
+// orders the pool can't cover stay open with a note. Returns changed.
+function processLimitOrders() {
+  ensureLimitOrders();
+  let changed = expireLimitOrders();
+  const blockedSell = new Set();
+  for (let guard = 0; guard < 100; guard++) {
+    const order = db.limitOrders
+      .filter(o => o.status === 'open' && !blockedSell.has(o.id))
+      .sort((a, b) => a.createdAt - b.createdAt || a.id - b.id)
+      .find(o => {
+        const price = marketPriceCents(o.species);
+        return o.side === 'buy' ? price <= o.limitCents : price >= o.limitCents;
+      });
+    if (!order) break;
+    const user = db.users[order.userKey];
+    if (!user || isCs2Species(order.species)) {
+      cancelLimitOrder(order, 'cancelled');
+      changed = true;
+      continue;
+    }
+    if (order.side === 'sell' && !user.isOwner) {
+      const refundCents = Math.floor(marketPriceCents(order.species) / 2);
+      const netCents = refundCents
+        - Math.round(refundCents * db.commission.ratePercent / 100);
+      if (db.vault.payoutPoolCents < netCents) {
+        if (!order.note) {
+          order.note = '💸 Target hit, but the payout pool is refilling — order stays open.';
+          changed = true;
+        }
+        blockedSell.add(order.id);
+        continue;
+      }
+    }
+    if (order.side === 'buy') fillBuyLimit(order, user);
+    else fillSellLimit(order, user);
+    blockedSell.clear(); // pool/prices changed: re-check blocked sells
+    changed = true;
+  }
+  return changed;
+}
+function limitOrderView(order) {
+  const sp = speciesById[order.species];
+  return {
+    id: order.id, side: order.side, status: order.status,
+    species: order.species,
+    name: sp ? sp.name : order.species, emoji: sp ? sp.emoji : '🌳',
+    qty: order.qty || 1, treeId: order.treeId || null,
+    limitCents: order.limitCents,
+    marketPriceCents: marketPriceCents(order.species),
+    escrowCents: order.escrowCents || 0,
+    createdAt: order.createdAt, expiresAt: order.expiresAt,
+    resolvedAt: order.resolvedAt || null,
+    fillPriceCents: order.fillPriceCents || null,
+    fillTotalCents: order.fillTotalCents || null,
+    refundCents: order.refundCents || 0,
+    payoutCents: order.payoutCents || null,
+    feeCents: order.feeCents || 0,
+    note: order.note || '',
+    tree: order.treeSnapshot || null,
+  };
+}
+function limitOrdersState(viewer, viewerKey) {
+  ensureLimitOrders();
+  const mine = db.limitOrders.filter(o => o.userKey === viewerKey);
+  return {
+    canTrade: tradeAgeOk(viewer),
+    maxOpen: LIMIT_MAX_OPEN, maxQty: LIMIT_MAX_QTY,
+    openCount: mine.filter(o => o.status === 'open').length,
+    open: mine.filter(o => o.status === 'open')
+      .sort((a, b) => b.createdAt - a.createdAt).map(limitOrderView),
+    history: mine.filter(o => o.status !== 'open')
+      .sort((a, b) => (b.resolvedAt || 0) - (a.resolvedAt || 0))
+      .slice(0, 20).map(limitOrderView),
+  };
+}
+
 function publicState(sess) {
   const marketChanged = applyMarketReversion();
-  if (expireTrades() || marketChanged) save().catch(() => {});
+  const tradesChanged = expireTrades();
+  // 📋 Limit orders fill on price-moving events (every such route returns
+  // through here) and on state reads (mean-reversion can hit a target).
+  const ordersChanged = processLimitOrders();
+  if (tradesChanged || marketChanged || ordersChanged) save().catch(() => {});
   const at = now();
   const state = {
     catalog: CATALOG.map(sp => ({
-      ...sp, priceCents: marketPriceCents(sp.id), basePriceCents: sp.priceCents,
+      ...sp, tradable: true,
+      priceCents: marketPriceCents(sp.id), basePriceCents: sp.priceCents,
       change24hPct: marketChange24hPct(sp.id),
     })),
     market: marketState(),
@@ -1571,6 +1819,7 @@ function publicState(sess) {
     quests: questsState(u),
     leaderboard: leaderboardState(u),
     trades: tradesState(u, sess.key),
+    limitOrders: limitOrdersState(u, sess.key),
     serverNow: at,
   };
   if (u.isOwner) {
@@ -1796,7 +2045,7 @@ const routes = {
     const at = now();
     let gained = 0;
     for (const tree of sess.user.trees) {
-      if (tree.lockedTradeId) continue; // escrowed in a trade: fruit stays on the tree
+      if (treeLocked(tree)) continue; // escrowed/locked: fruit stays on the tree
       if (treeId != null && tree.id !== treeId) continue;
       const hours = ripeHours(tree, at);
       if (hours > 0) {
@@ -1870,7 +2119,7 @@ const routes = {
     const idx = u.trees.findIndex(t => t.id === treeId);
     if (idx < 0) return sendJson(res, 404, { error: 'Tree not found.' });
     const tree = u.trees[idx];
-    if (tree.lockedTradeId) return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade — cancel the trade first.' });
+    if (treeLocked(tree)) return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade or limit order — cancel it first.' });
     const sp = speciesById[tree.species];
     applyMarketReversion();
     const refundCents = Math.floor(marketPriceCents(tree.species) / 2); // half live market
@@ -1915,8 +2164,8 @@ const routes = {
     const { treeId } = await readBody(req);
     const tree = sess.user.trees.find(t => t.id === treeId);
     if (!tree) return sendJson(res, 404, { error: 'Tree not found.' });
-    if (tree.lockedTradeId)
-      return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade.' });
+    if (treeLocked(tree))
+      return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade or limit order.' });
     if (treeExpired(tree, now()))
       return sendJson(res, 400, { error: 'That tree has expired 💤 Pick a tree that is still growing.' });
     if (treeFrozen(tree, now()))
@@ -1959,7 +2208,7 @@ const routes = {
       return sendJson(res, 400, { error: `Your next free Instagram skip is in about ${hrs} hour${hrs === 1 ? '' : 's'}.` });
     }
     let message;
-    const liveTrees = u.trees.filter(t => !t.lockedTradeId && !treeExpired(t, now()) && !treeFrozen(t, now()));
+    const liveTrees = u.trees.filter(t => !treeLocked(t) && !treeExpired(t, now()) && !treeFrozen(t, now()));
     if (liveTrees.length > 0) {
       // Advance every growing tree by 5 minutes under the existing math.
       for (const tree of liveTrees) {
@@ -2174,7 +2423,7 @@ const routes = {
       u.coins += reward.coins;
       message = `🔥 Day ${reward.day} streak reward: ${reward.coins.toLocaleString()} free coins! 🪙`;
     } else if (reward.kind === 'skip15') {
-      const liveTrees = u.trees.filter(t => !t.lockedTradeId && !treeExpired(t, now()) && !treeFrozen(t, now()));
+      const liveTrees = u.trees.filter(t => !treeLocked(t) && !treeExpired(t, now()) && !treeFrozen(t, now()));
       if (liveTrees.length > 0) {
         for (const tree of liveTrees) {
           tree.lastCollectAt -= 15 * 60 * 1000;
@@ -2258,14 +2507,16 @@ const routes = {
     for (const id of offer.treeIds) {
       const tree = u.trees.find(t => t.id === id);
       if (!tree) return sendJson(res, 400, { error: 'One of your offered trees was not found.' });
-      if (tree.lockedTradeId) return sendJson(res, 400, { error: `🔒 Your ${speciesById[tree.species].name} is already locked in another trade.` });
+      if (isCs2Species(tree.species)) return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+      if (treeLocked(tree)) return sendJson(res, 400, { error: `🔒 Your ${speciesById[tree.species].name} is already locked in another trade or limit order.` });
       offerTrees.push(tree);
     }
     const requestTrees = [];
     for (const id of request.treeIds) {
       const tree = receiver.trees.find(t => t.id === id);
       if (!tree) return sendJson(res, 400, { error: 'One of the requested trees was not found.' });
-      if (tree.lockedTradeId) return sendJson(res, 400, { error: `🔒 That ${speciesById[tree.species].name} is locked in another trade.` });
+      if (isCs2Species(tree.species)) return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+      if (treeLocked(tree)) return sendJson(res, 400, { error: `🔒 That ${speciesById[tree.species].name} is locked in another trade or limit order.` });
       requestTrees.push(tree);
     }
     // Escrow the offered side right away.
@@ -2304,6 +2555,15 @@ const routes = {
       return sendJson(res, 403, { error: 'This offer isn\'t for you.' });
     if (trade.status !== 'pending')
       return sendJson(res, 400, { error: 'This offer is no longer pending.' });
+    if ([...(trade.offerTrees || []), ...(trade.requestTrees || [])]
+        .some(t => t && isCs2Species(t.species))) {
+      trade.cancelReason = 'cs2-excluded';
+      resolveTrade(trade, 'cancelled'); // full escrow refund/unlock
+      await save();
+      const state = publicState(sess);
+      state.tradeMessage = '🔫 Trade cancelled — CS2 trees can no longer be traded. Everything was returned.';
+      return sendJson(res, 200, state);
+    }
     const sender = db.users[trade.fromKey];
     if (!sender) {
       resolveTrade(trade, 'failed');
@@ -2322,7 +2582,7 @@ const routes = {
       for (const treeId of trade.request.treeIds) {
         const tree = u.trees.find(t => t.id === treeId);
         if (!tree) { invalid = 'one of your requested trees is gone'; break; }
-        if (tree.lockedTradeId) { invalid = `your ${speciesById[tree.species].name} got locked in another trade`; break; }
+        if (treeLocked(tree)) { invalid = `your ${speciesById[tree.species].name} got locked in another trade or limit order`; break; }
         requestTrees.push(tree);
       }
     }
@@ -2471,6 +2731,98 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.tradeMessage = `🤝 Offer from ${trade.from} declined — their side was returned.`;
+    sendJson(res, 200, state);
+  },
+
+
+  // ---------- 📋 limit orders ----------
+  'POST /api/limit-orders/create': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const u = sess.user;
+    if (!tradeAgeOk(u))
+      return sendJson(res, 400, { error: '📋 Limit orders unlock 24 hours after you join — hang tight! 🌱' });
+    const body = await readBody(req);
+    ensureLimitOrders();
+    processLimitOrders();
+    const openCount = db.limitOrders
+      .filter(o => o.status === 'open' && o.userKey === sess.key).length;
+    if (openCount >= LIMIT_MAX_OPEN)
+      return sendJson(res, 400, { error: `You already have ${LIMIT_MAX_OPEN} open limit orders — close one first.` });
+    const side = body.side;
+    const limitCents = body.limitCents;
+    if (!['buy', 'sell'].includes(side)
+        || !Number.isInteger(limitCents) || limitCents <= 0 || limitCents > 100000000)
+      return sendJson(res, 400, { error: 'Check the limit price — a whole amount above $0.' });
+    const at = now();
+    let order;
+    if (side === 'buy') {
+      const sp = CATALOG.find(s => s.id === body.species);
+      if (!sp) {
+        if (isCs2Species(body.species))
+          return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+        return sendJson(res, 400, { error: 'Buy limits are for shop trees only.' });
+      }
+      const qty = body.qty === undefined ? 1 : body.qty;
+      if (!Number.isInteger(qty) || qty < 1 || qty > LIMIT_MAX_QTY)
+        return sendJson(res, 400, { error: `Quantity must be 1–${LIMIT_MAX_QTY}.` });
+      const escrowCents = limitCents * qty;
+      if (u.balanceCents < escrowCents)
+        return sendJson(res, 400, { error: `Not enough money — escrow needs $${(escrowCents / 100).toFixed(2)} (limit × qty).` });
+      u.balanceCents -= escrowCents;
+      order = {
+        id: db.nextLimitOrderId++, userKey: sess.key, username: u.username,
+        side, species: sp.id, qty, treeId: null, treeSnapshot: null,
+        limitCents, escrowCents, status: 'open',
+        createdAt: at, expiresAt: at + LIMIT_ORDER_EXPIRY_MS, resolvedAt: null,
+      };
+    } else {
+      const tree = u.trees.find(t => t.id === body.treeId);
+      if (!tree) return sendJson(res, 404, { error: 'Tree not found.' });
+      if (isCs2Species(tree.species))
+        return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+      if (treeLocked(tree))
+        return sendJson(res, 400, { error: `🔒 Your ${speciesById[tree.species].name} is already locked in a trade or limit order.` });
+      order = {
+        id: db.nextLimitOrderId++, userKey: sess.key, username: u.username,
+        side, species: tree.species, qty: 1, treeId: tree.id,
+        treeSnapshot: treeSnapshot(tree, u, at),
+        limitCents, escrowCents: 0, status: 'open',
+        createdAt: at, expiresAt: at + LIMIT_ORDER_EXPIRY_MS, resolvedAt: null,
+      };
+      tree.lockedLimitOrderId = order.id;
+    }
+    db.limitOrders.push(order);
+    processLimitOrders(); // fills immediately if the target is already met
+    await save();
+    const state = publicState(sess);
+    const sp = speciesById[order.species];
+    state.limitOrderMessage = order.status === 'filled'
+      ? (side === 'buy'
+          ? `📋 Buy limit filled instantly: ${order.qty}× ${sp.emoji} ${sp.name} @ ${'$'}${(order.fillPriceCents / 100).toFixed(2)}!`
+          : `📋 Sell limit filled instantly: ${sp.emoji} ${sp.name} sold back for ${'$'}${(order.payoutCents / 100).toFixed(2)}!`)
+      : (side === 'buy'
+          ? `📋 Buy limit open: ${order.qty}× ${sp.emoji} ${sp.name} at ≤ ${'$'}${(limitCents / 100).toFixed(2)} — escrow held, fills automatically. Close anytime for a full refund.`
+          : `📋 Sell limit open: ${sp.emoji} ${sp.name} sells back automatically when market ≥ ${'$'}${(limitCents / 100).toFixed(2)} (pays half market − fee). Close anytime to unlock.`);
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/limit-orders/cancel': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const { id } = await readBody(req);
+    ensureLimitOrders();
+    processLimitOrders();
+    const order = db.limitOrders.find(o => o.id === id);
+    if (!order) return sendJson(res, 404, { error: 'Limit order not found.' });
+    if (order.userKey !== sess.key)
+      return sendJson(res, 403, { error: 'This order isn\'t yours.' });
+    if (order.status !== 'open')
+      return sendJson(res, 400, { error: 'This order is no longer open.' });
+    cancelLimitOrder(order, 'cancelled'); // close: escrow refund / tree unlock
+    await save();
+    const state = publicState(sess);
+    state.limitOrderMessage = '📋 Order closed — escrow refunded / tree unlocked.';
     sendJson(res, 200, state);
   },
 
