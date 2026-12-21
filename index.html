@@ -1169,6 +1169,7 @@
         <summary>🌳 Trees <span class="acc-sum">Buy · collect hourly · 7-day life</span></summary>
         <div class="acc-body"><ul>
           <li>Start with <b>🪙 10,000 coins</b>. Trees pay fruit coins every hour — fruit stacks while you're away.</li>
+          <li>🍎 Fruit pay follows the live market price: price up 40% = fruit pays 40% more coins/hr; price down = fruit pays less (50%–150% of base).</li>
           <li>Trees produce for <b><span class="lifespan-days">7</span> days</b>, then expire 💤 (sell-back still works).</li>
           <li>Sell-back pays <b>half the live market price</b> in coins. Uncollected fruit is lost.</li>
         </ul></div>
@@ -1178,7 +1179,7 @@
         <div class="acc-body"><ul>
           <li>🕐 <b>Market hours: 7:00 AM–9:00 PM PT</b> daily. Buys, sell-backs and limit orders only work while open; prices freeze overnight. Player trades work any time, day or night.</li>
           <li>Collecting and roulettes work <b>any time</b>.</li>
-          <li>Buys push prices up, sell-backs down, trades toward the traded value (50%–150% of base). Yield (coins/hr) never changes.</li>
+          <li>Buys push prices up, sell-backs down, trades toward the traded value (50%–150% of base). Fruit pay (coins/hr) follows the price too.</li>
         </ul></div>
       </details>
       <details class="acc">
@@ -1220,7 +1221,7 @@
       <details class="acc" open>
         <summary>🌳 Trees <span class="acc-sum">Live prices · hourly fruit</span></summary>
         <div class="acc-body">
-          <table><thead><tr><th>Tree</th><th>Price</th><th>Fruit</th></tr></thead>
+          <table><thead><tr><th>Tree</th><th>Price</th><th>Fruit (live)</th></tr></thead>
           <tbody id="menu-catalog">
             <tr><td>🍎 Apple Tree</td><td>🪙 200</td><td>2 coins/hr</td></tr>
             <tr><td>🍑 Peach Tree</td><td>🪙 450</td><td>5 coins/hr</td></tr>
@@ -1231,6 +1232,7 @@
             <tr><td>🥭 Golden Mango</td><td>🪙 12,000</td><td>132 coins/hr</td></tr>
           </tbody></table>
           <p>🎁 <b>Special trees</b> (roulette prizes): 🌲 Pine 13/hr · 🎄 Christmas 44/hr · ❄️ Frost Pine 50/hr · 🌟 Golden Christmas 66/hr · 💎 Diamond Pine 220/hr.</p>
+          <p>Fruit pay follows each tree's live price — the coins/hr shown moves ▲/▼ vs base as the market moves.</p>
           <p>⏳ Every tree produces for <b><span class="lifespan-days">7</span> days</b>, then expires.</p>
         </div>
       </details>
@@ -1238,7 +1240,7 @@
         <summary>📈 Market <span class="acc-sum">7 AM–9 PM PT · live charts</span></summary>
         <div class="acc-body">
           <p>🕐 Open <b>7:00 AM–9:00 PM PT</b> daily; prices freeze overnight. Player trades, collecting and roulettes work any time.</p>
-          <p>Each species has a live price like a crypto coin: buys up, sell-backs down, trades toward traded value — max ±5% per event, 50%–150% of base, drifting back to base. Charts are in the 🤝 Trades tab — tap a tree to open one.</p>
+          <p>Each species has a live price like a crypto coin: buys up, sell-backs down, trades toward traded value — max ±8% per event, 50%–150% of base, drifting back to base. Fruit pay (coins/hr) follows the price. Charts are in the 🤝 Trades tab — tap a tree to open one.</p>
         </div>
       </details>
       <details class="acc">
@@ -1732,6 +1734,28 @@ Object.assign(I18N_DICT, {
      "🌳 <b>З поверненням!</b> — тепер вас зустрічає плавний екран завантаження з монетами та деревами."],
 });
 Object.assign(I18N_DICT, {"Friends & chat update": ["Amigos y chat", "Друзі та чат"], "👥 <b>Friends are here</b> — add friends in ☰ Menu → 👥 Friends, chat with them, and trade only with friends.": ["👥 <b>Ya hay amigos</b>: añade amigos en ☰ Menú → 👥 Amigos, chatea con ellos e intercambia solo con amigos.", "👥 <b>Друзі тут</b> — додавайте друзів у ☰ Меню → 👥 Друзі, спілкуйтеся з ними й обмінюйтеся лише з друзями."], "📱 <b>Feels like an app</b> — bottom tab bar, compact header and smoother, faster screens.": ["📱 <b>Como una app</b>: barra inferior, encabezado compacto y pantallas más suaves y rápidas.", "📱 <b>Як застосунок</b> — нижня панель вкладок, компактна шапка та плавніші, швидші екрани."], "👥 Friends": ["👥 Amigos", "👥 Друзі"], "Log in to add friends, chat and trade.": ["Inicia sesión para añadir amigos, chatear e intercambiar.", "Увійдіть, щоб додавати друзів, спілкуватися й обмінюватися."], "Trade and chat only with friends. Tap a friend to message them 💬": ["Intercambia y chatea solo con amigos. Toca un amigo para enviarle un mensaje 💬", "Обмінюйтеся й спілкуйтеся лише з друзями. Торкніться друга, щоб написати 💬"], "Your friends": ["Tus amigos", "Ваші друзі"], "Add friends": ["Añadir amigos", "Додати друзів"], "Search players…": ["Buscar jugadores…", "Пошук гравців…"], "Friend requests": ["Solicitudes de amistad", "Запити в друзі"], "wants to be your friend": ["quiere ser tu amigo", "хоче додати вас у друзі"], "Accept": ["Aceptar", "Прийняти"], "Decline": ["Rechazar", "Відхилити"], "Cancel request": ["Cancelar solicitud", "Скасувати запит"], "Request sent ⏳": ["Solicitud enviada ⏳", "Запит надіслано ⏳"], "Add": ["Añadir", "Додати"], "Remove": ["Eliminar", "Видалити"], "‹ Friends": ["‹ Amigos", "‹ Друзі"], "Message…": ["Mensaje…", "Повідомлення…"], "Send": ["Enviar", "Надіслати"], "Online now": ["En línea ahora", "Зараз онлайн"], "No friends yet — add players below to trade and chat.": ["Aún no tienes amigos: añade jugadores abajo para intercambiar y chatear.", "Ще немає друзів — додайте гравців нижче, щоб обмінюватися й спілкуватися."], "No players found.": ["No se encontraron jugadores.", "Гравців не знайдено."], "No messages yet — say hi! 👋": ["Aún no hay mensajes: ¡saluda! 👋", "Ще немає повідомлень — привітайтеся! 👋"], "👆 Tap a friend to choose who to trade with.": ["👆 Toca un amigo para elegir con quién intercambiar.", "👆 Торкніться друга, щоб обрати, з ким обмінюватися."], "👥 Add friends to trade": ["👥 Añadir amigos para intercambiar", "👥 Додати друзів для обміну"], "No friends to trade with yet.": ["Aún no tienes amigos para intercambiar.", "Ще немає друзів для обміну."], "Pick a friend above to see their trees.": ["Elige un amigo arriba para ver sus árboles.", "Оберіть друга вище, щоб побачити його дерева."], "You can only trade with friends. Add them first 👥": ["Solo puedes intercambiar con amigos. Añádelos primero 👥", "Обмінюватися можна лише з друзями. Спочатку додайте їх 👥"], "You can only chat with friends 👥": ["Solo puedes chatear con amigos 👥", "Спілкуватися можна лише з друзями 👥"], "Slow down a bit 💬 Try again in a minute.": ["Más despacio 💬 Inténtalo en un minuto.", "Трохи повільніше 💬 Спробуйте за хвилину."], "Swap coins and trees with friends any time, day or night. Add friends in ☰ Menu → 👥 Friends.": ["Intercambia monedas y árboles con amigos en cualquier momento, día o noche. Añade amigos en ☰ Menú → 👥 Amigos.", "Обмінюйтеся монетами й деревами з друзями будь-коли, вдень і вночі. Додавайте друзів у ☰ Меню → 👥 Друзі."], "Trade coins and trees with friends in the 🤝 Trades tab any time, even while the market is closed. Chat with friends in ☰ Menu → 👥 Friends.": ["Intercambia monedas y árboles con amigos en la pestaña 🤝 Intercambios en cualquier momento, incluso con el mercado cerrado. Chatea con amigos en ☰ Menú → 👥 Amigos.", "Обмінюйтеся монетами й деревами з друзями у вкладці 🤝 Обміни будь-коли, навіть коли ринок закритий. Спілкуйтеся з друзями у ☰ Меню → 👥 Друзі."]});
+Object.assign(I18N_DICT, {
+  "Fruit follows market update": ["La fruta sigue al mercado", "Плоди слідують за ринком"],
+  "Fruit pay follows the market": ["La fruta paga según el mercado", "Плоди оплачуються за ринком"],
+  " — if a tree's price is up 40%, its fruit pays 40% more coins/hr. Price down, fruit pays less.":
+    [" — si el precio de un árbol sube 40%, su fruta paga 40% más monedas/h. Si baja, paga menos.",
+     " — якщо ціна дерева зросла на 40%, його плоди дають на 40% більше монет/год. Ціна вниз — плоди дають менше."],
+  "Live coins/hr": ["Monedas/h en vivo", "Монет/год наживо"],
+  " — tree cards, shop and market now show ▲/▼ vs the base yield.":
+    [" — las tarjetas, la tienda y el mercado ahora muestran ▲/▼ frente al rendimiento base.",
+     " — картки дерев, магазин і ринок тепер показують ▲/▼ від базової врожайності."],
+  "vs base": ["vs. base", "від бази"],
+  "Fruit (live)": ["Fruta (en vivo)", "Плоди (наживо)"],
+  "🍎 Fruit pay follows the live market price: price up 40% = fruit pays 40% more coins/hr; price down = fruit pays less (50%–150% of base).":
+    ["🍎 La fruta paga según el precio de mercado en vivo: precio +40% = fruta +40% monedas/h; precio abajo = fruta paga menos (50%–150% de la base).",
+     "🍎 Плоди оплачуються за живою ринковою ціною: ціна +40% = плоди +40% монет/год; ціна вниз = плоди дають менше (50%–150% від бази)."],
+  "Buys push prices up, sell-backs down, trades toward the traded value (50%–150% of base). Fruit pay (coins/hr) follows the price too.":
+    ["Las compras suben los precios, las recompra los bajan, los intercambios van hacia el valor negociado (50%–150% de la base). La fruta (monedas/h) también sigue al precio.",
+     "Покупки піднімають ціни, продажі назад опускають, обміни рухають до вартості угоди (50%–150% від бази). Оплата плодів (монет/год) теж слідкує за ціною."],
+  "Fruit pay follows each tree's live price — the coins/hr shown moves ▲/▼ vs base as the market moves.":
+    ["La fruta paga según el precio en vivo de cada árbol: las monedas/h mostradas se mueven ▲/▼ frente a la base con el mercado.",
+     "Плоди оплачуються за живою ціною кожного дерева — показані монет/год рухаються ▲/▼ від бази разом із ринком."],
+});
 const I18N_PATTERNS = [["^📰 (.+) demand is up! \\+(.+)%$", "📰 ¡La demanda de $1 sube! +$2%", "📰 Попит на $1 зростає! +$2%"],["^☀️ Sunny days — (.+) prices climb! \\+(.+)%$", "☀️ Días soleados: ¡los precios de $1 suben! +$2%", "☀️ Сонячні дні — ціни на $1 зростають! +$2%"],["^🎉 Festival season: everyone wants (.+)! \\+(.+)%$", "🎉 Temporada de festivales: ¡todos quieren $1! +$2%", "🎉 Сезон фестивалів: усі хочуть $1! +$2%"],["^🌧️ Rainy week — (.+) prices dip (.+)%$", "🌧️ Semana lluviosa: los precios de $1 bajan $2%", "🌧️ Дощовий тиждень — ціни на $1 падають $2%"],["^📦 Big harvest: (.+) supply floods the market (.+)%$", "📦 Gran cosecha: la oferta de $1 inunda el mercado $2%", "📦 Великий урожай: пропозиція $1 затоплює ринок $2%"],["^🥶 Cold snap slows (.+) demand (.+)%$", "🥶 El frío frena la demanda de $1 $2%", "🥶 Похолодання сповільнює попит на $1 $2%"],["^🤖 Market activity ×(.+)$", "🤖 Actividad del mercado ×$1", "🤖 Ринкова активність ×$1"],["^Welcome back, (.+)!$","¡Bienvenido de nuevo, $1!","З поверненням, $1!"],["^🤝 Trading with: (.+)$","🤝 Intercambiando con: $1","🤝 Обмін з: $1"],["^🪙 ([\\d,\\.]+) coins$","🪙 $1 monedas","🪙 $1 монет"],["^Buy · 🪙 (.+)$","Comprar · 🪙 $1","Купити · 🪙 $1"],["^Sell · get 🪙 (.+)$","Vender · recibes 🪙 $1","Продати · отримаєте 🪙 $1"],["^🎡 Spin · 🪙 (.+)$","🎡 Girar · 🪙 $1","🎡 Крутити · 🪙 $1"],["^🪙 (.+) / spin$","🪙 $1 / giro","🪙 $1 / спін"],["^Tree sold — you received 🪙 (.+) 🪙$","Árbol vendido: recibiste 🪙 $1 🪙","Дерево продано — ви отримали 🪙 $1 🪙"],["^Not enough coins for that tree\\.$","No tienes monedas suficientes para ese árbol.","Недостатньо монет на це дерево."],["^You need 🪙 (.+) coins to spin the (.+)\\.$","Necesitas 🪙 $1 monedas para girar $2.","Потрібно 🪙 $1 монет, щоб крутити $2."],["^🪙 Coins are your balance now — no cash-out needed!$","🪙 Las monedas son tu saldo ahora: ¡no necesitas retirar!","🪙 Монети — це тепер ваш баланс, виведення не потрібне!"],["^💸 Sell-backs are paused for a bit while the payout fund refills\\. Try again later\\.$","💸 Las recompras están pausadas un momento mientras el fondo se rellena. Inténtalo más tarde.","💸 Продаж назад тимчасово на паузі, поки фонд поповнюється. Спробуйте пізніше."],["^(\\d+)/hr$","$1/h","$1/год"],["^next fruit in (.+)$","próxima fruta en $1","наступні плоди через $1"],["^Joined (.+) · 🔥 streak (\\d+) days? \\(best (\\d+)\\)$","Se unió el $1 · 🔥 racha de $2 días (mejor $3)","Приєднався $1 · 🔥 серія $2 дн. (найкраща $3)"],["^Joined (.+)$","Se unió el $1","Приєднався $1"],["^Day (\\d+)$","Día $1","День $1"],["^🔥 Claim day (\\d+): (.+)$","🔥 Reclamar día $1: $2","🔥 Забрати день $1: $2"],["^🔥 Daily streak: (\\d+) days?$","🔥 Racha diaria: $1 días","🔥 Щоденна серія: $1 дн."],["^best (\\d+)$","mejor $1","найкраща $1"],["^Your rank: #(\\d+) of (\\d+) · (.+)$","Tu puesto: #$1 de $2 · $3","Ваше місце: #$1 з $2 · $3"],["^Reward: ([\\d,]+) coins$","Recompensa: $1 monedas","Нагорода: $1 монет"],["^💵 Cash-outs and tree sales include a (\\d+)% owner commission — you receive the rest\\.$","💵 Los retiros y ventas de árboles incluyen una comisión del propietario del $1 %: recibes el resto.","💵 Виведення та продаж дерев включають комісію власника $1% — ви отримуєте решту."],["^💵 Cash-out limit: (.+) left today \\(max (.+)/day\\) · trees produce for (\\d+) days$","💵 Límite de retiro: quedan $1 hoy (máx. $2/día) · los árboles producen $3 días","💵 Ліміт виведення: лишилося $1 сьогодні (макс. $2/день) · дерева плодоносять $3 дн."],["^⚡ 2x Booster active until (.+) — collect your doubled fruit!$","⚡ Potenciador 2x activo hasta $1: ¡recoge tu fruta duplicada!","⚡ Бустер 2x активний до $1 — зберіть подвоєні плоди!"],["^📸 Follow (.+) on Instagram$","📸 Sigue a $1 en Instagram","📸 Підпишіться на $1 в Instagram"],["^⏳ Next free skip in (\\d+)h (\\d+)m$","⏳ Próximo salto gratis en $1 h $2 min","⏳ Наступний безкоштовний скіп через $1 год $2 хв"],["^in (\\d+)h (\\d+)m$","en $1 h $2 min","через $1 год $2 хв"],["^⏳ (\\d+)d (\\d+)h left$","⏳ quedan $1 d $2 h","⏳ лишилося $1 д $2 год"],["^⏳ (\\d+)h left$","⏳ quedan $1 h","⏳ лишилося $1 год"],["^🧹 Frozen — (.+) left$","🧹 Congelado: quedan $1","🧹 Заморожено — лишилося $1"],["^🔒 Locked in a pending limit order$","🔒 Bloqueado en una orden límite pendiente","🔒 Заблоковано в активному лімітному ордері"],["^🔒 Locked in a pending trade$","🔒 Bloqueado en un intercambio pendiente","🔒 Заблоковано в активному обміні"],["^Sell · get (.+) \\((\\d+)% fee\\)$","Vender · recibes $1 (comisión $2 %)","Продати · отримаєте $1 (комісія $2%)"],["^Sell · get (.+)$","Vender · recibes $1","Продати · отримаєте $1"],["^Buy · (.+)$","Comprar · $1","Купити · $1"],["^([\\d,]+) coins/hr · ⏳ (\\d+) days$","$1 monedas/h · ⏳ $2 días","$1 монет/год · ⏳ $2 дн."],["^(\\d+) accounts \\((\\d+) players\\) · (.+) commission earned · (.+) paid out to players$","$1 cuentas ($2 jugadores) · $3 de comisión ganada · $4 pagado a jugadores","$1 акаунтів ($2 гравців) · $3 заробленої комісії · $4 виплачено гравцям"],["^(\\d+) new$","$1 nuevo(s)","$1 нових"],["^🎡 Spin · (.+)$","🎡 Girar · $1","🎡 Крутити · $1"],["^🟢 (.+) bought(.*)$","🟢 $1 compró$2","🟢 $1 купив$2"],["^🔴 (.+) sold back(.*)$","🔴 $1 revendió$2","🔴 $1 продав назад$2"],["^🤝 (.+) traded(.*)$","🤝 $1 intercambió$2","🤝 $1 обмінявся$2"],["^Volume \\((.+)\\)$","Volumen ($1)","Обсяг ($1)"],["^(\\d+) events? · (.+)$","$1 evento(s) · $2","$1 подій · $2"],["^🪙 ([\\d,]+) coins$","🪙 $1 monedas","🪙 $1 монет"],["^Trade value ≈ (.+) · (\\d+)% fee on accept: (.+) \\(paid by (.+)\\)$","Valor del intercambio ≈ $1 · comisión del $2 % al aceptar: $3 (paga $4)","Вартість обміну ≈ $1 · комісія $2% при прийнятті: $3 (платить $4)"],["^No pending offers\\. You can have up to (\\d+) at a time\\.$","No hay ofertas pendientes. Puedes tener hasta $1 a la vez.","Немає активних пропозицій. Можна мати до $1 одночасно."],["^No open orders\\. You can have up to (\\d+) at a time\\.$","No hay órdenes abiertas. Puedes tener hasta $1 a la vez.","Немає відкритих ордерів. Можна мати до $1 одночасно."],["^(\\d+)× (.+) at ≤ (.+) · market now (.+)$","$1× $2 a ≤ $3 · mercado ahora $4","$1× $2 за ≤ $3 · ринок зараз $4"],["^(.+) when market ≥ (.+) · market now (.+)$","$1 cuando el mercado ≥ $2 · mercado ahora $3","$1 коли ринок ≥ $2 · ринок зараз $3"],["^Market now (.+) · sell-back now ≈ (.+) before fee(.*)$","Mercado ahora $1 · recompra ahora ≈ $2 antes de comisión$3","Ринок зараз $1 · продаж назад зараз ≈ $2 до комісії$3"],["^Market now (.+)$","Mercado ahora $1","Ринок зараз $1"],["^🎯 Quest complete: (.+) — \\+([\\d,]+) coins! 🪙$","🎯 Misión completada: $1 — ¡+$2 monedas! 🪙","🎯 Квест виконано: $1 — +$2 монет! 🪙"],["^Version (.+)$","Versión $1","Версія $1"],["^Collected ([\\d,]+) coins 🪙$","Recogiste $1 monedas 🪙","Зібрано $1 монет 🪙"],["^Cashed out (.+) 💵 — you received (.+)$","Retiraste $1 💵: recibiste $2","Виведено $1 💵 — ви отримали $2"],["^Moved (.+) to your profit 👑$","Moviste $1 a tu beneficio 👑","Переміщено $1 у ваш прибуток 👑"],["^Moved (.+) to the payout pool 🏦$","Moviste $1 al fondo de pagos 🏦","Переміщено $1 у платіжний пул 🏦"],["^Moved (.+) to your balance 👑$","Moviste $1 a tu saldo 👑","Переміщено $1 на ваш баланс 👑"],["^Tree sold for (.+) — you received (.+)$","Árbol vendido por $1: recibiste $2","Дерево продано за $1 — ви отримали $2"],["^🎉 You won a (.+)! It\\'s planted in your orchard (.+)$","🎉 ¡Ganaste un $1! Está plantado en tu huerto $2","🎉 Ви виграли $1! Його посаджено у вашому саду $2"],["^🎉 You won ([\\d,]+) free coins! 🪙$","🎉 ¡Ganaste $1 monedas gratis! 🪙","🎉 Ви виграли $1 безкоштовних монет! 🪙"],["^🎉 You won a 2x Booster for (\\d+) hours?! All your trees grow double fruit ⚡$","🎉 ¡Ganaste un potenciador 2x por $1 hora(s)! Todos tus árboles dan fruta doble ⚡","🎉 Ви виграли бустер 2x на $1 год! Усі ваші дерева дають подвійні плоди ⚡"],["^🎉 You won Skip (\\d+) hours?! All your trees just grew (\\d+)h of fruit ⏩$","🎉 ¡Ganaste un salto de $1 hora(s)! Todos tus árboles crecieron $2 h de fruta ⏩","🎉 Ви виграли скіп на $1 год! Усі ваші дерева виросли на $2 год плодів ⏩"],["^🔫💛 UNBOXED: (.+)! (\\d+) coins/hr — the rarest drop in the orchard! 🌳$","🔫💛 DESBLOQUEADO: ¡$1! $2 monedas/h: ¡la caída más rara del huerto! 🌳","🔫💛 ВІДКРИТО: $1! $2 монет/год — найрідкісніший дроп у саду! 🌳"],["^(.+)! You got \\+(\\d+) coins 🪙$","¡$1! Recibiste +$2 monedas 🪙","$1! Ви отримали +$2 монет 🪙"],["^🧹 Uh oh — you\\'ve been assigned to mop the floor! Your (.+) (.+) is frozen for 5 minutes 🧊$","🧹 Oh no: ¡te tocó fregar el suelo! Tu $1 $2 está congelado 5 minutos 🧊","🧹 Ой — вам доручили помити підлогу! Ваше $1 $2 заморожене на 5 хвилин 🧊"],["^🧹 Uh oh — you\\'ve been assigned to mop the floor! But you have no trees to freeze… the floor is already clean\\. \\+5 consolation coins 🪙$","🧹 Oh no: ¡te tocó fregar el suelo! Pero no tienes árboles que congelar… el suelo ya está limpio. +5 monedas de consuelo 🪙","🧹 Ой — вам доручили помити підлогу! Але немає дерев для заморозки… підлога вже чиста. +5 втішних монет 🪙"],["^📢 Martin Special call-out! Your (.+) (.+) just stopped working 🌳💤 \\(you can still sell it back\\)$","📢 ¡Llamada Martin Special! Tu $1 $2 dejó de funcionar 🌳💤 (aún puedes revenderlo)","📢 Виклик Martin Special! Ваше $1 $2 щойно перестало працювати 🌳💤 (ще можна продати назад)"],["^📢 Martin Special call-out! But you have no trees working right now… \\+5 consolation coins 🪙$","📢 ¡Llamada Martin Special! Pero no tienes árboles funcionando ahora… +5 monedas de consuelo 🪙","📢 Виклик Martin Special! Але зараз немає працюючих дерев… +5 втішних монет 🪙"],["^💵 Daily cash-out limit reached \\(\\$([\\d.]+)/day\\)\\. Try again tomorrow\\.$","💵 Límite diario de retiro alcanzado ($$1/día). Inténtalo mañana.","💵 Досягнуто денного ліміту виведення ($$1/день). Спробуйте завтра."],["^💵 Only \\$(.+) of today\\'s cash-out limit left — try again tomorrow\\.$","💵 Solo quedan $$1 del límite de retiro de hoy: inténtalo mañana.","💵 Лишилося лише $$1 денного ліміту виведення — спробуйте завтра."],["^Your next free Instagram skip is in about (\\d+) hours?\\.$","Tu próximo salto gratis de Instagram es en unas $1 hora(s).","Ваш наступний безкоштовний Instagram-скіп приблизно через $1 год."],["^You need \\$([\\d,]+) to spin the (.+)\\.$","Necesitas $$1 para girar la $2.","Потрібно $$1, щоб крутити $2."],["^You need \\$([\\d,]+) to open this case\\.$","Necesitas $$1 para abrir esta caja.","Потрібно $$1, щоб відкрити цей кейс."],["^Message is too long — max (\\d+) characters\\.$","El mensaje es demasiado largo: máx. $1 caracteres.","Повідомлення задовге — макс. $1 символів."],["^You already have (\\d+) pending offers — cancel one first\\.$","Ya tienes $1 ofertas pendientes: cancela una primero.","У вас уже $1 активних пропозицій — спочатку скасуйте одну."],["^🔒 Your (.+) is already locked in another trade or limit order\\.$","🔒 Tu $1 ya está bloqueado en otro intercambio u orden límite.","🔒 Ваше $1 уже заблоковане в іншому обміні чи лімітному ордері."],["^🔒 That (.+) is locked in another trade or limit order\\.$","🔒 Ese $1 está bloqueado en otro intercambio u orden límite.","🔒 Це $1 заблоковане в іншому обміні чи лімітному ордері."],["^🔒 Your (.+) is already locked in a trade or limit order\\.$","🔒 Tu $1 ya está bloqueado en un intercambio u orden límite.","🔒 Ваше $1 уже заблоковане в обміні чи лімітному ордері."],["^🤝 Daily trade limit reached \\((\\d+)/day\\)\\. Try again tomorrow\\.$","🤝 Límite diario de intercambios alcanzado ($1/día). Inténtalo mañana.","🤝 Досягнуто денного ліміту обмінів ($1/день). Спробуйте завтра."],["^🤝 This trade has a (\\d+)% fee of \\$(.+) and you can\\'t cover it right now\\. Earn a bit more, or decline the offer\\.$","🤝 Este intercambio tiene una comisión del $1 % de $$2 y no puedes cubrirla ahora. Gana un poco más o rechaza la oferta.","🤝 Цей обмін має комісію $1% у розмірі $$2, і ви зараз не можете її покрити. Заробіть трохи більше або відхиліть пропозицію."],["^You already have (\\d+) open limit orders — close one first\\.$","Ya tienes $1 órdenes límite abiertas: cierra una primero.","У вас уже $1 відкритих лімітних ордерів — спочатку закрийте один."],["^Quantity must be 1–(\\d+)\\.$","La cantidad debe ser 1–$1.","Кількість має бути 1–$1."],["^Not enough money — escrow needs \\$(.+) \\(limit × qty\\)\\.$","Dinero insuficiente: el depósito necesita $$1 (límite × cantidad).","Недостатньо грошей — ескроу потребує $$1 (ліміт × кількість)."],["^You\\'ve reached the limit of (\\d+) messages per day\\. Try again tomorrow\\.$","Alcanzaste el límite de $1 mensajes por día. Inténtalo mañana.","Ви досягли ліміту $1 повідомлень на день. Спробуйте завтра."],["^ · escrow held (.+)$"," · depósito retenido $1"," · в ескроу $1"],["^ · filled @ (.+) \\((.+) total(.*)\\)$"," · ejecutada @ $1 ($2 total$3)"," · виконано @ $1 ($2 разом$3)"],["^ · filled @ market (.+), paid (.+) \\(half market − fee\\)$"," · ejecutada @ mercado $1, pagado $2 (mitad del mercado − comisión)"," · виконано @ ринок $1, виплачено $2 (половина ринку − комісія)"],["^5% fee on accept \\(paid by (.+)\\)$","Comisión del 5 % al aceptar (paga $1)","Комісія 5% при прийнятті (платить $1)"],["^(.+) coins/hr · base (.+)$","$1 monedas/h · base $2","$1 монет/год · база $2"],["^Open (.+) price chart$","Abrir gráfico de precios de $1","Відкрити графік цін $1"],["^(.+) price chart$","Gráfico de precios de $1","Графік цін $1"],["^🤝 Trade offers — (\\d+) waiting for you!$","🤝 Ofertas de intercambio: ¡$1 esperándote!","🤝 Пропозиції обміну — $1 чекає на вас!"]];
 I18N_PATTERNS.push(
   ["^Last seen (.+)$","Visto por última vez $1","Востаннє бачили $1"],
@@ -1892,6 +1916,20 @@ const $ = id => document.getElementById(id);
 // 🪙 Coins-only: amounts arrive as deci-coins (10 per coin).
 const money = cents => (cents < 0 ? '-🪙 ' : '🪙 ') + (Math.abs(cents) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// 📈 Live effective yield: base yield x (live price / base price), from
+// the server. Shown with ▲/▼ vs base whenever the price is off base.
+const fmtYield = v => (Math.round((Number(v) || 0) * 10) / 10)
+  .toLocaleString('en-US', { maximumFractionDigits: 1 });
+function yieldArrow(o) {
+  if (!o) return '';
+  let pct = typeof o.yieldChangePct === 'number' ? o.yieldChangePct : null;
+  if (pct === null && o.baseCoinsPerHour > 0)
+    pct = (o.coinsPerHour / o.baseCoinsPerHour - 1) * 100;
+  if (pct === null || Math.abs(pct) < 0.1) return '';
+  return ` ${pct > 0 ? '▲' : '▼'} ${pct > 0 ? '+' : '−'}${fmtYield(Math.abs(pct))}% vs base`;
+}
+const yieldText = o => `${fmtYield(o && o.coinsPerHour)} coins/hr${yieldArrow(o)}`;
+const yieldShort = o => `${fmtYield(o && o.coinsPerHour)}/hr${yieldArrow(o)}`;
 
 async function api(path, body) {
   const res = await fetch(path, {
@@ -2196,7 +2234,7 @@ function render() {
   fillRulesInfo();
   $('balance').textContent = money(me.balanceCents);
   $('tree-count').textContent = me.trees.length.toLocaleString();
-  $('rate').textContent = me.trees.filter(t => !t.expired && !t.frozen).reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
+  $('rate').textContent = fmtYield(me.trees.filter(t => !t.expired && !t.frozen).reduce((a, t) => a + t.coinsPerHour, 0)) + '/hr';
   if (activeTab === 'roulettes') {
     renderThankYou(me);
     renderGolden(me);
@@ -2268,7 +2306,7 @@ function render() {
     <div class="tree${t.ripeCoins > 0 && !t.expired ? ' ripe' : ''}${t.expired ? ' expired' : ''}${t.frozen ? ' frozen' : ''}${t.locked ? ' locked' : ''}">
       <div class="emoji">${t.expired ? '💤' : t.frozen ? '🧊' : t.emoji}</div>
       <div class="name">${esc(t.name)}</div>
-      <div class="meta">${t.expired ? 'no longer producing' : t.frozen ? '🧹 frozen — mopping the floor!' : t.coinsPerHour + ' coins/hr'}<br>
+      <div class="meta">${t.expired ? 'no longer producing' : t.frozen ? '🧹 frozen — mopping the floor!' : yieldText(t)}<br>
         <span class="sub-num">📈 market ${money(t.priceCents)} ${chgHtml(t.change24hPct)}</span><br>
         <span class="tree-timer" data-next-fruit="${t.nextFruitAt || 0}" data-ripe="${t.ripeCoins}">${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : (t.expired ? '💤 expired' : countdown(t.nextFruitAt))}</span><br>
         <span>${lifeLeft}</span>${frozenLeft}</div>
@@ -2283,7 +2321,7 @@ function render() {
     <div class="tree">
       <div class="emoji">${s.emoji}</div>
       <div class="name">${esc(s.name)}</div>
-      <div class="meta">${s.coinsPerHour.toLocaleString()} coins/hr · ⏳ ${state.treeLifespanDays} days<br><span class="sub-num">📈 ${chgHtml(s.change24hPct)} 24h · base ${money(s.basePriceCents ?? s.priceCents)}</span></div>
+      <div class="meta">${yieldText(s)} · ⏳ ${state.treeLifespanDays} days<br><span class="sub-num">📈 ${chgHtml(s.change24hPct)} 24h · base ${money(s.basePriceCents ?? s.priceCents)}</span></div>
       <button data-buy="${s.id}" ${me.balanceCents < s.priceCents || !marketStatus().open ? 'disabled' : ''}>${marketStatus().open ? 'Buy · ' + money(s.priceCents) : '🌙 Market closed'}</button>
     </div>`).join(''));
 
@@ -2321,7 +2359,7 @@ function render() {
     gp.value = prevGp;
     const gs = $('give-species'), prevGs = gs.value;
     setHtml('give-species', '<option value="">— no tree —</option>' + (owner.species || [])
-      .map(sp => `<option value="${sp.id}">${sp.emoji} ${esc(sp.name)} · ${sp.coinsPerHour}/hr</option>`).join(''));
+      .map(sp => `<option value="${sp.id}">${sp.emoji} ${esc(sp.name)} · ${yieldShort(sp)}</option>`).join(''));
     gs.value = prevGs;
     const playerCount = owner.players.filter(p => !p.isOwner).length;
     $('owner-stats').textContent =
@@ -3311,7 +3349,7 @@ function renderMarket() {
   setHtml('market-list', market.length ? market.map(m => `
     <button type="button" class="market-row" data-market-species="${m.id}" aria-label="Open ${esc(m.name)} price chart">
       <span class="market-name">${m.emoji} ${esc(m.name)}${m.inShop ? '' : ' 🎁'}
-        <span class="market-sub" style="display:block">${m.coinsPerHour.toLocaleString()} coins/hr · base ${money(m.basePriceCents)} · vol 24h: ${m.volume24hCount} (${money(m.volume24hCents)})</span>
+        <span class="market-sub" style="display:block">${yieldText(m)} · base ${money(m.basePriceCents)} · vol 24h: ${m.volume24hCount} (${money(m.volume24hCents)})</span>
       </span>
       ${sparklineSvg(m.history, m.change24hPct >= 0)}
       <span class="market-price">${money(m.priceCents)}
@@ -3376,7 +3414,7 @@ function renderMarketDetail(resetScrub = true) {
   const up = diff >= 0;
   const color = up ? '#a3e635' : '#f87171';
   $('md-title').textContent = `${m.emoji} ${m.name}`;
-  $('md-sub').textContent = `${m.coinsPerHour.toLocaleString()} coins/hr · base ${money(m.basePriceCents)}${m.inShop ? '' : ' · 🎁 prize tree'}`;
+  $('md-sub').textContent = `${yieldText(m)} · base ${money(m.basePriceCents)}${m.inShop ? '' : ' · 🎁 prize tree'}`;
   $('md-price').textContent = money(last);
   $('md-change').innerHTML =
     `<span class="${up ? 'chg-up' : 'chg-down'}">${up ? '▲' : '▼'} ${diff >= 0 ? '+' : '−'}${money(Math.abs(diff))} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)</span>` +
@@ -3453,7 +3491,7 @@ function renderMarketDetail(resetScrub = true) {
     <div class="box"><div class="lbl">Range high</div><div class="val">${money(max === min ? last : Math.max(...prices))}</div></div>
     <div class="box"><div class="lbl">Range low</div><div class="val">${money(Math.min(...prices))}</div></div>
     <div class="box"><div class="lbl">Base price</div><div class="val">${money(m.basePriceCents)}</div></div>
-    <div class="box"><div class="lbl">Yield</div><div class="val">${m.coinsPerHour.toLocaleString()} coins/hr</div></div>`;
+    <div class="box"><div class="lbl">Yield</div><div class="val">${yieldText(m)}</div></div>`;
   $('md-events').innerHTML = evs.length ? evs.slice(0, 15).map(e => `
     <li><span>${mdEventLabel(e)}${e.valueCents ? ` · <b>${money(e.valueCents)}</b>` : ''}</span>
     <span class="muted">${mdFmtTime(e.at, 'all')}</span></li>`).join('')
@@ -3505,7 +3543,7 @@ function tradeTreeLine(t) {
     : '⏳ ' + (t.msLeft >= 86400000
         ? Math.floor(t.msLeft / 86400000) + 'd ' + Math.floor(t.msLeft % 86400000 / 3600000) + 'h left'
         : Math.max(1, Math.ceil(t.msLeft / 3600000)) + 'h left');
-  return `${t.emoji} <b>${esc(t.name)}</b> · ${t.coinsPerHour}/hr · 📈 ${money(t.priceCents || 0)} ${chgHtml(t.change24hPct)} · ${life}` +
+  return `${t.emoji} <b>${esc(t.name)}</b> · ${yieldShort(t)} · 📈 ${money(t.priceCents || 0)} ${chgHtml(t.change24hPct)} · ${life}` +
     (t.frozen ? ' · 🧊 frozen' : '') +
     (t.ripeCoins ? ` · 🧺 ${t.ripeCoins.toLocaleString()} ripe` : '');
 }
@@ -3522,7 +3560,7 @@ function tradeSideText(side) {
   const items = [];
   const sideCents = (side.cents || 0) + (side.coins || 0) * 10;
   if (sideCents) items.push(money(sideCents));
-  for (const t of side.trees) items.push(`${t.emoji} ${t.name} (${t.coinsPerHour}/hr)`);
+  for (const t of side.trees) items.push(`${t.emoji} ${t.name} (${yieldShort(t)})`);
   return items.join(' + ') || 'nothing (gift)';
 }
 function tradeCardHtml(me, t) {
@@ -3716,7 +3754,7 @@ function renderLimitOrders(me) {
   const sellable = me.trees.filter(t => t.tradable !== false && !t.locked);
   setHtml('limit-sell-tree', sellable.length
     ? sellable.map(t =>
-        `<option value="${t.id}">${t.emoji} ${esc(t.name)} · ${t.coinsPerHour}/hr · market ${money(t.priceCents)}</option>`).join('')
+        `<option value="${t.id}">${t.emoji} ${esc(t.name)} · ${yieldShort(t)} · market ${money(t.priceCents)}</option>`).join('')
     : '<option value="">No trees available</option>');
   if (sellable.some(t => String(t.id) === prevTree)) sellSel.value = prevTree;
   updateLimitEstimates();
@@ -4170,7 +4208,7 @@ function fillRulesInfo() {
   document.querySelectorAll('.lifespan-days').forEach(el => el.textContent = state.treeLifespanDays);
   if (state.catalog) {
     setHtml('menu-catalog', state.catalog.map(s =>
-      `<tr><td>${s.emoji} ${esc(s.name)}</td><td>${money(s.priceCents)} ${chgHtml(s.change24hPct)}</td><td>${s.coinsPerHour.toLocaleString()} coins/hr</td></tr>`).join(''));
+      `<tr><td>${s.emoji} ${esc(s.name)}</td><td>${money(s.priceCents)} ${chgHtml(s.change24hPct)}</td><td>${yieldText(s)}</td></tr>`).join(''));
   }
 }
 let activeMenuTab = localStorage.getItem('bat-menu-tab') || 'rules';
@@ -4223,8 +4261,16 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.20-20';
+const APP_VERSION = '2026.12.20-21';
 const CHANGELOG = [
+  {
+    version: '2026.12.20-21',
+    title: 'Fruit follows market update',
+    items: [
+      '🍎 <b>Fruit pay follows the market</b> — if a tree\'s price is up 40%, its fruit pays 40% more coins/hr. Price down, fruit pays less.',
+      '📈 <b>Live coins/hr</b> — tree cards, shop and market now show ▲/▼ vs the base yield.',
+    ],
+  },
   {
     version: '2026.12.20-20',
     title: 'Living market update',

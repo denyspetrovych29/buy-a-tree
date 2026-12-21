@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.20-20';
+const APP_VERSION = '2026.12.20-21';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -230,8 +230,9 @@ function advanceByOpenMs(start, openMs) {
 // Anti-manipulation: max ±8% per player event, clamped to
 // 50%–150% of base, slow mean-reversion toward base, owner activity
 // never moves prices, and repeat trades between the same pair are dampened
-// (wash-trade protection). Yield (coins/hr) never changes — only the
-// buy / sell-back / trade / prize value floats. Cash-out stays 10 coins=$1.
+// (wash-trade protection). Fruit pay follows the live price too:
+// effective yield = base yield x (live price / base price), so the
+// 50%-150% price clamp also bounds fruit pay to 0.5x-1.5x of base.
 const ALL_SPECIES = [...CATALOG, ...SPECIAL_CATALOG];
 const MARKET_MIN_PCT = 50;          // floor: 50% of base
 const MARKET_MAX_PCT = 150;         // cap: 150% of base
@@ -600,7 +601,9 @@ function marketState() {
     const m = db.market.species[sp.id];
     const vol = m.volume.filter(v => v.at > dayAgo);
     return {
-      id: sp.id, name: sp.name, emoji: sp.emoji, coinsPerHour: sp.coinsPerHour,
+      id: sp.id, name: sp.name, emoji: sp.emoji,
+      coinsPerHour: speciesYield(sp), baseCoinsPerHour: sp.coinsPerHour,
+      yieldChangePct: yieldChangePct(sp.id),
       inShop: CATALOG.some(c => c.id === sp.id),
       tradable: !isExcludedSpecies(sp.id), cs2: isCs2Species(sp.id), excluded: isExcludedSpecies(sp.id),
       basePriceCents: sp.priceCents,
@@ -1185,8 +1188,8 @@ function leaderboardState(viewer) {
     joinedAt: u.joinedAt,
     richestCents: u.balanceCents,
     treeCount: u.trees.length,
-    orchardRate: u.trees.filter(t => !treeExpired(t, at))
-      .reduce((a, t) => a + treeYield(t), 0),
+    orchardRate: Math.round(u.trees.filter(t => !treeExpired(t, at))
+      .reduce((a, t) => a + treeYield(t), 0) * 10) / 10,
   }));
   const board = (key, fmt) => {
     const sorted = [...players].sort((a, b) => b[key] - a[key] || a.joinedAt - b.joinedAt);
@@ -1209,7 +1212,7 @@ function leaderboardState(viewer) {
     viewerIsOwner: !!viewer.isOwner, // client shows 👑 instead of a rank
     richest: board('richestCents', moneyLabel),
     trees: board('treeCount', v => v + (v === 1 ? ' tree' : ' trees')),
-    orchard: board('orchardRate', v => v.toLocaleString() + ' coins/hr'),
+    orchard: board('orchardRate', v => v.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' coins/hr'),
   };
 }
 
@@ -1701,11 +1704,36 @@ function newTree(speciesId) {
     yieldCoinsPerHour: sp ? sp.coinsPerHour : 0, // locked in at planting
   };
 }
-// A tree's own yield (grandfathered trees keep theirs); catalog is fallback.
-function treeYield(tree) {
+// A tree's locked-in BASE yield (grandfathered trees keep theirs);
+// catalog is fallback. Fruit pay scales this by the live market price.
+function treeBaseYield(tree) {
   if (typeof tree.yieldCoinsPerHour === 'number') return tree.yieldCoinsPerHour;
   const sp = speciesById[tree.species];
   return sp ? sp.coinsPerHour : 0;
+}
+// 📈 Fruit follows the market: live price / base price. The market clamp
+// (50%-150% of base) bounds this to 0.5x-1.5x. Special excluded species
+// (CS2/gym/prize) use their internal tracked price the same way; if no
+// tracked price exists the ratio is 1 (fixed base yield).
+function marketYieldRatio(speciesId) {
+  const sp = speciesById[speciesId];
+  if (!sp || !(sp.priceCents > 0)) return 1;
+  const entry = db.market && db.market.species && db.market.species[speciesId];
+  if (!entry || typeof entry.priceCents !== 'number' || !(entry.priceCents > 0)) return 1;
+  return Math.min(1.5, Math.max(0.5, marketPriceCents(speciesId) / sp.priceCents));
+}
+function yieldChangePct(speciesId) {
+  return Math.round((marketYieldRatio(speciesId) - 1) * 1000) / 10;
+}
+const roundYield = v => Math.round(v * 10) / 10; // deci-coin/hr precision
+// Effective (live) yield for a species' catalog base yield.
+function speciesYield(sp) {
+  return sp ? roundYield(sp.coinsPerHour * marketYieldRatio(sp.id)) : 0;
+}
+// Effective (live) yield for one tree: locked base yield x price ratio.
+// Grandfathered trees scale from their locked yield the same way.
+function treeYield(tree) {
+  return roundYield(treeBaseYield(tree) * marketYieldRatio(tree.species));
 }
 // A tree is locked while escrowed in a pending trade OR an open sell
 // limit order: no sell/collect/re-offer/skip until it resolves.
@@ -1748,7 +1776,8 @@ function ripeHours(tree, at) {
   const effectiveMs = (end - tree.lastCollectAt) - frozenOverlapMs(tree, tree.lastCollectAt, end);
   return Math.max(0, Math.floor(effectiveMs / HOUR));
 }
-// Ripe coins including the 2x booster: growth time that fell inside the
+// Ripe coins at the LIVE effective yield (base yield x price ratio),
+// including the 2x booster: growth time that fell inside the
 // booster window earns double. Bonus is proportional to the overlap
 // between the ripe period and the booster window (frozen time excluded).
 function ripeCoinsFor(user, tree, at) {
@@ -1762,9 +1791,9 @@ function ripeCoinsFor(user, tree, at) {
     const from = Math.max(tree.lastCollectAt, b.startAt);
     const to = Math.min(ripeEnd, b.until);
     const overlapMs = Math.max(0, to - from) - frozenOverlapMs(tree, from, to);
-    coins += Math.floor(yieldPerHour * Math.max(0, overlapMs) / HOUR);
+    coins += yieldPerHour * Math.max(0, overlapMs) / HOUR;
   }
-  return coins;
+  return Math.round(coins * 10) / 10; // deci-coin precision, like balances
 }
 function treeView(tree, at, user) {
   const sp = speciesById[tree.species];
@@ -1774,7 +1803,9 @@ function treeView(tree, at, user) {
   const fUntil = frozen ? frozenUntil(tree, at) : null;
   return {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
-    coinsPerHour: treeYield(tree), sellCents: Math.floor(marketPriceCents(tree.species) / 2),
+    coinsPerHour: treeYield(tree), baseCoinsPerHour: treeBaseYield(tree),
+    yieldChangePct: yieldChangePct(tree.species),
+    sellCents: Math.floor(marketPriceCents(tree.species) / 2),
     priceCents: marketPriceCents(tree.species), basePriceCents: sp.priceCents,
     change24hPct: marketChange24hPct(tree.species), locked: treeLocked(tree),
     lockedLimitOrder: !!tree.lockedLimitOrderId, tradable: !isExcludedSpecies(tree.species),
@@ -1871,7 +1902,9 @@ function treeSnapshot(tree, ownerUser, at) {
   const sp = speciesById[tree.species];
   return {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
-    coinsPerHour: treeYield(tree), priceCents: marketPriceCents(tree.species),
+    coinsPerHour: treeYield(tree), baseCoinsPerHour: treeBaseYield(tree),
+    yieldChangePct: yieldChangePct(tree.species),
+    priceCents: marketPriceCents(tree.species),
     basePriceCents: sp.priceCents, change24hPct: marketChange24hPct(tree.species),
     ripeCoins: ripeCoinsFor(ownerUser, tree, at),
     tradable: !isExcludedSpecies(tree.species),
@@ -1914,9 +1947,17 @@ function completedTradesToday(userKey) {
 function tradeView(trade, viewerKey) {
   const fromUser = db.users[trade.fromKey];
   const toUser = db.users[trade.toKey];
-  const liveTrees = trees => (trees || []).map(t => trade.status === 'pending' && t.species && speciesById[t.species]
-    ? { ...t, priceCents: marketPriceCents(t.species), change24hPct: marketChange24hPct(t.species) }
-    : t);
+  const liveTrees = trees => (trees || []).map(t => {
+    if (!(trade.status === 'pending' && t.species && speciesById[t.species])) return t;
+    // Live effective yield from the snapshot's locked base yield
+    // (pre-v21 snapshots stored the base yield as coinsPerHour).
+    const baseYield = typeof t.baseCoinsPerHour === 'number' ? t.baseCoinsPerHour : t.coinsPerHour;
+    return { ...t, priceCents: marketPriceCents(t.species),
+      change24hPct: marketChange24hPct(t.species),
+      baseCoinsPerHour: baseYield,
+      coinsPerHour: roundYield(baseYield * marketYieldRatio(t.species)),
+      yieldChangePct: yieldChangePct(t.species) };
+  });
   return {
     id: trade.id, status: trade.status,
     from: trade.from, to: trade.to,
@@ -2263,6 +2304,8 @@ function publicState(sess) {
   const state = {
     catalog: CATALOG.map(sp => ({
       ...sp, tradable: true,
+      coinsPerHour: speciesYield(sp), baseCoinsPerHour: sp.coinsPerHour,
+      yieldChangePct: yieldChangePct(sp.id),
       priceCents: marketPriceCents(sp.id), basePriceCents: sp.priceCents,
       change24hPct: marketChange24hPct(sp.id),
     })),
@@ -2342,7 +2385,9 @@ function publicState(sess) {
         seedAppliedAt: (db.grants && db.grants[OWNER_SEED_KEY]) || null,
         recentPayouts: db.commission.ledger.filter(e => e.type === 'payout').slice(-20).reverse(),
       },
-      species: ALL_SPECIES.map(sp => ({ id: sp.id, name: sp.name, emoji: sp.emoji, coinsPerHour: sp.coinsPerHour })),
+      species: ALL_SPECIES.map(sp => ({ id: sp.id, name: sp.name, emoji: sp.emoji,
+        coinsPerHour: speciesYield(sp), baseCoinsPerHour: sp.coinsPerHour,
+        yieldChangePct: yieldChangePct(sp.id) })),
       settings: { treeLifespanDays: db.settings.treeLifespanDays, tradeFeePct: tradeFeePct(), marketPaused: !!db.settings.marketPaused, marketBotsEnabled: marketBotsEnabled() },
       messages: (Array.isArray(db.messages) ? db.messages : []).slice(-200).reverse(),
       unreadMessages: (Array.isArray(db.messages) ? db.messages : []).filter(m => !m.read).length,
