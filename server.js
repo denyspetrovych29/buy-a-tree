@@ -1395,10 +1395,10 @@ function applyGrantToUser(grant, user) {
   // Owner visibility only; a gift, never touches the vault/commission.
   db.commission.ledger.push({
     username: user.username, type: 'grant', grantKey: grant.key,
-    tree: `Owner grant +$${(grant.amountCents / 100).toLocaleString('en-US')}`,
+    tree: `Owner grant +${coinLabel(grant.amountCents)}`,
     amountCents: grant.amountCents, commissionCents: 0, at: Date.now(),
   });
-  console.log(`grant: ${user.username} +$${(grant.amountCents / 100).toLocaleString('en-US')}`);
+  console.log(`grant: ${user.username} +${coinLabel(grant.amountCents)}`);
   return true;
 }
 // Pending grants for an account that registers after the grant was set up.
@@ -1447,7 +1447,7 @@ async function applyOwnerSeedFunding() {
   db.vault.seedFundingCents = (db.vault.seedFundingCents || 0) + OWNER_SEED_CENTS;
   db.commission.ledger.push({
     username: owner.username, type: 'seed-funding',
-    tree: 'Seed money → Payout pool ($20,000 float)',
+    tree: 'Seed coins → Payout fund (🪙 200,000 float)',
     amountCents: OWNER_SEED_CENTS, commissionCents: 0, at: Date.now(),
   });
   db.grants[OWNER_SEED_KEY] = Date.now();
@@ -1471,17 +1471,55 @@ function passwordMatches(password, user) {
   const stored = Buffer.from(user.passHash, 'hex');
   return candidate.length === stored.length && crypto.timingSafeEqual(candidate, stored);
 }
+// Sessions are signed, stateless tokens (v2.<userKey>.<exp>.<hmac>) so a
+// login survives server restarts, redeploys and whole-state overwrites —
+// it no longer depends on db.sessions being saved/loaded intact. Legacy
+// random tokens in db.sessions are still accepted. Logout revokes by
+// storing the token hash in db.revokedSessions until it would expire.
+const SESSION_TTL_MS = 30 * DAY;
+const SESSION_SECRET = process.env.SESSION_SECRET || OWNER_CODE || REDIS_TOKEN
+  || 'buy-a-tree-local-dev-secret';
+function sessionSignature(payload) {
+  return crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('hex');
+}
 function newSession(userKey) {
-  const token = crypto.randomBytes(32).toString('hex');
-  db.sessions[token] = userKey; // caller persists via await save()
-  return token;
+  const exp = now() + SESSION_TTL_MS;
+  const payload = 'v2.' + Buffer.from(userKey, 'utf8').toString('base64url') + '.' + exp;
+  return payload + '.' + sessionSignature(payload);
 }
 function sessionUser(req) {
   const cookie = req.headers.cookie || '';
-  const match = cookie.match(/(?:^|;\s*)session=([a-f0-9]{64})/);
+  const match = cookie.match(/(?:^|;\s*)session=([^;]+)/);
   if (!match) return null;
-  const key = db.sessions[match[1]];
-  return key && db.users[key] ? { key, user: db.users[key], token: match[1] } : null;
+  let token;
+  try { token = decodeURIComponent(match[1].trim()); } catch { return null; }
+  if (/^[a-f0-9]{64}$/.test(token)) { // legacy server-side session
+    const key = db.sessions && db.sessions[token];
+    return key && db.users[key] ? { key, user: db.users[key], token } : null;
+  }
+  const parts = token.split('.');
+  if (parts.length !== 4 || parts[0] !== 'v2') return null;
+  const payload = parts.slice(0, 3).join('.');
+  const sig = Buffer.from(parts[3]);
+  const want = Buffer.from(sessionSignature(payload));
+  if (sig.length !== want.length || !crypto.timingSafeEqual(sig, want)) return null;
+  const exp = Number(parts[2]);
+  if (!Number.isFinite(exp) || exp <= now()) return null;
+  const revoked = db.revokedSessions || {};
+  const hash = crypto.createHash('sha256').update(token).digest('hex');
+  if (revoked[hash] && revoked[hash] > now()) return null;
+  let key;
+  try { key = Buffer.from(parts[1], 'base64url').toString('utf8'); } catch { return null; }
+  return key && db.users[key] ? { key, user: db.users[key], token } : null;
+}
+function revokeSession(token) {
+  if (!token) return;
+  if (db.sessions) delete db.sessions[token]; // legacy
+  if (!db.revokedSessions || typeof db.revokedSessions !== 'object') db.revokedSessions = {};
+  const hash = crypto.createHash('sha256').update(token).digest('hex');
+  db.revokedSessions[hash] = now() + SESSION_TTL_MS;
+  for (const [h, exp] of Object.entries(db.revokedSessions))
+    if (!(exp > now())) delete db.revokedSessions[h];
 }
 function lifespanMs() { return (db.settings ? db.settings.treeLifespanDays : 7) * DAY; }
 function newTree(speciesId) {
@@ -2157,11 +2195,21 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
-const sessionCookie = token =>
-  `session=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`;
+function sessionCookie(req, token) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const secure = proto === 'https' || !!req.socket.encrypted;
+  const expires = new Date(now() + SESSION_TTL_MS).toUTCString();
+  return `session=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; `
+    + `Max-Age=${SESSION_TTL_MS / 1000}; Expires=${expires}` + (secure ? '; Secure' : '');
+}
 
 const routes = {
-  'GET /api/state': (req, res) => sendJson(res, 200, publicState(sessionUser(req))),
+  'GET /api/state': (req, res) => {
+    const sess = sessionUser(req);
+    // Sliding renewal: every visit extends the 30-day login.
+    const headers = sess ? { 'Set-Cookie': sessionCookie(req, newSession(sess.key)) } : undefined;
+    sendJson(res, 200, publicState(sess), headers);
+  },
 
   'POST /api/register': async (req, res) => {
     const { username, password, ownerCode } = await readBody(req);
@@ -2190,7 +2238,7 @@ const routes = {
     applyPendingGrantsFor(db.users[key]); // e.g. Artemthakilla123 $10,000 grant
     const token = newSession(key);
     await save();
-    sendJson(res, 200, publicState({ key, user: db.users[key] }), { 'Set-Cookie': sessionCookie(token) });
+    sendJson(res, 200, publicState({ key, user: db.users[key] }), { 'Set-Cookie': sessionCookie(req, token) });
   },
 
   'POST /api/login': async (req, res) => {
@@ -2203,13 +2251,17 @@ const routes = {
       return sendJson(res, 401, { error: 'Wrong username or password.' });
     const token = newSession(key);
     await save();
-    sendJson(res, 200, publicState({ key, user }), { 'Set-Cookie': sessionCookie(token) });
+    sendJson(res, 200, publicState({ key, user }), { 'Set-Cookie': sessionCookie(req, token) });
   },
 
   'POST /api/logout': async (req, res) => {
     const sess = sessionUser(req);
-    if (sess) { delete db.sessions[sess.token]; await save(); }
-    sendJson(res, 200, { ok: true }, { 'Set-Cookie': 'session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0' });
+    if (sess) { revokeSession(sess.token); await save(); }
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const secure = proto === 'https' || !!req.socket.encrypted;
+    sendJson(res, 200, { ok: true }, { 'Set-Cookie':
+      'session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT'
+      + (secure ? '; Secure' : '') });
   },
 
   'POST /api/buy': async (req, res) => {
