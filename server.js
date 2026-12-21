@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.20-19';
+const APP_VERSION = '2026.12.20-20';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -225,15 +225,17 @@ function advanceByOpenMs(start, openMs) {
 // Every species (shop + prize-only) has a base price (its catalog nominal)
 // and a LIVE market price in db.market, moved by volume like a crypto coin:
 // buys push up, sell-backs push down, completed trades push toward the
-// trade-implied value. Anti-manipulation: max ±5% per event, clamped to
-// 50%–150% of base, hourly 1% mean-reversion toward base, owner activity
+// trade-implied value. Market-maker bots + random news events keep prices
+// wiggling between player actions (price-only, never pay out of the pool).
+// Anti-manipulation: max ±8% per player event, clamped to
+// 50%–150% of base, slow mean-reversion toward base, owner activity
 // never moves prices, and repeat trades between the same pair are dampened
 // (wash-trade protection). Yield (coins/hr) never changes — only the
 // buy / sell-back / trade / prize value floats. Cash-out stays 10 coins=$1.
 const ALL_SPECIES = [...CATALOG, ...SPECIAL_CATALOG];
 const MARKET_MIN_PCT = 50;          // floor: 50% of base
 const MARKET_MAX_PCT = 150;         // cap: 150% of base
-const MARKET_MAX_MOVE_PCT = 5;      // max ±5% per event
+const MARKET_MAX_MOVE_PCT = 8;      // max ±8% per player event (bots ±1.5%, news ±10%)
 const MARKET_HISTORY_CAP = 200;     // points kept per species
 const MARKET_VOLUME_CAP = 500;      // volume events kept per species
 function marketBounds(sp) {
@@ -251,6 +253,13 @@ function ensureMarket() {
   if (!db.market || typeof db.market !== 'object') { db.market = { species: {}, lastReversionAt: now() }; changed = true; }
   if (!db.market.species || typeof db.market.species !== 'object') { db.market.species = {}; changed = true; }
   if (typeof db.market.lastReversionAt !== 'number') { db.market.lastReversionAt = now(); changed = true; }
+  if (typeof db.market.nextBotAt !== 'number' || !(db.market.nextBotAt > 0)) { db.market.nextBotAt = marketNow() + 2 * 60 * 1000; changed = true; }
+  if (!db.market.news || typeof db.market.news !== 'object') {
+    db.market.news = { active: [], nextEventAt: 0, dayKey: '', todayCount: 0, todayTarget: 3, nextNewsId: 1 };
+    changed = true;
+  }
+  if (!Array.isArray(db.market.news.active)) { db.market.news.active = []; changed = true; }
+  if (typeof db.market.news.nextNewsId !== 'number') { db.market.news.nextNewsId = 1; changed = true; }
   for (const sp of ALL_SPECIES) {
     let m = db.market.species[sp.id];
     if (!m || typeof m !== 'object') {
@@ -271,6 +280,7 @@ function ensureMarket() {
         ...(h.kind ? { kind: String(h.kind) } : {}),
         ...(h.username ? { username: String(h.username) } : {}),
         ...(h.count ? { count: h.count } : {}),
+        ...(h.template ? { template: String(h.template) } : {}),
         ...(typeof h.valueCents === 'number' ? { valueCents: h.valueCents } : {}) }));
     if (m.history.length > MARKET_HISTORY_CAP) {
       m.history = m.history.slice(-MARKET_HISTORY_CAP); changed = true;
@@ -281,6 +291,7 @@ function ensureMarket() {
       .map(v => ({ at: v.at, kind: v.kind || 'buy', count: v.count || 1,
         valueCents: Math.round(v.valueCents || 0),
         ...(v.username ? { username: String(v.username) } : {}),
+        ...(v.template ? { template: String(v.template) } : {}),
         ...(typeof v.priceCents === 'number' ? { priceCents: v.priceCents } : {}) }));
     if (m.volume.length > MARKET_VOLUME_CAP) {
       m.volume = m.volume.slice(-MARKET_VOLUME_CAP); changed = true;
@@ -381,41 +392,47 @@ function marketChange24hPct(speciesId) {
   if (!ref) return 0;
   return Math.round((marketPriceCents(speciesId) - ref) / ref * 1000) / 10;
 }
-function recordMarketVolume(m, kind, count, valueCents, username) {
-  m.volume.push({ at: marketNow(), kind, count: count || 1,
+function recordMarketVolume(m, kind, count, valueCents, username, opts) {
+  m.volume.push({ at: (opts && opts.at) || marketNow(), kind, count: count || 1,
     valueCents: Math.round(valueCents || 0),
-    ...(username ? { username } : {}), priceCents: m.priceCents });
+    ...(username ? { username } : {}),
+    ...((opts && opts.template) ? { template: opts.template } : {}),
+    priceCents: m.priceCents });
   if (m.volume.length > MARKET_VOLUME_CAP) m.volume = m.volume.slice(-MARKET_VOLUME_CAP);
 }
-function pushMarketHistory(m, meta) {
-  m.history.push({ at: marketNow(), priceCents: m.priceCents, ...(meta || {}) });
+function pushMarketHistory(m, meta, at) {
+  m.history.push({ at: at || marketNow(), priceCents: m.priceCents, ...(meta || {}) });
   if (m.history.length > MARKET_HISTORY_CAP) m.history = m.history.slice(-MARKET_HISTORY_CAP);
 }
-// Move a species price by pct (capped ±5%, clamped 50–150% of base) and
-// record volume. Returns the new price.
-function moveMarket(speciesId, pct, kind, count, valueCents, username) {
+// Move a species price by pct (capped, clamped 50–150% of base) and
+// record volume. Returns the new price. opts: {at, maxMovePct, template}
+// for lazy bot/news catch-up ticks timestamped in the past.
+function moveMarket(speciesId, pct, kind, count, valueCents, username, opts) {
   const sp = speciesById[speciesId];
   const m = marketEntry(speciesId);
   if (!sp || !m) return 0;
-  if (!isMarketOpen()) return m.priceCents; // 🌙 prices frozen while closed
-  const cappedPct = Math.max(-MARKET_MAX_MOVE_PCT, Math.min(MARKET_MAX_MOVE_PCT, pct));
+  const at = (opts && opts.at) || marketNow();
+  if (!isMarketOpen(at)) return m.priceCents; // 🌙 prices frozen while closed
+  const cap = (opts && opts.maxMovePct) || MARKET_MAX_MOVE_PCT;
+  const cappedPct = Math.max(-cap, Math.min(cap, pct));
   m.priceCents = clampMarketPrice(sp, m.priceCents * (1 + cappedPct / 100));
-  recordMarketVolume(m, kind, count, valueCents, username);
+  recordMarketVolume(m, kind, count, valueCents, username, opts);
   // Always record an event point (even if clamped flat) so charts show
-  // real player activity with who/what moved the price.
+  // real activity with who/what moved the price.
   pushMarketHistory(m, { kind, count: count || 1,
     valueCents: Math.round(valueCents || 0),
-    ...(username ? { username } : {}) });
+    ...(username ? { username } : {}),
+    ...((opts && opts.template) ? { template: opts.template } : {}) }, at);
   return m.priceCents;
 }
-// Buy/sell impact: one tree ≈ ±2%, scaled by sqrt(volume relative to base
-// price) so bigger orders move more, capped at ±5% by moveMarket.
+// Buy/sell impact: one tree ≈ ±2.5%, scaled by sqrt(volume relative to
+// base price) so bigger orders move more, capped at ±8% by moveMarket.
 function marketImpactPct(speciesId, valueCents) {
   const sp = speciesById[speciesId];
   if (!sp) return 0;
-  return 2 * Math.sqrt(Math.max(0, valueCents) / sp.priceCents);
+  return 2.5 * Math.sqrt(Math.max(0, valueCents) / sp.priceCents);
 }
-// Hourly mean-reversion: drift 1%/hour back toward base so prices don't
+// Hourly mean-reversion: drift 0.5%/hour back toward base so prices don't
 // stick at the caps forever. Runs lazily on state reads / money events.
 // Only OPEN-market hours count: prices are frozen overnight, and there is
 // no catch-up drift jump when the market reopens.
@@ -425,7 +442,7 @@ function applyMarketReversion() {
   if (at <= db.market.lastReversionAt) return false;
   const hours = Math.floor(marketOpenMsBetween(db.market.lastReversionAt, at) / HOUR);
   if (hours < 1) return false; // cursor stays: partial open hour accumulates
-  const keep = Math.pow(0.99, hours); // fraction of the gap that remains
+  const keep = Math.pow(0.995, hours); // fraction of the gap that remains (slow)
   let changed = false;
   for (const sp of ALL_SPECIES) {
     const m = db.market.species[sp.id];
@@ -438,6 +455,140 @@ function applyMarketReversion() {
   }
   db.market.lastReversionAt = advanceByOpenMs(db.market.lastReversionAt, hours * HOUR);
   return true;
+}
+
+// ---------- 🤖 market-maker bots + 📰 news events ----------
+// Simulated small activity so prices wiggle every few minutes during
+// market hours even when no player is trading. Price-only: bots/news
+// never touch balances or the payout fund. Recorded as kind 'bot'/'news'
+// with username 'Market' (no fake player names). Lazy: ticks run on
+// state loads with catch-up for elapsed open-market time — no cron.
+const BOT_MIN_GAP_MS = 3 * 60 * 1000, BOT_MAX_GAP_MS = 6 * 60 * 1000;
+const NEWS_TEMPLATES = [
+  { id: 'demand-up', dir: 1 }, { id: 'sunny', dir: 1 }, { id: 'festival', dir: 1 },
+  { id: 'rain', dir: -1 }, { id: 'oversupply', dir: -1 }, { id: 'cold-snap', dir: -1 },
+];
+function visibleMarketSpecies() { return ALL_SPECIES.filter(sp => !isExcludedSpecies(sp.id)); }
+function marketBotsEnabled() { return !(db.settings && db.settings.marketBotsEnabled === false); }
+// Real player activity in the last 24h — busy days get a bot buy bias.
+function playerActivity24h(at) {
+  ensureMarket();
+  let n = 0;
+  for (const sp of visibleMarketSpecies())
+    for (const v of db.market.species[sp.id].volume)
+      if (v.at > at - DAY && ['buy', 'sell', 'trade'].includes(v.kind)) n++;
+  return n;
+}
+function botTick(at) {
+  const visible = visibleMarketSpecies();
+  // Shop species trade most; prize species wiggle occasionally too.
+  const pool = Math.random() < 0.75 ? visible.filter(sp => CATALOG.some(c => c.id === sp.id)) : visible;
+  const sp = pool[Math.floor(Math.random() * pool.length)];
+  const busy = playerActivity24h(at);
+  const buyProb = 0.5 + Math.min(0.25, busy * 0.01); // quiet = balanced
+  const dir = Math.random() < buyProb ? 1 : -1;
+  const pct = dir * (0.3 + Math.random() * 1.2); // ±0.3–1.5%
+  const count = 1 + Math.floor(Math.random() * 3);
+  moveMarket(sp.id, pct, 'bot', count, marketPriceCents(sp.id) * count, 'Market',
+    { at, maxMovePct: 1.5 });
+}
+function applyMarketBots() {
+  ensureMarket();
+  const at = marketNow();
+  if (!marketBotsEnabled()) {
+    // Keep the schedule in the future so re-enabling doesn't burst.
+    if (db.market.nextBotAt <= at) { db.market.nextBotAt = at + BOT_MIN_GAP_MS; return true; }
+    return false;
+  }
+  if (db.market.nextBotAt > at) return false;
+  // Long idle (server asleep): only catch up the last ~2 hours of ticks.
+  if (db.market.nextBotAt < at - 2 * HOUR) db.market.nextBotAt = at - 2 * HOUR;
+  let ticks = 0;
+  while (db.market.nextBotAt <= at && ticks < 60) {
+    const tickAt = db.market.nextBotAt;
+    if (isMarketOpen(tickAt)) botTick(tickAt); // 🌙/paused: skip, no burst later
+    db.market.nextBotAt = tickAt + BOT_MIN_GAP_MS +
+      Math.random() * (BOT_MAX_GAP_MS - BOT_MIN_GAP_MS);
+    ticks++;
+  }
+  if (db.market.nextBotAt <= at) db.market.nextBotAt = at + BOT_MIN_GAP_MS;
+  return ticks > 0;
+}
+function ptDayKey(at) {
+  const p = ptParts(at);
+  return `${p.year}-${p.month}-${p.day}`;
+}
+function scheduleNextNews(from) {
+  // Next event 45min–3.5h out; if that lands after close, tomorrow morning.
+  let next = from + (45 + Math.random() * 165) * 60 * 1000;
+  const p = ptParts(next);
+  const session = marketSession(p.year, p.month, p.day);
+  if (next >= session.closesAt - 30 * 60 * 1000) {
+    const t = ptAddDays(p.year, p.month, p.day, 1);
+    next = marketSession(t.year, t.month, t.day).opensAt +
+      (30 + Math.random() * 120) * 60 * 1000;
+  }
+  db.market.news.nextEventAt = next;
+}
+function triggerMarketNews(at, forced) {
+  ensureMarket();
+  const visible = visibleMarketSpecies();
+  const sp = (forced && speciesById[forced.speciesId] && !isExcludedSpecies(forced.speciesId))
+    ? speciesById[forced.speciesId]
+    : visible[Math.floor(Math.random() * visible.length)];
+  const tpl = (forced && NEWS_TEMPLATES.find(t => t.id === forced.template))
+    || NEWS_TEMPLATES[Math.floor(Math.random() * NEWS_TEMPLATES.length)];
+  const pct = Math.round(tpl.dir * (4 + Math.random() * 6) * 10) / 10; // ±4–10%
+  moveMarket(sp.id, pct, 'news', 1, marketPriceCents(sp.id), 'Market',
+    { at, maxMovePct: 10, template: tpl.id });
+  const item = { id: db.market.news.nextNewsId++, speciesId: sp.id,
+    template: tpl.id, pct, at, expiresAt: at + 3 * HOUR };
+  db.market.news.active.push(item);
+  db.market.news.todayCount = (db.market.news.todayCount || 0) + 1;
+  return item;
+}
+function applyMarketNews() {
+  ensureMarket();
+  const at = marketNow();
+  const news = db.market.news;
+  let changed = false;
+  const before = news.active.length;
+  news.active = news.active.filter(n => n && n.expiresAt > at);
+  if (news.active.length !== before) changed = true; // expired headlines drop off
+  const dayKey = ptDayKey(at);
+  if (news.dayKey !== dayKey) {
+    news.dayKey = dayKey;
+    news.todayCount = 0;
+    news.todayTarget = 2 + Math.floor(Math.random() * 3); // 2–4 events/day
+    changed = true;
+  }
+  if (!news.nextEventAt) { scheduleNextNews(at); changed = true; }
+  if (at >= news.nextEventAt) {
+    if (isMarketOpen(at) && news.todayCount < news.todayTarget) {
+      triggerMarketNews(at);
+      changed = true;
+    }
+    scheduleNextNews(at); // missed/closed slots never burst retroactively
+    changed = true;
+  }
+  return changed;
+}
+function marketNewsState() {
+  ensureMarket();
+  const at = marketNow();
+  return db.market.news.active.filter(n => n.expiresAt > at).map(n => {
+    const sp = speciesById[n.speciesId] || {};
+    return { id: n.id, speciesId: n.speciesId, emoji: sp.emoji || '🌳',
+      name: sp.name || n.speciesId, template: n.template, pct: n.pct,
+      at: n.at, expiresAt: n.expiresAt };
+  });
+}
+// One lazy tick for everything ambient: bots, news, mean-reversion.
+function applyMarketActivity() {
+  const bots = applyMarketBots();
+  const news = applyMarketNews();
+  const drift = applyMarketReversion();
+  return bots || news || drift;
 }
 function marketState() {
   ensureMarket();
@@ -461,12 +612,14 @@ function marketState() {
         ...(h.kind ? { kind: h.kind } : {}),
         ...(h.username ? { username: h.username } : {}),
         ...(h.count ? { count: h.count } : {}),
+        ...(h.template ? { template: h.template } : {}),
         ...(typeof h.valueCents === 'number' ? { valueCents: h.valueCents } : {}) })),
       // Recent player events for the chart detail view (newest first).
       events: m.volume.slice(-30).reverse().map(v => ({
         at: v.at, kind: v.kind, count: v.count || 1,
         valueCents: v.valueCents || 0,
         ...(v.username ? { username: v.username } : {}),
+        ...(v.template ? { template: v.template } : {}),
         ...(typeof v.priceCents === 'number' ? { priceCents: v.priceCents } : {}),
       })),
     };
@@ -1069,7 +1222,7 @@ function freshDb() {
     // Owner Vault: commission splits into payout pool (funds player
     // cash-outs/sell-backs) and protected owner profit. Owner-only data.
     vault: { payoutPoolCents: 0, profitCents: 0, splitPct: 50, totalPaidOutCents: 0, totalCommissionCents: 0, seedFundingCents: 0 },
-    settings: { treeLifespanDays: 7, tradeFeePct: 5, marketPaused: false },
+    settings: { treeLifespanDays: 7, tradeFeePct: 5, marketPaused: false, marketBotsEnabled: true },
     nextTreeId: 1,
     grants: {},       // one-time grant key -> timestamp applied (idempotency flags)
     messages: [],     // player questions/concerns for the owner {id, username, text, at, read}
@@ -1083,7 +1236,7 @@ function freshDb() {
     nextFriendRequestId: 1,
     chats: {},        // 💬 threadKey -> {messages:[{id,fromKey,text,at,readBy:[]}]}
     nextChatId: 1,
-    market: { species: {}, lastReversionAt: Date.now() }, // 📈 live tree prices
+    market: { species: {}, lastReversionAt: Date.now(), nextBotAt: 0, news: { active: [], nextEventAt: 0, dayKey: '', todayCount: 0, todayTarget: 3, nextNewsId: 1 } }, // 📈 live tree prices
   };
 }
 // Player messages (menu → Questions or concerns): max length and a
@@ -1112,6 +1265,7 @@ function normalizeState() {
   if (!db.settings || typeof db.settings !== 'object') { db.settings = freshDb().settings; changed = true; }
   if (typeof db.settings.tradeFeePct !== 'number' || db.settings.tradeFeePct < 0 || db.settings.tradeFeePct > 50) { db.settings.tradeFeePct = 5; changed = true; }
   if (typeof db.settings.marketPaused !== 'boolean') { db.settings.marketPaused = false; changed = true; }
+  if (typeof db.settings.marketBotsEnabled !== 'boolean') { db.settings.marketBotsEnabled = true; changed = true; }
   if (typeof db.settings.treeLifespanDays !== 'number' || db.settings.treeLifespanDays <= 0) { db.settings.treeLifespanDays = 7; changed = true; }
   // Economy v2 one-time migration (2026-12-20): commission split 70→50 and
   // daily cap $50→$30, but ONLY if still at the old defaults (owner-customized
@@ -2099,7 +2253,7 @@ function limitOrdersState(viewer, viewerKey) {
 }
 
 function publicState(sess) {
-  const marketChanged = applyMarketReversion();
+  const marketChanged = applyMarketActivity();
   const tradesChanged = expireTrades();
   // 📋 Limit orders fill on price-moving events (every such route returns
   // through here) and on state reads (mean-reversion can hit a target).
@@ -2113,6 +2267,8 @@ function publicState(sess) {
       change24hPct: marketChange24hPct(sp.id),
     })),
     market: marketState(),
+    marketNews: marketNewsState(), // 📰 active headlines (banner + ticker)
+    marketBotsEnabled: marketBotsEnabled(),
     marketHours: marketHoursState(), // 🕐 open/closed + next change (PT)
     treeLifespanDays: db.settings.treeLifespanDays,
     tradeFeePct: tradeFeePct(),
@@ -2187,7 +2343,7 @@ function publicState(sess) {
         recentPayouts: db.commission.ledger.filter(e => e.type === 'payout').slice(-20).reverse(),
       },
       species: ALL_SPECIES.map(sp => ({ id: sp.id, name: sp.name, emoji: sp.emoji, coinsPerHour: sp.coinsPerHour })),
-      settings: { treeLifespanDays: db.settings.treeLifespanDays, tradeFeePct: tradeFeePct(), marketPaused: !!db.settings.marketPaused },
+      settings: { treeLifespanDays: db.settings.treeLifespanDays, tradeFeePct: tradeFeePct(), marketPaused: !!db.settings.marketPaused, marketBotsEnabled: marketBotsEnabled() },
       messages: (Array.isArray(db.messages) ? db.messages : []).slice(-200).reverse(),
       unreadMessages: (Array.isArray(db.messages) ? db.messages : []).filter(m => !m.read).length,
     };
@@ -3402,6 +3558,7 @@ const routes = {
       db.settings.tradeFeePct = body.tradeFeePct;
     }
     if (body.marketPaused !== undefined) db.settings.marketPaused = !!body.marketPaused;
+    if (body.marketBotsEnabled !== undefined) db.settings.marketBotsEnabled = !!body.marketBotsEnabled;
     if (body.treeLifespanDays !== undefined) {
       if (typeof body.treeLifespanDays !== 'number' || body.treeLifespanDays <= 0 || body.treeLifespanDays > 365)
         return sendJson(res, 400, { error: 'Tree lifespan must be between 0 and 365 days.' });
@@ -3479,6 +3636,21 @@ const routes = {
     });
     await save();
     sendJson(res, 200, publicState(sess));
+  },
+
+  // 📰 Owner: fire a market news event right now (random species/headline).
+  'POST /api/owner/market/event': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
+    if (rejectIfMarketClosed(res)) return;
+    const body = await readBody(req).catch(() => ({}));
+    const item = triggerMarketNews(marketNow(), body || {});
+    scheduleNextNews(marketNow());
+    await save();
+    const state = publicState(sess);
+    const sp = speciesById[item.speciesId];
+    state.ownerMarketMessage = `📰 News fired: ${sp.emoji} ${sp.name} ${item.pct > 0 ? '+' : ''}${item.pct}%`;
+    sendJson(res, 200, state);
   },
 };
 
