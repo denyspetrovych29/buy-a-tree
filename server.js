@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.20-18';
+const APP_VERSION = '2026.12.20-19';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -1078,6 +1078,11 @@ function freshDb() {
     nextTradeId: 1,
     limitOrders: [],  // 📋 buy/sell limit orders (escrowed/locked)
     nextLimitOrderId: 1,
+    friendships: [],  // 👥 [{aKey,bKey,since}]
+    friendRequests: [], // 👥 [{id,fromKey,toKey,at}]
+    nextFriendRequestId: 1,
+    chats: {},        // 💬 threadKey -> {messages:[{id,fromKey,text,at,readBy:[]}]}
+    nextChatId: 1,
     market: { species: {}, lastReversionAt: Date.now() }, // 📈 live tree prices
   };
 }
@@ -1209,6 +1214,13 @@ function normalizeState() {
     }
   }
   ensureMessages();
+  if (!Array.isArray(db.friendships)) { db.friendships = []; changed = true; }
+  if (!Array.isArray(db.friendRequests)) { db.friendRequests = []; changed = true; }
+  if (typeof db.nextFriendRequestId !== 'number' || db.nextFriendRequestId < 1) { db.nextFriendRequestId = 1; changed = true; }
+  if (!db.chats || typeof db.chats !== 'object' || Array.isArray(db.chats)) { db.chats = {}; changed = true; }
+  if (typeof db.nextChatId !== 'number' || db.nextChatId < 1) { db.nextChatId = 1; changed = true; }
+  for (const user of Object.values(db.users))
+    if (typeof user.lastSeenAt !== 'number') { user.lastSeenAt = user.joinedAt || now(); changed = true; }
   if (ensureMarket()) changed = true;
   if (!Array.isArray(db.trades)) { db.trades = []; changed = true; }
   if (typeof db.nextTradeId !== 'number' || db.nextTradeId < 1) {
@@ -1768,6 +1780,83 @@ function tradeView(trade, viewerKey) {
     resolvedAt: trade.resolvedAt || null,
   };
 }
+
+// ---------- 👥 friends + 💬 friend chat ----------
+// Trades are friends-only (owner exempt both ways). Chat is friends-only
+// for everyone. All persisted in db (Upstash/file) like the rest.
+const CHAT_MAX_CHARS = 500;
+const CHAT_HISTORY_CAP = 200;
+const CHAT_RATE_MAX = 20;          // messages per minute per sender
+const ONLINE_WINDOW_MS = 2 * 60 * 1000;
+function ensureFriends() {
+  if (!Array.isArray(db.friendships)) db.friendships = [];
+  if (!Array.isArray(db.friendRequests)) db.friendRequests = [];
+  if (typeof db.nextFriendRequestId !== 'number' || db.nextFriendRequestId < 1) db.nextFriendRequestId = 1;
+  if (!db.chats || typeof db.chats !== 'object' || Array.isArray(db.chats)) db.chats = {};
+  if (typeof db.nextChatId !== 'number' || db.nextChatId < 1) db.nextChatId = 1;
+}
+function areFriends(aKey, bKey) {
+  ensureFriends();
+  return db.friendships.some(f => f
+    && ((f.aKey === aKey && f.bKey === bKey) || (f.aKey === bKey && f.bKey === aKey)));
+}
+function chatThreadKey(aKey, bKey) { return [aKey, bKey].sort().join('|'); }
+function chatThread(aKey, bKey, create) {
+  ensureFriends();
+  const key = chatThreadKey(aKey, bKey);
+  if (!db.chats[key] && create) db.chats[key] = { messages: [] };
+  return db.chats[key] || { messages: [] };
+}
+function playerCard(p, at) {
+  return {
+    username: p.username, avatar: avatarOf(p), isOwner: !!p.isOwner,
+    treeCount: p.trees.length,
+    lastSeenAt: p.lastSeenAt || p.joinedAt || null,
+    online: !!p.lastSeenAt && at - p.lastSeenAt < ONLINE_WINDOW_MS,
+  };
+}
+function friendsState(viewer, viewerKey) {
+  ensureFriends();
+  const at = now();
+  const friendKeys = db.friendships
+    .filter(f => f && (f.aKey === viewerKey || f.bKey === viewerKey))
+    .map(f => f.aKey === viewerKey ? f.bKey : f.aKey)
+    .filter(k => db.users[k]);
+  const incomingReq = db.friendRequests.filter(r => r && r.toKey === viewerKey && db.users[r.fromKey]);
+  const outgoingReq = db.friendRequests.filter(r => r && r.fromKey === viewerKey && db.users[r.toKey]);
+  const relOf = key => friendKeys.includes(key) ? 'friend'
+    : incomingReq.some(r => r.fromKey === key) ? 'incoming'
+    : outgoingReq.some(r => r.toKey === key) ? 'outgoing' : 'none';
+  let unreadTotal = 0;
+  const chats = {};
+  const friends = friendKeys.map(key => {
+    const p = db.users[key];
+    const msgs = chatThread(viewerKey, key).messages || [];
+    const unread = msgs.filter(m => m.fromKey === key && !(m.readBy || []).includes(viewerKey)).length;
+    unreadTotal += unread;
+    const last = msgs[msgs.length - 1] || null;
+    chats[p.username] = msgs.slice(-CHAT_HISTORY_CAP).map(m => ({
+      id: m.id, from: db.users[m.fromKey] ? db.users[m.fromKey].username : m.fromKey,
+      mine: m.fromKey === viewerKey, text: m.text, at: m.at,
+    }));
+    return { ...playerCard(p, at), unread,
+      lastMessage: last ? { text: last.text, at: last.at, mine: last.fromKey === viewerKey } : null };
+  }).sort((a, b) => ((b.lastMessage || {}).at || 0) - ((a.lastMessage || {}).at || 0)
+    || a.username.localeCompare(b.username));
+  return {
+    friends,
+    incomingRequests: incomingReq.map(r => ({ id: r.id, at: r.at, ...playerCard(db.users[r.fromKey], at) })),
+    outgoingRequests: outgoingReq.map(r => ({ id: r.id, at: r.at, ...playerCard(db.users[r.toKey], at) })),
+    pendingCount: incomingReq.length,
+    unreadTotal,
+    chats,
+    discover: Object.entries(db.users)
+      .filter(([key]) => key !== viewerKey)
+      .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
+      .map(([key, p]) => ({ ...playerCard(p, at), relation: relOf(key) })),
+  };
+}
+
 function tradesState(viewer, viewerKey) {
   ensureTrades();
   const at = now();
@@ -1785,11 +1874,14 @@ function tradesState(viewer, viewerKey) {
     maxPendingOut: TRADE_MAX_PENDING_OUT,
     completedToday: completedTradesToday(viewerKey),
     maxCompletedPerDay: TRADE_MAX_COMPLETED_PER_DAY,
+    friendsOnly: true,
     players: Object.entries(db.users)
-      .filter(([key]) => key !== viewerKey)
+      .filter(([key, p]) => key !== viewerKey
+        && (viewer.isOwner || p.isOwner || areFriends(viewerKey, key)))
       .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
       .map(([, p]) => ({
         username: p.username, avatar: avatarOf(p), isOwner: !!p.isOwner,
+        isFriend: areFriends(viewerKey, p.username.toLowerCase()),
         // 🔫 CS2 trees are excluded from trade pickers entirely.
         trees: p.trees.filter(t => !isExcludedSpecies(t.species)).map(t => ({
           ...treeSnapshot(t, p, at), locked: treeLocked(t),
@@ -2031,6 +2123,7 @@ function publicState(sess) {
   };
   if (!sess) return state;
   const u = sess.user;
+  u.lastSeenAt = at; // 👥 online-ish presence (persisted on next save)
   state.me = {
     username: u.username,
     isOwner: !!u.isOwner,
@@ -2053,6 +2146,7 @@ function publicState(sess) {
     quests: questsState(u),
     leaderboard: leaderboardState(u),
     trades: tradesState(u, sess.key),
+    friends: friendsState(u, sess.key),
     limitOrders: limitOrdersState(u, sess.key),
     serverNow: at,
   };
@@ -2728,6 +2822,9 @@ const routes = {
     const receiver = db.users[toKey];
     if (!receiver) return sendJson(res, 404, { error: 'Player not found.' });
     if (toKey === sess.key) return sendJson(res, 400, { error: 'You can\'t trade with yourself 😅' });
+    // 👥 Friend-only trading (owner exempt both ways for practicality).
+    if (!u.isOwner && !receiver.isOwner && !areFriends(sess.key, toKey))
+      return sendJson(res, 403, { error: 'You can only trade with friends. Add them first 👥' });
     const offer = parseTradeSide(body.offer);
     const request = parseTradeSide(body.request);
     if (!offer || !request) return sendJson(res, 400, { error: 'Check the amounts — whole numbers only, no negatives.' });
@@ -3051,6 +3148,152 @@ const routes = {
     const state = publicState(sess);
     state.limitOrderMessage = '📋 Order closed — coins refunded / tree unlocked.';
     sendJson(res, 200, state);
+  },
+
+
+  // 👥 Send a friend request (reverse pending request = instant accept).
+  'POST /api/friends/request': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const body = await readBody(req);
+    const toKey = typeof body.to === 'string' ? body.to.trim().toLowerCase() : '';
+    const target = db.users[toKey];
+    if (!target) return sendJson(res, 404, { error: 'Player not found.' });
+    if (toKey === sess.key) return sendJson(res, 400, { error: "You can't add yourself 😅" });
+    ensureFriends();
+    if (areFriends(sess.key, toKey))
+      return sendJson(res, 400, { error: `You and ${target.username} are already friends 👥` });
+    const reverse = db.friendRequests.find(r => r.fromKey === toKey && r.toKey === sess.key);
+    if (reverse) {
+      db.friendRequests = db.friendRequests.filter(r => r !== reverse);
+      db.friendships.push({ aKey: sess.key, bKey: toKey, since: now() });
+      await save();
+      const state = publicState(sess);
+      state.friendMessage = `👥 You and ${target.username} are now friends!`;
+      return sendJson(res, 200, state);
+    }
+    if (db.friendRequests.some(r => r.fromKey === sess.key && r.toKey === toKey))
+      return sendJson(res, 400, { error: `Request to ${target.username} already sent ⏳` });
+    db.friendRequests.push({ id: db.nextFriendRequestId++, fromKey: sess.key, toKey, at: now() });
+    await save();
+    const state = publicState(sess);
+    state.friendMessage = `👥 Friend request sent to ${target.username}!`;
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/friends/accept': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const body = await readBody(req);
+    ensureFriends();
+    const fromKey = typeof body.from === 'string' ? body.from.trim().toLowerCase() : '';
+    const reqRec = db.friendRequests.find(r => r.toKey === sess.key
+      && (r.id === body.id || (fromKey && r.fromKey === fromKey)));
+    if (!reqRec) return sendJson(res, 404, { error: 'Friend request not found.' });
+    db.friendRequests = db.friendRequests.filter(r =>
+      !((r.fromKey === reqRec.fromKey && r.toKey === sess.key)
+        || (r.fromKey === sess.key && r.toKey === reqRec.fromKey)));
+    if (!areFriends(sess.key, reqRec.fromKey))
+      db.friendships.push({ aKey: sess.key, bKey: reqRec.fromKey, since: now() });
+    await save();
+    const state = publicState(sess);
+    const other = db.users[reqRec.fromKey];
+    state.friendMessage = `👥 You and ${other ? other.username : 'them'} are now friends!`;
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/friends/decline': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const body = await readBody(req);
+    ensureFriends();
+    const fromKey = typeof body.from === 'string' ? body.from.trim().toLowerCase() : '';
+    const before = db.friendRequests.length;
+    db.friendRequests = db.friendRequests.filter(r => !(r.toKey === sess.key
+      && (r.id === body.id || (fromKey && r.fromKey === fromKey))));
+    if (db.friendRequests.length === before)
+      return sendJson(res, 404, { error: 'Friend request not found.' });
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
+  'POST /api/friends/cancel': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const body = await readBody(req);
+    ensureFriends();
+    const toKey = typeof body.to === 'string' ? body.to.trim().toLowerCase() : '';
+    const before = db.friendRequests.length;
+    db.friendRequests = db.friendRequests.filter(r => !(r.fromKey === sess.key
+      && (r.id === body.id || (toKey && r.toKey === toKey))));
+    if (db.friendRequests.length === before)
+      return sendJson(res, 404, { error: 'Friend request not found.' });
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
+  'POST /api/friends/remove': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const body = await readBody(req);
+    ensureFriends();
+    const otherKey = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+    const before = db.friendships.length;
+    db.friendships = db.friendships.filter(f => !(
+      (f.aKey === sess.key && f.bKey === otherKey)
+      || (f.aKey === otherKey && f.bKey === sess.key)));
+    if (db.friendships.length === before)
+      return sendJson(res, 404, { error: 'That player is not in your friends.' });
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
+  // 💬 DM a friend (friends only, rate-limited, history capped).
+  'POST /api/friends/chat/send': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const body = await readBody(req);
+    const toKey = typeof body.to === 'string' ? body.to.trim().toLowerCase() : '';
+    const target = db.users[toKey];
+    if (!target) return sendJson(res, 404, { error: 'Player not found.' });
+    if (!areFriends(sess.key, toKey))
+      return sendJson(res, 403, { error: 'You can only chat with friends 👥' });
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    if (!text) return sendJson(res, 400, { error: 'Write a message first.' });
+    if (text.length > CHAT_MAX_CHARS)
+      return sendJson(res, 400, { error: `Message is too long — max ${CHAT_MAX_CHARS} characters.` });
+    const thread = chatThread(sess.key, toKey, true);
+    const minuteAgo = now() - 60 * 1000;
+    const sentRecently = thread.messages.filter(m => m.fromKey === sess.key && m.at > minuteAgo).length
+      + Object.values(db.chats).reduce((a, t) => a + (t.messages || [])
+          .filter(m => m.fromKey === sess.key && m.at > minuteAgo).length, 0)
+      - thread.messages.filter(m => m.fromKey === sess.key && m.at > minuteAgo).length;
+    if (sentRecently >= CHAT_RATE_MAX)
+      return sendJson(res, 429, { error: 'Slow down a bit 💬 Try again in a minute.' });
+    thread.messages.push({ id: db.nextChatId++, fromKey: sess.key, text, at: now(), readBy: [sess.key] });
+    if (thread.messages.length > CHAT_HISTORY_CAP)
+      thread.messages = thread.messages.slice(-CHAT_HISTORY_CAP);
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
+  'POST /api/friends/chat/read': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const body = await readBody(req);
+    const withKey = typeof body.with === 'string' ? body.with.trim().toLowerCase() : '';
+    if (!db.users[withKey]) return sendJson(res, 404, { error: 'Player not found.' });
+    if (!areFriends(sess.key, withKey))
+      return sendJson(res, 403, { error: 'You can only chat with friends 👥' });
+    let changed = false;
+    for (const m of chatThread(sess.key, withKey).messages || []) {
+      if (m.fromKey === withKey && !(m.readBy || []).includes(sess.key)) {
+        m.readBy = [...(m.readBy || []), sess.key];
+        changed = true;
+      }
+    }
+    if (changed) await save();
+    sendJson(res, 200, publicState(sess));
   },
 
   'POST /api/message': async (req, res) => {

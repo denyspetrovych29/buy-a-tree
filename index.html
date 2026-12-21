@@ -912,6 +912,87 @@
     #splash .splash-coin{display:none}
     #splash .splash-bar i{animation:none;width:100%}
   }
+
+  /* ---- 📱 App feel: fixed bottom tab bar, compact sticky header ---- */
+  html,body{height:100%;overscroll-behavior:none}
+  body{padding:0;overflow:hidden}
+  .wrap{height:100dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;scrollbar-width:none;
+    padding:0 calc(14px + var(--sar)) calc(104px + var(--sab)) calc(14px + var(--sal))}
+  .wrap::-webkit-scrollbar{display:none}
+  header{position:sticky;top:0;z-index:45;text-align:left;
+    padding:calc(10px + var(--sat)) 64px 8px 2px;margin:0 -2px;
+    background:linear-gradient(180deg,rgba(5,8,7,.97),rgba(7,18,10,.92));
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+    border-bottom:1px solid rgba(163,230,53,.14)}
+  header h1{font-size:1.45rem;display:inline-block;vertical-align:middle}
+  header p{display:none}
+  #app-balance{display:none;margin-left:10px;vertical-align:middle;font-weight:800;
+    color:var(--lime);background:rgba(163,230,53,.12);border:1px solid rgba(163,230,53,.3);
+    border-radius:999px;padding:5px 12px;font-variant-numeric:tabular-nums;font-size:.95rem}
+  #app-balance.show{display:inline-block}
+  #owner-mode-bar{margin:8px 0 2px;max-width:340px}
+  #menu-btn{top:calc(10px + var(--sat))}
+  #menu-badge{position:absolute;top:-4px;right:-4px;min-width:20px;padding:1px 6px;
+    border-radius:999px;background:linear-gradient(135deg,#fde68a,var(--gold));
+    color:#3a2a00;font-size:.72rem;font-weight:800;line-height:1.35}
+  #menu-badge.hidden{display:none}
+  .game-tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:50;
+    width:min(720px,100%);margin:0;top:auto;
+    padding:8px calc(10px + var(--sar)) calc(8px + var(--sab)) calc(10px + var(--sal));
+    background:rgba(6,12,8,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+    border-top:1px solid rgba(163,230,53,.2);border-radius:20px 20px 0 0;
+    box-shadow:0 -8px 30px rgba(0,0,0,.45)}
+  .game-tabs button{min-height:56px;border-radius:16px;border-color:transparent;
+    background:transparent;transition:transform .12s ease,background .18s ease,color .18s ease}
+  .game-tabs button:active{transform:scale(.94)}
+  .game-tabs button.active{background:rgba(163,230,53,.16);color:var(--lime);border-color:rgba(163,230,53,.35)}
+  .game-tabs button .tab-ico{font-size:1.3rem}
+  .tab-panel:not(.hidden){animation:tabIn .24s cubic-bezier(.2,.9,.25,1) both}
+  @keyframes tabIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .trades-subtabs{top:calc(var(--sat) + 58px)}
+  #audio-toggle{bottom:calc(92px + var(--sab))}
+  #install-banner{bottom:calc(92px + var(--sab))}
+  #update-toast{bottom:calc(100px + var(--sab))}
+  .card{border-radius:20px}
+  button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  button:active:not(:disabled){transform:scale(.97)}
+  .player-pick,.lb-row,.friend-row{min-height:52px}
+  /* ---- 👥 Friends + 💬 chat ---- */
+  .friend-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+    padding:9px 12px;margin:7px 0;border-radius:16px;background:rgba(0,0,0,.35);
+    border:1px solid rgba(163,230,53,.18);color:var(--text);box-shadow:none}
+  .friend-row:active{transform:scale(.99)}
+  .friend-main{flex:1;min-width:0}
+  .friend-name{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .friend-sub{color:var(--muted);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .online-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4ade80;
+    box-shadow:0 0 8px rgba(74,222,128,.8);margin-right:5px;vertical-align:middle}
+  .unread-badge{min-width:22px;text-align:center;padding:2px 7px;border-radius:999px;
+    background:linear-gradient(135deg,#fde68a,var(--gold));color:#3a2a00;
+    font-size:.75rem;font-weight:800}
+  .friend-actions{display:flex;gap:7px;flex:0 0 auto}
+  .friend-actions button{min-height:44px;padding:8px 13px;border-radius:12px}
+  #chat-view{display:flex;flex-direction:column}
+  #chat-messages{display:flex;flex-direction:column;gap:7px;max-height:46dvh;min-height:180px;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 4px;scrollbar-width:none}
+  #chat-messages::-webkit-scrollbar{display:none}
+  .chat-bubble{max-width:82%;padding:9px 13px;border-radius:18px;line-height:1.4;
+    word-break:break-word;white-space:pre-wrap;animation:tabIn .18s ease both;
+    background:rgba(255,255,255,.08);border:1px solid rgba(163,230,53,.16);
+    border-bottom-left-radius:6px;align-self:flex-start}
+  .chat-bubble.mine{align-self:flex-end;background:linear-gradient(135deg,rgba(163,230,53,.32),rgba(132,204,22,.22));
+    border-color:rgba(163,230,53,.45);border-bottom-left-radius:18px;border-bottom-right-radius:6px}
+  .chat-time{display:block;font-size:.68rem;color:var(--muted);margin-top:3px}
+  .chat-compose{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .chat-compose input{flex:1;min-height:48px;border-radius:999px;padding:12px 16px}
+  .chat-compose button{min-height:48px;border-radius:999px;padding:10px 18px;flex:0 0 auto}
+  @media (max-width:480px){
+    .wrap{padding-left:calc(12px + var(--sal));padding-right:calc(12px + var(--sar))}
+    header{padding-right:62px}
+    header h1{font-size:1.3rem}
+    .trades-subtabs{top:calc(var(--sat) + 54px)}
+  }
 </style>
 </head>
 <body>
@@ -927,7 +1008,7 @@
 </div>
 <div class="wrap">
   <header>
-    <h1>🌳 Buy a Tree</h1>
+    <h1>🌳 Buy a Tree</h1><span id="app-balance"></span>
     <p>Buy trees, collect coins every hour. 🪙</p>
     <div id="owner-mode-bar" class="hidden">
       <button type="button" id="mode-player" class="ghost">🎮 Player view</button>
@@ -941,7 +1022,7 @@
     <div class="sub" id="event-sub">Something big is coming to the orchard… 🎁</div>
   </section>
   <button id="audio-toggle" type="button" title="Music & sounds on/off">🔊</button>
-  <button id="menu-btn" type="button" title="Menu — rules, game info, settings, questions" aria-label="Open menu">☰</button>
+  <button id="menu-btn" type="button" title="Menu — friends, rules, settings" aria-label="Open menu">☰<span id="menu-badge" class="hidden"></span></button>
 
   <!-- PWA install hint (shown only when installable / iOS Safari, dismissible) -->
   <div id="install-banner" class="hidden" role="region" aria-label="Install Buy a Tree app">
@@ -1020,6 +1101,7 @@
       <button id="menu-close" type="button" aria-label="Close menu">✕</button>
       <h2 style="padding-right:52px">☰ Menu</h2>
       <nav class="owner-subtabs menu-subtabs" id="menu-subtabs" aria-label="Menu sections">
+        <button type="button" data-menu-tab="friends">👥 Friends<span class="subtab-badge hidden" id="friends-badge"></span></button>
         <button type="button" data-menu-tab="rules">📜 Rules</button>
         <button type="button" data-menu-tab="info">ℹ️ Game info</button>
         <button type="button" data-menu-tab="settings">⚙️ Settings</button>
@@ -1038,7 +1120,41 @@
         </div>
       </div>
 
-      <div class="menu-subpanel info-card" id="menu-panel-rules">
+      
+      <div class="menu-subpanel hidden" id="menu-panel-friends">
+        <div id="friends-login" class="hidden">
+          <h2>👥 Friends</h2>
+          <p class="muted">Log in to add friends, chat and trade.</p>
+        </div>
+        <div id="friends-body">
+          <div id="friends-home">
+            <h2>👥 Friends</h2>
+            <p class="muted">Trade and chat only with friends. Tap a friend to message them 💬</p>
+            <p class="msg" id="friends-msg"></p>
+            <div id="friend-requests"></div>
+            <h3 style="margin:16px 0 4px">Your friends</h3>
+            <div id="friend-list"></div>
+            <h3 style="margin:18px 0 4px">Add friends</h3>
+            <input id="friend-search" type="search" placeholder="Search players…" autocomplete="off">
+            <div id="friend-discover" style="margin-top:8px"></div>
+          </div>
+          <div id="chat-view" class="hidden">
+            <div class="row" style="align-items:center">
+              <button type="button" class="ghost small" id="chat-back" style="flex:0">‹ Friends</button>
+              <h2 id="chat-title" style="margin:0;flex:1"></h2>
+              <button type="button" class="ghost small" id="chat-remove" style="flex:0">Remove</button>
+            </div>
+            <div id="chat-messages" data-no-i18n></div>
+            <div class="chat-compose">
+              <input id="chat-input" maxlength="500" placeholder="Message…" autocomplete="off">
+              <button type="button" id="chat-send">Send</button>
+            </div>
+            <p class="err" id="chat-err"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-subpanel info-card hidden" id="menu-panel-rules">
       <h2>📜 Rules</h2>
       <p class="muted">Simple: buy a tree, collect coins, trade with players. Tap a section to expand.</p>
       <details class="acc" open>
@@ -1067,7 +1183,7 @@
       <details class="acc">
         <summary>🤝 Trading <span class="acc-sum">Escrow-safe · 5% fee · limit orders</span></summary>
         <div class="acc-body"><ul>
-          <li>Swap coins and trees any time — right after joining, day or night. Your side is held safely until the trade finishes; offers expire in 48h; <b>5% fee</b> on completed trades. Up to 10 pending offers, 25 trades/day.</li>
+          <li>Swap coins and trees with friends any time, day or night. Add friends in ☰ Menu → 👥 Friends. Your side is held safely until the trade finishes; offers expire in 48h; <b>5% fee</b> on completed trades. Up to 10 pending offers, 25 trades/day.</li>
           <li>📋 <b>Limit orders</b> (max 10 open, expire in 7 days): buy limit auto-buys at your price or below; sell limit auto sell-backs (half market) at your target. Close anytime for a full refund.</li>
           <li>Some special prize trees can't be traded.</li>
           <li>🛡️ <b>Anti-cheat active</b> — trades are monitored. Alts, exploits and scams may be removed.</li>
@@ -1129,7 +1245,7 @@
       <details class="acc">
         <summary>🤝 Trading <span class="acc-sum">Escrow · 5% fee · limit orders</span></summary>
         <div class="acc-body">
-          <p>Trade coins and trees in the 🤝 Trades tab any time — right after joining, even while the market is closed. Escrow keeps both sides safe; 5% fee on completion.</p>
+          <p>Trade coins and trees with friends in the 🤝 Trades tab any time, even while the market is closed. Chat with friends in ☰ Menu → 👥 Friends. Escrow keeps both sides safe; 5% fee on completion.</p>
           <p>📋 Limit orders trade for you at your target price — close anytime for a full refund.</p>
           <p>🛡️ <b>Anti-cheat active</b> — trades are monitored.</p>
         </div>
@@ -1356,7 +1472,8 @@
     <section class="card" id="trade-create-card">
       <h2>New trade offer</h2>
       <label>Trade with</label>
-      <p class="muted" id="trade-player-status" style="margin:2px 0 6px">👆 Tap a player to choose who to trade with.</p>
+      <p class="muted" id="trade-player-status" style="margin:2px 0 6px">👆 Tap a friend to choose who to trade with.</p>
+      <button type="button" class="ghost" id="trade-add-friends" style="width:100%;margin:4px 0 10px">👥 Add friends to trade</button>
       <div class="player-pick-list" id="trade-player-list" role="listbox" aria-label="Trade with"></div>
       <div class="trade-form-grid" style="margin-top:12px">
         <div>
@@ -1602,7 +1719,15 @@ Object.assign(I18N_DICT, {
     ["🌳 <b>¡Bienvenido de nuevo!</b>: una pantalla de carga suave con monedas y árboles te recibe al volver al juego.",
      "🌳 <b>З поверненням!</b> — тепер вас зустрічає плавний екран завантаження з монетами та деревами."],
 });
+Object.assign(I18N_DICT, {"Friends & chat update": ["Amigos y chat", "Друзі та чат"], "👥 <b>Friends are here</b> — add friends in ☰ Menu → 👥 Friends, chat with them, and trade only with friends.": ["👥 <b>Ya hay amigos</b>: añade amigos en ☰ Menú → 👥 Amigos, chatea con ellos e intercambia solo con amigos.", "👥 <b>Друзі тут</b> — додавайте друзів у ☰ Меню → 👥 Друзі, спілкуйтеся з ними й обмінюйтеся лише з друзями."], "📱 <b>Feels like an app</b> — bottom tab bar, compact header and smoother, faster screens.": ["📱 <b>Como una app</b>: barra inferior, encabezado compacto y pantallas más suaves y rápidas.", "📱 <b>Як застосунок</b> — нижня панель вкладок, компактна шапка та плавніші, швидші екрани."], "👥 Friends": ["👥 Amigos", "👥 Друзі"], "Log in to add friends, chat and trade.": ["Inicia sesión para añadir amigos, chatear e intercambiar.", "Увійдіть, щоб додавати друзів, спілкуватися й обмінюватися."], "Trade and chat only with friends. Tap a friend to message them 💬": ["Intercambia y chatea solo con amigos. Toca un amigo para enviarle un mensaje 💬", "Обмінюйтеся й спілкуйтеся лише з друзями. Торкніться друга, щоб написати 💬"], "Your friends": ["Tus amigos", "Ваші друзі"], "Add friends": ["Añadir amigos", "Додати друзів"], "Search players…": ["Buscar jugadores…", "Пошук гравців…"], "Friend requests": ["Solicitudes de amistad", "Запити в друзі"], "wants to be your friend": ["quiere ser tu amigo", "хоче додати вас у друзі"], "Accept": ["Aceptar", "Прийняти"], "Decline": ["Rechazar", "Відхилити"], "Cancel request": ["Cancelar solicitud", "Скасувати запит"], "Request sent ⏳": ["Solicitud enviada ⏳", "Запит надіслано ⏳"], "Add": ["Añadir", "Додати"], "Remove": ["Eliminar", "Видалити"], "‹ Friends": ["‹ Amigos", "‹ Друзі"], "Message…": ["Mensaje…", "Повідомлення…"], "Send": ["Enviar", "Надіслати"], "Online now": ["En línea ahora", "Зараз онлайн"], "No friends yet — add players below to trade and chat.": ["Aún no tienes amigos: añade jugadores abajo para intercambiar y chatear.", "Ще немає друзів — додайте гравців нижче, щоб обмінюватися й спілкуватися."], "No players found.": ["No se encontraron jugadores.", "Гравців не знайдено."], "No messages yet — say hi! 👋": ["Aún no hay mensajes: ¡saluda! 👋", "Ще немає повідомлень — привітайтеся! 👋"], "👆 Tap a friend to choose who to trade with.": ["👆 Toca un amigo para elegir con quién intercambiar.", "👆 Торкніться друга, щоб обрати, з ким обмінюватися."], "👥 Add friends to trade": ["👥 Añadir amigos para intercambiar", "👥 Додати друзів для обміну"], "No friends to trade with yet.": ["Aún no tienes amigos para intercambiar.", "Ще немає друзів для обміну."], "Pick a friend above to see their trees.": ["Elige un amigo arriba para ver sus árboles.", "Оберіть друга вище, щоб побачити його дерева."], "You can only trade with friends. Add them first 👥": ["Solo puedes intercambiar con amigos. Añádelos primero 👥", "Обмінюватися можна лише з друзями. Спочатку додайте їх 👥"], "You can only chat with friends 👥": ["Solo puedes chatear con amigos 👥", "Спілкуватися можна лише з друзями 👥"], "Slow down a bit 💬 Try again in a minute.": ["Más despacio 💬 Inténtalo en un minuto.", "Трохи повільніше 💬 Спробуйте за хвилину."], "Swap coins and trees with friends any time, day or night. Add friends in ☰ Menu → 👥 Friends.": ["Intercambia monedas y árboles con amigos en cualquier momento, día o noche. Añade amigos en ☰ Menú → 👥 Amigos.", "Обмінюйтеся монетами й деревами з друзями будь-коли, вдень і вночі. Додавайте друзів у ☰ Меню → 👥 Друзі."], "Trade coins and trees with friends in the 🤝 Trades tab any time, even while the market is closed. Chat with friends in ☰ Menu → 👥 Friends.": ["Intercambia monedas y árboles con amigos en la pestaña 🤝 Intercambios en cualquier momento, incluso con el mercado cerrado. Chatea con amigos en ☰ Menú → 👥 Amigos.", "Обмінюйтеся монетами й деревами з друзями у вкладці 🤝 Обміни будь-коли, навіть коли ринок закритий. Спілкуйтеся з друзями у ☰ Меню → 👥 Друзі."]});
 const I18N_PATTERNS = [["^Welcome back, (.+)!$","¡Bienvenido de nuevo, $1!","З поверненням, $1!"],["^🤝 Trading with: (.+)$","🤝 Intercambiando con: $1","🤝 Обмін з: $1"],["^🪙 ([\\d,\\.]+) coins$","🪙 $1 monedas","🪙 $1 монет"],["^Buy · 🪙 (.+)$","Comprar · 🪙 $1","Купити · 🪙 $1"],["^Sell · get 🪙 (.+)$","Vender · recibes 🪙 $1","Продати · отримаєте 🪙 $1"],["^🎡 Spin · 🪙 (.+)$","🎡 Girar · 🪙 $1","🎡 Крутити · 🪙 $1"],["^🪙 (.+) / spin$","🪙 $1 / giro","🪙 $1 / спін"],["^Tree sold — you received 🪙 (.+) 🪙$","Árbol vendido: recibiste 🪙 $1 🪙","Дерево продано — ви отримали 🪙 $1 🪙"],["^Not enough coins for that tree\\.$","No tienes monedas suficientes para ese árbol.","Недостатньо монет на це дерево."],["^You need 🪙 (.+) coins to spin the (.+)\\.$","Necesitas 🪙 $1 monedas para girar $2.","Потрібно 🪙 $1 монет, щоб крутити $2."],["^🪙 Coins are your balance now — no cash-out needed!$","🪙 Las monedas son tu saldo ahora: ¡no necesitas retirar!","🪙 Монети — це тепер ваш баланс, виведення не потрібне!"],["^💸 Sell-backs are paused for a bit while the payout fund refills\\. Try again later\\.$","💸 Las recompras están pausadas un momento mientras el fondo se rellena. Inténtalo más tarde.","💸 Продаж назад тимчасово на паузі, поки фонд поповнюється. Спробуйте пізніше."],["^(\\d+)/hr$","$1/h","$1/год"],["^next fruit in (.+)$","próxima fruta en $1","наступні плоди через $1"],["^Joined (.+) · 🔥 streak (\\d+) days? \\(best (\\d+)\\)$","Se unió el $1 · 🔥 racha de $2 días (mejor $3)","Приєднався $1 · 🔥 серія $2 дн. (найкраща $3)"],["^Joined (.+)$","Se unió el $1","Приєднався $1"],["^Day (\\d+)$","Día $1","День $1"],["^🔥 Claim day (\\d+): (.+)$","🔥 Reclamar día $1: $2","🔥 Забрати день $1: $2"],["^🔥 Daily streak: (\\d+) days?$","🔥 Racha diaria: $1 días","🔥 Щоденна серія: $1 дн."],["^best (\\d+)$","mejor $1","найкраща $1"],["^Your rank: #(\\d+) of (\\d+) · (.+)$","Tu puesto: #$1 de $2 · $3","Ваше місце: #$1 з $2 · $3"],["^Reward: ([\\d,]+) coins$","Recompensa: $1 monedas","Нагорода: $1 монет"],["^💵 Cash-outs and tree sales include a (\\d+)% owner commission — you receive the rest\\.$","💵 Los retiros y ventas de árboles incluyen una comisión del propietario del $1 %: recibes el resto.","💵 Виведення та продаж дерев включають комісію власника $1% — ви отримуєте решту."],["^💵 Cash-out limit: (.+) left today \\(max (.+)/day\\) · trees produce for (\\d+) days$","💵 Límite de retiro: quedan $1 hoy (máx. $2/día) · los árboles producen $3 días","💵 Ліміт виведення: лишилося $1 сьогодні (макс. $2/день) · дерева плодоносять $3 дн."],["^⚡ 2x Booster active until (.+) — collect your doubled fruit!$","⚡ Potenciador 2x activo hasta $1: ¡recoge tu fruta duplicada!","⚡ Бустер 2x активний до $1 — зберіть подвоєні плоди!"],["^📸 Follow (.+) on Instagram$","📸 Sigue a $1 en Instagram","📸 Підпишіться на $1 в Instagram"],["^⏳ Next free skip in (\\d+)h (\\d+)m$","⏳ Próximo salto gratis en $1 h $2 min","⏳ Наступний безкоштовний скіп через $1 год $2 хв"],["^in (\\d+)h (\\d+)m$","en $1 h $2 min","через $1 год $2 хв"],["^⏳ (\\d+)d (\\d+)h left$","⏳ quedan $1 d $2 h","⏳ лишилося $1 д $2 год"],["^⏳ (\\d+)h left$","⏳ quedan $1 h","⏳ лишилося $1 год"],["^🧹 Frozen — (.+) left$","🧹 Congelado: quedan $1","🧹 Заморожено — лишилося $1"],["^🔒 Locked in a pending limit order$","🔒 Bloqueado en una orden límite pendiente","🔒 Заблоковано в активному лімітному ордері"],["^🔒 Locked in a pending trade$","🔒 Bloqueado en un intercambio pendiente","🔒 Заблоковано в активному обміні"],["^Sell · get (.+) \\((\\d+)% fee\\)$","Vender · recibes $1 (comisión $2 %)","Продати · отримаєте $1 (комісія $2%)"],["^Sell · get (.+)$","Vender · recibes $1","Продати · отримаєте $1"],["^Buy · (.+)$","Comprar · $1","Купити · $1"],["^([\\d,]+) coins/hr · ⏳ (\\d+) days$","$1 monedas/h · ⏳ $2 días","$1 монет/год · ⏳ $2 дн."],["^(\\d+) accounts \\((\\d+) players\\) · (.+) commission earned · (.+) paid out to players$","$1 cuentas ($2 jugadores) · $3 de comisión ganada · $4 pagado a jugadores","$1 акаунтів ($2 гравців) · $3 заробленої комісії · $4 виплачено гравцям"],["^(\\d+) new$","$1 nuevo(s)","$1 нових"],["^🎡 Spin · (.+)$","🎡 Girar · $1","🎡 Крутити · $1"],["^🟢 (.+) bought(.*)$","🟢 $1 compró$2","🟢 $1 купив$2"],["^🔴 (.+) sold back(.*)$","🔴 $1 revendió$2","🔴 $1 продав назад$2"],["^🤝 (.+) traded(.*)$","🤝 $1 intercambió$2","🤝 $1 обмінявся$2"],["^Volume \\((.+)\\)$","Volumen ($1)","Обсяг ($1)"],["^(\\d+) events? · (.+)$","$1 evento(s) · $2","$1 подій · $2"],["^🪙 ([\\d,]+) coins$","🪙 $1 monedas","🪙 $1 монет"],["^Trade value ≈ (.+) · (\\d+)% fee on accept: (.+) \\(paid by (.+)\\)$","Valor del intercambio ≈ $1 · comisión del $2 % al aceptar: $3 (paga $4)","Вартість обміну ≈ $1 · комісія $2% при прийнятті: $3 (платить $4)"],["^No pending offers\\. You can have up to (\\d+) at a time\\.$","No hay ofertas pendientes. Puedes tener hasta $1 a la vez.","Немає активних пропозицій. Можна мати до $1 одночасно."],["^No open orders\\. You can have up to (\\d+) at a time\\.$","No hay órdenes abiertas. Puedes tener hasta $1 a la vez.","Немає відкритих ордерів. Можна мати до $1 одночасно."],["^(\\d+)× (.+) at ≤ (.+) · market now (.+)$","$1× $2 a ≤ $3 · mercado ahora $4","$1× $2 за ≤ $3 · ринок зараз $4"],["^(.+) when market ≥ (.+) · market now (.+)$","$1 cuando el mercado ≥ $2 · mercado ahora $3","$1 коли ринок ≥ $2 · ринок зараз $3"],["^Market now (.+) · sell-back now ≈ (.+) before fee(.*)$","Mercado ahora $1 · recompra ahora ≈ $2 antes de comisión$3","Ринок зараз $1 · продаж назад зараз ≈ $2 до комісії$3"],["^Market now (.+)$","Mercado ahora $1","Ринок зараз $1"],["^🎯 Quest complete: (.+) — \\+([\\d,]+) coins! 🪙$","🎯 Misión completada: $1 — ¡+$2 monedas! 🪙","🎯 Квест виконано: $1 — +$2 монет! 🪙"],["^Version (.+)$","Versión $1","Версія $1"],["^Collected ([\\d,]+) coins 🪙$","Recogiste $1 monedas 🪙","Зібрано $1 монет 🪙"],["^Cashed out (.+) 💵 — you received (.+)$","Retiraste $1 💵: recibiste $2","Виведено $1 💵 — ви отримали $2"],["^Moved (.+) to your profit 👑$","Moviste $1 a tu beneficio 👑","Переміщено $1 у ваш прибуток 👑"],["^Moved (.+) to the payout pool 🏦$","Moviste $1 al fondo de pagos 🏦","Переміщено $1 у платіжний пул 🏦"],["^Moved (.+) to your balance 👑$","Moviste $1 a tu saldo 👑","Переміщено $1 на ваш баланс 👑"],["^Tree sold for (.+) — you received (.+)$","Árbol vendido por $1: recibiste $2","Дерево продано за $1 — ви отримали $2"],["^🎉 You won a (.+)! It\\'s planted in your orchard (.+)$","🎉 ¡Ganaste un $1! Está plantado en tu huerto $2","🎉 Ви виграли $1! Його посаджено у вашому саду $2"],["^🎉 You won ([\\d,]+) free coins! 🪙$","🎉 ¡Ganaste $1 monedas gratis! 🪙","🎉 Ви виграли $1 безкоштовних монет! 🪙"],["^🎉 You won a 2x Booster for (\\d+) hours?! All your trees grow double fruit ⚡$","🎉 ¡Ganaste un potenciador 2x por $1 hora(s)! Todos tus árboles dan fruta doble ⚡","🎉 Ви виграли бустер 2x на $1 год! Усі ваші дерева дають подвійні плоди ⚡"],["^🎉 You won Skip (\\d+) hours?! All your trees just grew (\\d+)h of fruit ⏩$","🎉 ¡Ganaste un salto de $1 hora(s)! Todos tus árboles crecieron $2 h de fruta ⏩","🎉 Ви виграли скіп на $1 год! Усі ваші дерева виросли на $2 год плодів ⏩"],["^🔫💛 UNBOXED: (.+)! (\\d+) coins/hr — the rarest drop in the orchard! 🌳$","🔫💛 DESBLOQUEADO: ¡$1! $2 monedas/h: ¡la caída más rara del huerto! 🌳","🔫💛 ВІДКРИТО: $1! $2 монет/год — найрідкісніший дроп у саду! 🌳"],["^(.+)! You got \\+(\\d+) coins 🪙$","¡$1! Recibiste +$2 monedas 🪙","$1! Ви отримали +$2 монет 🪙"],["^🧹 Uh oh — you\\'ve been assigned to mop the floor! Your (.+) (.+) is frozen for 5 minutes 🧊$","🧹 Oh no: ¡te tocó fregar el suelo! Tu $1 $2 está congelado 5 minutos 🧊","🧹 Ой — вам доручили помити підлогу! Ваше $1 $2 заморожене на 5 хвилин 🧊"],["^🧹 Uh oh — you\\'ve been assigned to mop the floor! But you have no trees to freeze… the floor is already clean\\. \\+5 consolation coins 🪙$","🧹 Oh no: ¡te tocó fregar el suelo! Pero no tienes árboles que congelar… el suelo ya está limpio. +5 monedas de consuelo 🪙","🧹 Ой — вам доручили помити підлогу! Але немає дерев для заморозки… підлога вже чиста. +5 втішних монет 🪙"],["^📢 Martin Special call-out! Your (.+) (.+) just stopped working 🌳💤 \\(you can still sell it back\\)$","📢 ¡Llamada Martin Special! Tu $1 $2 dejó de funcionar 🌳💤 (aún puedes revenderlo)","📢 Виклик Martin Special! Ваше $1 $2 щойно перестало працювати 🌳💤 (ще можна продати назад)"],["^📢 Martin Special call-out! But you have no trees working right now… \\+5 consolation coins 🪙$","📢 ¡Llamada Martin Special! Pero no tienes árboles funcionando ahora… +5 monedas de consuelo 🪙","📢 Виклик Martin Special! Але зараз немає працюючих дерев… +5 втішних монет 🪙"],["^💵 Daily cash-out limit reached \\(\\$([\\d.]+)/day\\)\\. Try again tomorrow\\.$","💵 Límite diario de retiro alcanzado ($$1/día). Inténtalo mañana.","💵 Досягнуто денного ліміту виведення ($$1/день). Спробуйте завтра."],["^💵 Only \\$(.+) of today\\'s cash-out limit left — try again tomorrow\\.$","💵 Solo quedan $$1 del límite de retiro de hoy: inténtalo mañana.","💵 Лишилося лише $$1 денного ліміту виведення — спробуйте завтра."],["^Your next free Instagram skip is in about (\\d+) hours?\\.$","Tu próximo salto gratis de Instagram es en unas $1 hora(s).","Ваш наступний безкоштовний Instagram-скіп приблизно через $1 год."],["^You need \\$([\\d,]+) to spin the (.+)\\.$","Necesitas $$1 para girar la $2.","Потрібно $$1, щоб крутити $2."],["^You need \\$([\\d,]+) to open this case\\.$","Necesitas $$1 para abrir esta caja.","Потрібно $$1, щоб відкрити цей кейс."],["^Message is too long — max (\\d+) characters\\.$","El mensaje es demasiado largo: máx. $1 caracteres.","Повідомлення задовге — макс. $1 символів."],["^You already have (\\d+) pending offers — cancel one first\\.$","Ya tienes $1 ofertas pendientes: cancela una primero.","У вас уже $1 активних пропозицій — спочатку скасуйте одну."],["^🔒 Your (.+) is already locked in another trade or limit order\\.$","🔒 Tu $1 ya está bloqueado en otro intercambio u orden límite.","🔒 Ваше $1 уже заблоковане в іншому обміні чи лімітному ордері."],["^🔒 That (.+) is locked in another trade or limit order\\.$","🔒 Ese $1 está bloqueado en otro intercambio u orden límite.","🔒 Це $1 заблоковане в іншому обміні чи лімітному ордері."],["^🔒 Your (.+) is already locked in a trade or limit order\\.$","🔒 Tu $1 ya está bloqueado en un intercambio u orden límite.","🔒 Ваше $1 уже заблоковане в обміні чи лімітному ордері."],["^🤝 Daily trade limit reached \\((\\d+)/day\\)\\. Try again tomorrow\\.$","🤝 Límite diario de intercambios alcanzado ($1/día). Inténtalo mañana.","🤝 Досягнуто денного ліміту обмінів ($1/день). Спробуйте завтра."],["^🤝 This trade has a (\\d+)% fee of \\$(.+) and you can\\'t cover it right now\\. Earn a bit more, or decline the offer\\.$","🤝 Este intercambio tiene una comisión del $1 % de $$2 y no puedes cubrirla ahora. Gana un poco más o rechaza la oferta.","🤝 Цей обмін має комісію $1% у розмірі $$2, і ви зараз не можете її покрити. Заробіть трохи більше або відхиліть пропозицію."],["^You already have (\\d+) open limit orders — close one first\\.$","Ya tienes $1 órdenes límite abiertas: cierra una primero.","У вас уже $1 відкритих лімітних ордерів — спочатку закрийте один."],["^Quantity must be 1–(\\d+)\\.$","La cantidad debe ser 1–$1.","Кількість має бути 1–$1."],["^Not enough money — escrow needs \\$(.+) \\(limit × qty\\)\\.$","Dinero insuficiente: el depósito necesita $$1 (límite × cantidad).","Недостатньо грошей — ескроу потребує $$1 (ліміт × кількість)."],["^You\\'ve reached the limit of (\\d+) messages per day\\. Try again tomorrow\\.$","Alcanzaste el límite de $1 mensajes por día. Inténtalo mañana.","Ви досягли ліміту $1 повідомлень на день. Спробуйте завтра."],["^ · escrow held (.+)$"," · depósito retenido $1"," · в ескроу $1"],["^ · filled @ (.+) \\((.+) total(.*)\\)$"," · ejecutada @ $1 ($2 total$3)"," · виконано @ $1 ($2 разом$3)"],["^ · filled @ market (.+), paid (.+) \\(half market − fee\\)$"," · ejecutada @ mercado $1, pagado $2 (mitad del mercado − comisión)"," · виконано @ ринок $1, виплачено $2 (половина ринку − комісія)"],["^5% fee on accept \\(paid by (.+)\\)$","Comisión del 5 % al aceptar (paga $1)","Комісія 5% при прийнятті (платить $1)"],["^(.+) coins/hr · base (.+)$","$1 monedas/h · base $2","$1 монет/год · база $2"],["^Open (.+) price chart$","Abrir gráfico de precios de $1","Відкрити графік цін $1"],["^(.+) price chart$","Gráfico de precios de $1","Графік цін $1"],["^🤝 Trade offers — (\\d+) waiting for you!$","🤝 Ofertas de intercambio: ¡$1 esperándote!","🤝 Пропозиції обміну — $1 чекає на вас!"]];
+I18N_PATTERNS.push(
+  ["^Last seen (.+)$","Visto por última vez $1","Востаннє бачили $1"],
+  ["^👥 Friend request sent to (.+)!$","👥 ¡Solicitud de amistad enviada a $1!","👥 Запит у друзі надіслано $1!"],
+  ["^👥 You and (.+) are now friends!$","👥 ¡Ahora tú y $1 sois amigos!","👥 Тепер ви з $1 друзі!"],
+  ["^You and (.+) are already friends 👥$","Tú y $1 ya sois amigos 👥","Ви з $1 уже друзі 👥"],
+  ["^Request to (.+) already sent ⏳$","Solicitud a $1 ya enviada ⏳","Запит до $1 уже надіслано ⏳"]
+);
 const I18N_LANGS = ['en', 'es', 'uk'];
 let currentLang = 'en';
 try {
@@ -2008,6 +2133,7 @@ function renderRetention(me) {
         ${avatarHtml(me, p.avatar, true)}
         <span class="lb-name">${esc(p.username)}${p.isMe ? ' (you)' : ''}</span>
         <span class="lb-value">${esc(p.valueLabel)}</span>
+        ${p.isMe ? '' : friendBtnHtml(me, p.username)}
       </div>`).join('')
       : '<p class="muted">No players yet — be the first on the board! 🌱</p>');
     $('lb-my-rank').textContent = lb.viewerIsOwner
@@ -2040,23 +2166,32 @@ function render() {
   const me = state.me;
   $('auth').classList.toggle('hidden', !!me);
   $('game').classList.toggle('hidden', !me);
-  if (!me) { updateOwnerModeBar(null); return; }
+  if (!me) { updateOwnerModeBar(null); $('app-balance').classList.remove('show'); return; }
 
   $('hello').innerHTML = '👋 ' + esc(me.username) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
   updateOwnerModeBar(me);
   renderRetention(me);
   renderMarketHours();
-  renderMarket();
-  renderTrades(me);
+  // ⚡ Lazy render: heavy hidden-tab lists only render when visible.
+  if (activeTab === 'trades' || activeTab === 'orchard') renderMarket();
+  if (activeTab === 'trades') renderTrades(me);
+  else updateTradeBadges(me);
+  updateFriendBadges(me);
+  if (!$('menu-overlay').classList.contains('hidden')) renderFriends(me);
+  const ab = $('app-balance');
+  ab.textContent = money(me.balanceCents);
+  ab.classList.add('show');
   fillRulesInfo();
   $('balance').textContent = money(me.balanceCents);
   $('tree-count').textContent = me.trees.length.toLocaleString();
   $('rate').textContent = me.trees.filter(t => !t.expired && !t.frozen).reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
-  renderThankYou(me);
-  renderGolden(me);
-  renderCs2(me);
-  renderCs2Paid(me);
-  renderAz(me);
+  if (activeTab === 'roulettes') {
+    renderThankYou(me);
+    renderGolden(me);
+    renderCs2(me);
+    renderCs2Paid(me);
+    renderAz(me);
+  }
 
   const feeRate = 0; // no fees on sell-back
 
@@ -3415,6 +3550,13 @@ function updateTradeFeeEstimate() {
     ? `Trade value ≈ ${money(value)} · ${me.trades.feePct}% fee on accept: ${money(fee)} (paid by ${player ? player.username : 'them'})`
     : '';
 }
+function updateTradeBadges(me) {
+  const tr = me && me.trades;
+  const badge = $('trades-badge'), subBadge = $('trades-incoming-badge');
+  const n = tr ? tr.incomingCount : 0;
+  badge.classList.toggle('hidden', !n); badge.textContent = n ? String(n) : '';
+  subBadge.classList.toggle('hidden', !n); subBadge.textContent = n ? String(n) : '';
+}
 function renderTrades(me) {
   const tr = me.trades;
   const badge = $('trades-badge');
@@ -3442,10 +3584,10 @@ function renderTrades(me) {
           <span class="pp-trees">🌳 ${p.trees.length}</span>
           <span class="pp-check">✅</span></button>`;
       }).join('')
-    : '<p class="muted">No other players yet.</p>');
+    : '<p class="muted">No friends to trade with yet.</p>');
   $('trade-player-status').textContent = selectedTradePlayer
     ? `🤝 Trading with: ${selectedTradePlayer}`
-    : '👆 Tap a player to choose who to trade with.';
+    : '👆 Tap a friend to choose who to trade with.';
   // Tree checkbox lists (preserve checks across polls)
   const myChecked = checkedTreeIds('trade-offer-trees');
   setHtml('trade-offer-trees', tradeTreeOptions(
@@ -3456,7 +3598,7 @@ function renderTrades(me) {
   const theirChecked = checkedTreeIds('trade-request-trees');
   setHtml('trade-request-trees', player
     ? tradeTreeOptions(player.trees, theirChecked)
-    : `<p class="muted">${tr.players.length ? 'Pick a player above to see their trees.' : 'No other players yet.'}</p>`);
+    : `<p class="muted">${tr.players.length ? 'Pick a friend above to see their trees.' : 'No friends to trade with yet.'}</p>`);
   updateTradeFeeEstimate();
   setHtml('trades-incoming', tr.incoming.length
     ? tr.incoming.map(t => tradeCardHtml(me, t)).join('')
@@ -3734,8 +3876,10 @@ function showTab(name) {
   document.querySelectorAll('#game-tabs [data-tab]').forEach(b => {
     const on = b.dataset.tab === name;
     b.classList.toggle('active', on);
-    if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
+  const wrap = document.querySelector('.wrap');
+  if (wrap) wrap.scrollTo({ top: 0, behavior: 'smooth' });
+  if (state && state.me) render(); // lazy sections render on first view
 }
 document.querySelectorAll('#game-tabs [data-tab]').forEach(b =>
   b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -3822,7 +3966,162 @@ document.addEventListener('click', async e => {
   } catch (err) { $('avatar-status').textContent = err.message; }
 });
 
-// ---------- menu: 📜 Rules | ℹ️ Game info | ⚙️ Settings | 💬 Questions ----------
+
+// ---------- 👥 Friends + 💬 chat (menu) ----------
+let openChatWith = '';
+let chatMsgCount = 0;
+function relOf(me, username) {
+  const d = me.friends && (me.friends.discover || [])
+    .find(p => p.username.toLowerCase() === String(username).toLowerCase());
+  return d ? d.relation : 'none';
+}
+function friendBtnHtml(me, username) {
+  const rel = relOf(me, username);
+  if (rel === 'friend') return '<span class="unread-badge" title="Friends">👥</span>';
+  if (rel === 'outgoing') return '<span class="muted">⏳</span>';
+  if (rel === 'incoming')
+    return `<button type="button" class="small" data-friend-accept="${esc(username)}">Accept</button>`;
+  return `<button type="button" class="small ghost" data-friend-add="${esc(username)}">➕ Add</button>`;
+}
+function lastSeenText(p) {
+  if (p.online) return '🟢 Online now';
+  if (!p.lastSeenAt) return '';
+  return 'Last seen ' + new Date(p.lastSeenAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+function updateFriendBadges(me) {
+  const f = me && me.friends;
+  const n = f ? (f.pendingCount || 0) + (f.unreadTotal || 0) : 0;
+  for (const id of ['menu-badge', 'friends-badge']) {
+    const el = $(id);
+    if (!el) continue;
+    el.classList.toggle('hidden', !n);
+    el.textContent = n ? String(n) : '';
+  }
+}
+function renderFriends(me) {
+  const f = me && me.friends;
+  if (!f) return;
+  updateFriendBadges(me);
+  // Incoming requests (diff-guarded)
+  setHtml('friend-requests', f.incomingRequests.length
+    ? '<h3 style="margin:14px 0 4px">Friend requests</h3>' + f.incomingRequests.map(r => `
+      <div class="friend-row">${avatarHtml(me, r.avatar, true)}
+        <div class="friend-main"><div class="friend-name">${esc(r.username)}${r.isOwner ? ' 👑' : ''}</div>
+        <div class="friend-sub">wants to be your friend · 🌳 ${r.treeCount}</div></div>
+        <div class="friend-actions">
+          <button type="button" data-friend-accept="${esc(r.username)}">Accept</button>
+          <button type="button" class="ghost" data-friend-decline="${esc(r.username)}">Decline</button>
+        </div></div>`).join('')
+    : '');
+  // Friend list (tap = chat)
+  setHtml('friend-list', f.friends.length ? f.friends.map(fr => `
+    <button type="button" class="friend-row" data-chat-open="${esc(fr.username)}">
+      ${avatarHtml(me, fr.avatar, true)}
+      <span class="friend-main"><span class="friend-name">${fr.online ? '<span class="online-dot"></span>' : ''}${esc(fr.username)}${fr.isOwner ? ' 👑' : ''}</span>
+      <span class="friend-sub" style="display:block">${fr.lastMessage
+        ? esc((fr.lastMessage.mine ? 'You: ' : '') + fr.lastMessage.text)
+        : esc(lastSeenText(fr)) + ' · 🌳 ' + fr.treeCount}</span></span>
+      ${fr.unread ? `<span class="unread-badge">${fr.unread}</span>` : '<span class="muted">💬</span>'}
+    </button>`).join('')
+    : '<p class="muted">No friends yet — add players below to trade and chat.</p>');
+  // Discover / search (filter preserved across polls)
+  const q = ($('friend-search').value || '').trim().toLowerCase();
+  const disc = (f.discover || []).filter(p => !q || p.username.toLowerCase().includes(q));
+  setHtml('friend-discover', disc.length ? disc.map(p => `
+    <div class="friend-row">${avatarHtml(me, p.avatar, true)}
+      <div class="friend-main"><div class="friend-name">${p.online ? '<span class="online-dot"></span>' : ''}${esc(p.username)}${p.isOwner ? ' 👑' : ''}</div>
+      <div class="friend-sub">${esc(lastSeenText(p))} · 🌳 ${p.treeCount}</div></div>
+      <div class="friend-actions">${p.relation === 'outgoing'
+        ? `<button type="button" class="ghost" data-friend-cancel="${esc(p.username)}">Cancel request</button>`
+        : friendBtnHtml(me, p.username)}</div>
+    </div>`).join('')
+    : '<p class="muted">No players found.</p>');
+  // Chat thread
+  const inChat = openChatWith && f.friends.some(fr => fr.username === openChatWith);
+  $('friends-home').classList.toggle('hidden', !!inChat);
+  $('chat-view').classList.toggle('hidden', !inChat);
+  if (inChat) {
+    $('chat-title').textContent = '💬 ' + openChatWith;
+    const msgs = (f.chats && f.chats[openChatWith]) || [];
+    setHtml('chat-messages', msgs.length ? msgs.map(m => `
+      <div class="chat-bubble${m.mine ? ' mine' : ''}">${esc(m.text)}<span class="chat-time">${new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')
+      : '<p class="muted" style="text-align:center">No messages yet — say hi! 👋</p>');
+    if (msgs.length !== chatMsgCount) {
+      chatMsgCount = msgs.length;
+      const box = $('chat-messages');
+      requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+    }
+  } else if (openChatWith) openChatWith = '';
+}
+async function friendAction(path, body, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const s = await api(path, body);
+    applyState(s);
+    if (s.friendMessage) $('friends-msg').textContent = s.friendMessage;
+    if (state && state.me) renderFriends(state.me);
+  } catch (err) {
+    $('friends-msg').textContent = err.message;
+    if (btn && btn.isConnected) btn.disabled = false;
+  }
+}
+document.addEventListener('click', e => {
+  const add = e.target.closest('[data-friend-add]');
+  const acc = e.target.closest('[data-friend-accept]');
+  const dec = e.target.closest('[data-friend-decline]');
+  const can = e.target.closest('[data-friend-cancel]');
+  const open = e.target.closest('[data-chat-open]');
+  if (add) friendAction('/api/friends/request', { to: add.dataset.friendAdd }, add);
+  else if (acc) friendAction('/api/friends/accept', { from: acc.dataset.friendAccept }, acc);
+  else if (dec) friendAction('/api/friends/decline', { from: dec.dataset.friendDecline }, dec);
+  else if (can) friendAction('/api/friends/cancel', { to: can.dataset.friendCancel }, can);
+  else if (open) {
+    openChatWith = open.dataset.chatOpen;
+    chatMsgCount = -1; // force scroll to latest
+    if (state && state.me) renderFriends(state.me);
+    api('/api/friends/chat/read', { with: openChatWith }).then(applyState).catch(() => {});
+    setTimeout(() => $('chat-input').focus(), 60);
+  }
+});
+$('friend-search').addEventListener('input', () => {
+  if (state && state.me) renderFriends(state.me);
+});
+$('chat-back').onclick = () => {
+  openChatWith = '';
+  if (state && state.me) renderFriends(state.me);
+};
+$('chat-remove').onclick = async () => {
+  if (!openChatWith) return;
+  const name = openChatWith;
+  openChatWith = '';
+  await friendAction('/api/friends/remove', { username: name }, $('chat-remove'));
+};
+async function sendChat() {
+  const input = $('chat-input');
+  const text = input.value.trim();
+  if (!text || !openChatWith) return;
+  $('chat-send').disabled = true;
+  try {
+    const s = await api('/api/friends/chat/send', { to: openChatWith, text });
+    input.value = '';
+    $('chat-err').textContent = '';
+    applyState(s);
+    if (state && state.me) renderFriends(state.me);
+    input.focus();
+  } catch (err) { $('chat-err').textContent = err.message; }
+  finally { $('chat-send').disabled = false; }
+}
+$('chat-send').onclick = sendChat;
+$('chat-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
+});
+$('trade-add-friends').onclick = () => openMenu('friends');
+// 💬 Faster polling while a chat is open (8s), normal 60s otherwise.
+setInterval(() => {
+  if (openChatWith && !$('menu-overlay').classList.contains('hidden')) pollState();
+}, 8000);
+
+// ---------- menu: 👥 Friends | 📜 Rules | ℹ️ Game info | ⚙️ Settings | 💬 Questions ----------
 // Fill live values (lifespan/cap/catalog) on render.
 function fillRulesInfo() {
   if (!state) return;
@@ -3833,11 +4132,11 @@ function fillRulesInfo() {
   }
 }
 let activeMenuTab = localStorage.getItem('bat-menu-tab') || 'rules';
-if (!['rules', 'info', 'settings', 'questions'].includes(activeMenuTab)) activeMenuTab = 'rules';
+if (!['friends', 'rules', 'info', 'settings', 'questions'].includes(activeMenuTab)) activeMenuTab = 'rules';
 function showMenuTab(name) {
   activeMenuTab = name;
   localStorage.setItem('bat-menu-tab', name);
-  for (const t of ['rules', 'info', 'settings', 'questions']) {
+  for (const t of ['friends', 'rules', 'info', 'settings', 'questions']) {
     $('menu-panel-' + t).classList.toggle('hidden', t !== name);
   }
   document.querySelectorAll('#menu-subtabs [data-menu-tab]').forEach(b => {
@@ -3855,6 +4154,9 @@ function openMenu(section) {
   $('settings-login').classList.toggle('hidden', loggedIn);
   $('menu-msg-form').classList.toggle('hidden', !loggedIn);
   $('menu-msg-login').classList.toggle('hidden', loggedIn);
+  $('friends-body').classList.toggle('hidden', !loggedIn);
+  $('friends-login').classList.toggle('hidden', loggedIn);
+  if (loggedIn && state && state.me) renderFriends(state.me);
   showMenuTab(section || activeMenuTab);
   $('menu-overlay').classList.remove('hidden');
 }
@@ -3879,8 +4181,16 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.20-18';
+const APP_VERSION = '2026.12.20-19';
 const CHANGELOG = [
+  {
+    version: '2026.12.20-19',
+    title: 'Friends & chat update',
+    items: [
+      '👥 <b>Friends are here</b> — add friends in ☰ Menu → 👥 Friends, chat with them, and trade only with friends.',
+      '📱 <b>Feels like an app</b> — bottom tab bar, compact header and smoother, faster screens.',
+    ],
+  },
   {
     version: '2026.12.20-18',
     title: 'Loading splash update',
