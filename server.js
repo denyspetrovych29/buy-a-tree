@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.20-16';
+const APP_VERSION = '2026.12.20-17';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -107,18 +107,19 @@ const CS2_NOT_TRADEABLE_MSG = '🌳 Those special trees can\'t be traded — the
 
 // ---------- 🕐 market hours (07:00–21:00 America/Los_Angeles) ----------
 // The live market opens every day at 7:00 AM PT and closes at 9:00 PM PT.
-// While CLOSED: shop buys, sell-backs, trade create/accept and limit-order
-// placement are rejected, limit orders don't fill, and prices are frozen
-// (no event moves, no mean-reversion drift for closed hours). Collecting
-// fruit, cash-outs, roulettes, streak/quests, Instagram rewards, trade
-// cancel/decline and limit-order close/cancel work around the clock.
+// While CLOSED: shop buys, sell-backs and limit-order placement are
+// rejected, limit orders don't fill, and prices are frozen (no event
+// moves, no mean-reversion drift for closed hours). Player-to-player
+// trades (create/accept/cancel/decline) work around the clock, as do
+// collecting fruit, roulettes, streak/quests, Instagram rewards and
+// limit-order close/cancel.
 // All boundary math is done in America/Los_Angeles via Intl, so DST is
 // handled correctly; the client counts down from server timestamps.
 const MARKET_TIME_ZONE = 'America/Los_Angeles';
 const MARKET_OPEN_HOUR = 7;   // 7:00 AM PT
 const MARKET_CLOSE_HOUR = 21; // 9:00 PM PT
 const MARKET_CLOSED_MSG =
-  '🌙 Market closed — opens 7:00 AM PT. Collecting fruit and roulettes still work!';
+  '🌙 Market closed — opens 7:00 AM PT. Player trades, collecting fruit and roulettes still work!';
 function marketNow() {
   // Test hook (never set in prod): freeze the market clock at a timestamp
   // so open/closed boundaries can be exercised deterministically.
@@ -1777,8 +1778,8 @@ function tradesState(viewer, viewerKey) {
     .sort((a, b) => (b.resolvedAt || 0) - (a.resolvedAt || 0)).slice(0, 20);
   return {
     feePct: tradeFeePct(),
-    canTrade: tradeAgeOk(viewer),
-    unlockAt: tradeAgeOk(viewer) ? null : (viewer.joinedAt || at) + TRADE_MIN_ACCOUNT_AGE_MS,
+    canTrade: true, // 🤝 player trades: no account-age lock, 24/7
+    unlockAt: null,
     incomingCount: pending.filter(t => t.toKey === viewerKey).length,
     pendingOutCount: pending.filter(t => t.fromKey === viewerKey).length,
     maxPendingOut: TRADE_MAX_PENDING_OUT,
@@ -2720,10 +2721,9 @@ const routes = {
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
     expireTrades();
     const u = sess.user;
-    if (!tradeAgeOk(u))
-      return sendJson(res, 400, { error: '🤝 Trading unlocks 24 hours after you join — hang tight! 🌱' });
     const body = await readBody(req);
-    if (rejectIfMarketClosed(res)) return; // 🌙 no new trade offers while closed
+    // 🤝 Player trades work any time: no 24h account-age lock and no
+    // dependence on market hours (shop/limit/prices still follow them).
     const toKey = typeof body.to === 'string' ? body.to.trim().toLowerCase() : '';
     const receiver = db.users[toKey];
     if (!receiver) return sendJson(res, 404, { error: 'Player not found.' });
@@ -2783,10 +2783,9 @@ const routes = {
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
     expireTrades();
     const u = sess.user; // receiver
-    if (!tradeAgeOk(u))
-      return sendJson(res, 400, { error: '🤝 Trading unlocks 24 hours after you join — hang tight! 🌱' });
     const { id } = await readBody(req);
-    if (rejectIfMarketClosed(res)) return; // 🌙 can't accept while closed (decline/cancel still work)
+    // 🤝 Accepting works any time too (no age lock, market hours or not).
+    // Prices stay frozen while closed: moveMarket() is a no-op then.
     ensureTrades();
     const trade = db.trades.find(t => t.id === id);
     if (!trade) return sendJson(res, 404, { error: 'Trade not found.' });
