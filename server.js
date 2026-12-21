@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.20-21';
+const APP_VERSION = '2026.12.20-22';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -62,14 +62,23 @@ const LEGACY_YIELDS = {
 };
 const speciesById = Object.fromEntries(CATALOG.map(s => [s.id, s]));
 
+// 🎄 Seasonal species: roulette prizes year-round, buyable in the shop
+// during December, and full market citizens (list/ticker/charts/movers,
+// bots + news move them, tradable, limit orders, sell-back half market).
+// priceCents is the nominal/base value (deci-coins: 12000 = 🪙 1,200).
+const SEASONAL_CATALOG = [
+  { id: 'christmas-tree',        name: 'Christmas Tree',        emoji: '🎄', priceCents: 40000,  coinsPerHour: 44,  seasonal: true },
+  { id: 'golden-christmas-tree', name: 'Golden Christmas Tree', emoji: '🌟', priceCents: 60000,  coinsPerHour: 66,  seasonal: true },
+  { id: 'pine-tree',             name: 'Pine Tree',             emoji: '🌲', priceCents: 12000,  coinsPerHour: 13,  seasonal: true },
+  { id: 'frost-pine',            name: 'Frost Pine',            emoji: '❄️', priceCents: 45000,  coinsPerHour: 50,  seasonal: true },
+  { id: 'diamond-pine',          name: 'Diamond Pine',          emoji: '💎', priceCents: 200000, coinsPerHour: 220, seasonal: true },
+];
+const SEASONAL_SPECIES_IDS = new Set(SEASONAL_CATALOG.map(s => s.id));
+function isSeasonalSpecies(speciesId) { return SEASONAL_SPECIES_IDS.has(speciesId); }
 // Special prize-only species (not in the shop): won on the roulettes.
 // priceCents is the nominal value; sell-back pays half, like shop trees.
 const SPECIAL_CATALOG = [
-  { id: 'christmas-tree',        name: 'Christmas Tree',        emoji: '🎄', priceCents: 40000,  coinsPerHour: 44 },
-  { id: 'golden-christmas-tree', name: 'Golden Christmas Tree', emoji: '🌟', priceCents: 60000,  coinsPerHour: 66 },
-  { id: 'pine-tree',             name: 'Pine Tree',             emoji: '🌲', priceCents: 12000,  coinsPerHour: 13 },
-  { id: 'frost-pine',            name: 'Frost Pine',            emoji: '❄️', priceCents: 45000,  coinsPerHour: 50 },
-  { id: 'diamond-pine',          name: 'Diamond Pine',          emoji: '💎', priceCents: 200000, coinsPerHour: 220 },
+  ...SEASONAL_CATALOG,
   // CS2 Roulette grand prize (Artemthakilla123 only): best yield in the game.
   { id: 'galil-gun-tree',        name: 'Galil Gun Tree',        emoji: '🔫🌳', priceCents: 250000, coinsPerHour: 400 },
   // CS2 Roulette #2 (Knife & Agents, $100/spin) prize-only species.
@@ -182,6 +191,12 @@ function marketHoursState(at) {
   };
 }
 function isMarketOpen(at) { return !(db.settings && db.settings.marketPaused) && marketHoursState(at).open; }
+// 🎄 December season (PT): seasonal trees join the shop + limit-buy list.
+function isDecemberSeason(at) { return ptParts(at === undefined ? marketNow() : at).month === 12; }
+function shopSpecies(at) {
+  return isDecemberSeason(at) ? [...CATALOG, ...SEASONAL_CATALOG] : CATALOG.slice();
+}
+function isInShop(speciesId, at) { return shopSpecies(at).some(s => s.id === speciesId); }
 function rejectIfMarketClosed(res) {
   if (isMarketOpen()) return false;
   sendJson(res, 400, { error: MARKET_CLOSED_MSG });
@@ -299,6 +314,7 @@ function ensureMarket() {
     }
   }
   if (backfillMarketHistory()) changed = true;
+  if (seedSeasonalMarketHistory()) changed = true;
   return changed;
 }
 // One-time backfill: replay past player events (ledger buys/sell-backs +
@@ -368,6 +384,44 @@ function backfillMarketHistory() {
     const volKey = v => `${v.at}|${v.kind}|${v.valueCents}|${v.username || ''}`;
     const seen = new Set(m.volume.map(volKey));
     m.volume = [...volume.filter(v => !seen.has(volKey(v))), ...m.volume]
+      .sort((a, b) => a.at - b.at).slice(-MARKET_VOLUME_CAP);
+  }
+  return true;
+}
+// One-time seed: seasonal species sat in the market list with almost no
+// activity (bots/news rarely targeted prize species, nobody could buy
+// them), so their charts were flat lines. Give each a gentle synthetic
+// bot-activity wiggle over the last ~36h ending at the live price, so
+// charts/volume look alive from day one. Idempotent via flag; species
+// with already-rich history are left alone.
+function seedSeasonalMarketHistory() {
+  if (!db.market || db.market.seasonalSeededAt) return false;
+  db.market.seasonalSeededAt = now();
+  const at = marketNow();
+  // Deterministic wiggle factors (relative), ending at 1 = live price.
+  const factors = [0.965, 0.972, 0.961, 0.978, 0.99, 0.984, 1.002, 1.014,
+    1.006, 0.995, 1.008, 1.021, 1.013, 1.024, 1.017, 1.009, 1.003, 1];
+  for (const sp of SEASONAL_CATALOG) {
+    const m = db.market.species[sp.id];
+    if (!m) continue;
+    const prices = m.history.map(h => h.priceCents);
+    const range = prices.length ? (Math.max(...prices) - Math.min(...prices)) / sp.priceCents : 0;
+    if (m.history.length >= 8 && range > 0.02) continue; // already alive
+    const live = m.priceCents;
+    const points = factors.map((f, i) => ({
+      at: at - (factors.length - 1 - i) * 2 * HOUR,
+      priceCents: clampMarketPrice(sp, live * f),
+      kind: 'bot', username: 'Market', count: 1 + (i % 3),
+      valueCents: clampMarketPrice(sp, live * f),
+    }));
+    const kept = m.history.filter(h => h.at > at - 36 * HOUR && h.kind && h.kind !== 'seed');
+    m.history = [...points, ...kept].sort((a, b) => a.at - b.at)
+      .slice(-MARKET_HISTORY_CAP);
+    const vol = points.map(p => ({ at: p.at, kind: 'bot', count: p.count,
+      valueCents: p.valueCents, username: 'Market', priceCents: p.priceCents }));
+    const volKey = v => `${v.at}|${v.kind}|${v.valueCents}|${v.username || ''}`;
+    const seen = new Set(m.volume.map(volKey));
+    m.volume = [...vol.filter(v => !seen.has(volKey(v))), ...m.volume]
       .sort((a, b) => a.at - b.at).slice(-MARKET_VOLUME_CAP);
   }
   return true;
@@ -480,11 +534,24 @@ function playerActivity24h(at) {
       if (v.at > at - DAY && ['buy', 'sell', 'trade'].includes(v.kind)) n++;
   return n;
 }
-function botTick(at) {
+// Weighted species pick for ambient activity. Seasonal trees get a
+// December boost (weight 5 vs shop 3) so their prices visibly move in
+// season — before this they were picked ~2% of bot ticks each and sat
+// flat. Out of season they still wiggle at weight 2.
+function pickAmbientSpecies(at) {
   const visible = visibleMarketSpecies();
-  // Shop species trade most; prize species wiggle occasionally too.
-  const pool = Math.random() < 0.75 ? visible.filter(sp => CATALOG.some(c => c.id === sp.id)) : visible;
-  const sp = pool[Math.floor(Math.random() * pool.length)];
+  const december = isDecemberSeason(at);
+  const weights = visible.map(sp =>
+    isSeasonalSpecies(sp.id) ? (december ? 5 : 2) : 3);
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < visible.length; i++) {
+    r -= weights[i];
+    if (r < 0) return visible[i];
+  }
+  return visible[visible.length - 1];
+}
+function botTick(at) {
+  const sp = pickAmbientSpecies(at);
   const busy = playerActivity24h(at);
   const buyProb = 0.5 + Math.min(0.25, busy * 0.01); // quiet = balanced
   const dir = Math.random() < buyProb ? 1 : -1;
@@ -536,7 +603,7 @@ function triggerMarketNews(at, forced) {
   const visible = visibleMarketSpecies();
   const sp = (forced && speciesById[forced.speciesId] && !isExcludedSpecies(forced.speciesId))
     ? speciesById[forced.speciesId]
-    : visible[Math.floor(Math.random() * visible.length)];
+    : pickAmbientSpecies(at); // 🎄 seasonal boost in December
   const tpl = (forced && NEWS_TEMPLATES.find(t => t.id === forced.template))
     || NEWS_TEMPLATES[Math.floor(Math.random() * NEWS_TEMPLATES.length)];
   const pct = Math.round(tpl.dir * (4 + Math.random() * 6) * 10) / 10; // ±4–10%
@@ -604,7 +671,7 @@ function marketState() {
       id: sp.id, name: sp.name, emoji: sp.emoji,
       coinsPerHour: speciesYield(sp), baseCoinsPerHour: sp.coinsPerHour,
       yieldChangePct: yieldChangePct(sp.id),
-      inShop: CATALOG.some(c => c.id === sp.id),
+      inShop: isInShop(sp.id), seasonal: isSeasonalSpecies(sp.id),
       tradable: !isExcludedSpecies(sp.id), cs2: isCs2Species(sp.id), excluded: isExcludedSpecies(sp.id),
       basePriceCents: sp.priceCents,
       priceCents: marketPriceCents(sp.id),
@@ -2302,8 +2369,8 @@ function publicState(sess) {
   if (tradesChanged || marketChanged || ordersChanged) save().catch(() => {});
   const at = now();
   const state = {
-    catalog: CATALOG.map(sp => ({
-      ...sp, tradable: true,
+    catalog: shopSpecies().map(sp => ({
+      ...sp, tradable: true, seasonal: isSeasonalSpecies(sp.id),
       coinsPerHour: speciesYield(sp), baseCoinsPerHour: sp.coinsPerHour,
       yieldChangePct: yieldChangePct(sp.id),
       priceCents: marketPriceCents(sp.id), basePriceCents: sp.priceCents,
@@ -2576,8 +2643,10 @@ const routes = {
     const sess = sessionUser(req);
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
     const { species } = await readBody(req);
-    const sp = CATALOG.find(s => s.id === species);
-    if (!sp) return sendJson(res, 400, { error: 'Unknown tree.' });
+    const sp = shopSpecies().find(s => s.id === species);
+    if (!sp) return sendJson(res, 400, { error: isSeasonalSpecies(species)
+      ? '🎄 Seasonal trees are in the shop during December only.'
+      : 'Unknown tree.' });
     if (rejectIfMarketClosed(res)) return; // 🌙 no shop buys while closed
     const u = sess.user;
     applyMarketReversion();
@@ -3282,10 +3351,12 @@ const routes = {
     const at = now();
     let order;
     if (side === 'buy') {
-      const sp = CATALOG.find(s => s.id === body.species);
+      const sp = shopSpecies().find(s => s.id === body.species);
       if (!sp) {
         if (isExcludedSpecies(body.species))
           return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+        if (isSeasonalSpecies(body.species))
+          return sendJson(res, 400, { error: '🎄 Seasonal trees are in the shop during December only.' });
         return sendJson(res, 400, { error: 'Buy limits are for shop trees only.' });
       }
       const qty = body.qty === undefined ? 1 : body.qty;
