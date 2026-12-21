@@ -115,7 +115,7 @@ const MARKET_TIME_ZONE = 'America/Los_Angeles';
 const MARKET_OPEN_HOUR = 7;   // 7:00 AM PT
 const MARKET_CLOSE_HOUR = 21; // 9:00 PM PT
 const MARKET_CLOSED_MSG =
-  '🌙 Market closed — opens 7:00 AM PT. Collecting fruit, cash-outs and roulettes still work!';
+  '🌙 Market closed — opens 7:00 AM PT. Collecting fruit and roulettes still work!';
 function marketNow() {
   // Test hook (never set in prod): freeze the market clock at a timestamp
   // so open/closed boundaries can be exercised deterministically.
@@ -156,6 +156,7 @@ function marketSession(year, month, day) {
 }
 function marketHoursState(at) {
   if (at === undefined) at = marketNow();
+  const paused = !!(typeof db !== 'undefined' && db.settings && db.settings.marketPaused);
   const p = ptParts(at);
   let session = marketSession(p.year, p.month, p.day);
   let open = false;
@@ -166,16 +167,17 @@ function marketHoursState(at) {
     session = marketSession(t.year, t.month, t.day); // tomorrow's session
   } // else: before today's open — session is today's upcoming session
   return {
-    open,
+    open: open && !paused,
+    paused,
     timeZone: MARKET_TIME_ZONE,
     openHour: MARKET_OPEN_HOUR,
     closeHour: MARKET_CLOSE_HOUR,
     opensAt: session.opensAt,
     closesAt: session.closesAt,
-    nextChangeAt: open ? session.closesAt : session.opensAt,
+    nextChangeAt: (open && !paused) ? session.closesAt : session.opensAt,
   };
 }
-function isMarketOpen(at) { return marketHoursState(at).open; }
+function isMarketOpen(at) { return !(db.settings && db.settings.marketPaused) && marketHoursState(at).open; }
 function rejectIfMarketClosed(res) {
   if (isMarketOpen()) return false;
   sendJson(res, 400, { error: MARKET_CLOSED_MSG });
@@ -539,7 +541,7 @@ function applyWheelPrize(user, prize) {
     return `🎉 You won a ${sp.name}! It's planted in your orchard ${sp.emoji}`;
   }
   if (prize.kind === 'coins') {
-    user.coins += prize.coins;
+    addCoins(user, prize.coins);
     return `🎉 You won ${prize.coins.toLocaleString()} free coins! 🪙`;
   }
   if (prize.kind === 'booster') {
@@ -556,7 +558,7 @@ function applyWheelPrize(user, prize) {
     return `🎉 You won Skip ${prize.hours} hour${prize.hours > 1 ? 's' : ''}! All your trees just grew ${prize.hours}h of fruit ⏩`;
   }
   const fallback = prize.hours * 250;
-  user.coins += fallback;
+  addCoins(user, fallback);
   return `🎉 You won ${fallback.toLocaleString()} free coins! 🪙`;
 }
 
@@ -613,12 +615,12 @@ function pickAzPrize() {
 function applyAzPrize(user, prize) {
   const at = now();
   if (prize.kind === 'coins') {
-    user.coins += prize.coins;
+    addCoins(user, prize.coins);
     return `${prize.emoji} ${prize.label.split(' — ')[0]}! You got +${prize.coins} coins 🪙`;
   }
   const liveTrees = user.trees.filter(t => !treeLocked(t) && !treeExpired(t, at) && !treeFrozen(t, at));
   if (liveTrees.length === 0) {
-    user.coins += 5;
+    addCoins(user, 5);
     return prize.kind === 'freeze'
       ? '🧹 Uh oh — you\'ve been assigned to mop the floor! But you have no trees to freeze… the floor is already clean. +5 consolation coins 🪙'
       : '📢 Martin Special call-out! But you have no trees working right now… +5 consolation coins 🪙';
@@ -732,7 +734,7 @@ function pickCs2Prize() {
 const CS2_PAID_ROULETTE = {
   username: 'Artemthakilla123',
   name: '🔫 CS2 Roulette — Knife & Agents',
-  subtitle: 'Artemthakilla123 Case · $100/spin',
+  subtitle: 'Artemthakilla123 Case · 1,000 coins/spin',
   spinCostCents: 10000,
   prizes: [
     { id: 'knife-tree',     label: 'Knife Tree (550 coins/hr)',   emoji: '🔪', rarity: 'gold',   art: 'knife', weight: 3,  valueCents: 300000, kind: 'tree', species: 'knife-tree' },
@@ -988,7 +990,7 @@ const QUESTS = [
   { id: 'golden-mango',   emoji: '🥭', label: 'Buy a Golden Mango',       target: 1,    rewardCoins: 500,  metric: 'goldenMango' },
   { id: 'spin-1',         emoji: '🎡', label: 'Spin a roulette',          target: 1,    rewardCoins: 100,  metric: 'spins' },
   { id: 'spin-10',        emoji: '🎡', label: 'Spin roulettes 10 times',  target: 10,   rewardCoins: 600,  metric: 'spins' },
-  { id: 'cashout-1',      emoji: '💵', label: 'Cash out coins',           target: 1,    rewardCoins: 150,  metric: 'cashouts' },
+  { id: 'sellback-1',     emoji: '↩️', label: 'Sell a tree back',         target: 1,    rewardCoins: 150,  metric: 'sellbacks' },
   { id: 'streak-7',       emoji: '🔥', label: 'Reach a 7-day streak',     target: 7,    rewardCoins: 1000, metric: 'bestStreak' },
 ];
 function statsOf(user) {
@@ -996,7 +998,7 @@ function statsOf(user) {
   const num = k => (typeof s[k] === 'number' && s[k] >= 0 ? s[k] : 0);
   return {
     coinsCollected: num('coinsCollected'), spins: num('spins'),
-    cashouts: num('cashouts'), goldenMango: num('goldenMango'),
+    cashouts: num('cashouts'), sellbacks: num('sellbacks'), goldenMango: num('goldenMango'),
   };
 }
 function questProgress(user, metric) {
@@ -1024,7 +1026,7 @@ function leaderboardState(viewer) {
     username: u.username,
     avatar: avatarOf(u),
     joinedAt: u.joinedAt,
-    richestCents: u.balanceCents + u.coins * 10,
+    richestCents: u.balanceCents,
     treeCount: u.trees.length,
     orchardRate: u.trees.filter(t => !treeExpired(t, at))
       .reduce((a, t) => a + treeYield(t), 0),
@@ -1044,7 +1046,7 @@ function leaderboardState(viewer) {
       myValueLabel: myIdx >= 0 ? fmt(sorted[myIdx][key]) : null,
     };
   };
-  const moneyLabel = c => '$' + (c / 100).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const moneyLabel = c => '🪙 ' + Math.round(c / 10).toLocaleString('en-US') + ' coins';
   return {
     totalPlayers: players.length,
     viewerIsOwner: !!viewer.isOwner, // client shows 👑 instead of a rank
@@ -1063,7 +1065,7 @@ function freshDb() {
     // Owner Vault: commission splits into payout pool (funds player
     // cash-outs/sell-backs) and protected owner profit. Owner-only data.
     vault: { payoutPoolCents: 0, profitCents: 0, splitPct: 50, totalPaidOutCents: 0, totalCommissionCents: 0, seedFundingCents: 0 },
-    settings: { dailyCashoutCapCents: 15000, treeLifespanDays: 7, revenueToPoolPct: 40 },
+    settings: { treeLifespanDays: 7, tradeFeePct: 5, marketPaused: false },
     nextTreeId: 1,
     grants: {},       // one-time grant key -> timestamp applied (idempotency flags)
     messages: [],     // player questions/concerns for the owner {id, username, text, at, read}
@@ -1099,39 +1101,23 @@ function normalizeState() {
     if (typeof db.vault[k] !== 'number' || db.vault[k] < 0) { db.vault[k] = 0; changed = true; }
   if (typeof db.vault.splitPct !== 'number' || db.vault.splitPct < 0 || db.vault.splitPct > 100) { db.vault.splitPct = 50; changed = true; }
   if (!db.settings || typeof db.settings !== 'object') { db.settings = freshDb().settings; changed = true; }
-  if (typeof db.settings.dailyCashoutCapCents !== 'number' || db.settings.dailyCashoutCapCents < 0) { db.settings.dailyCashoutCapCents = 15000; changed = true; }
-  if (typeof db.settings.revenueToPoolPct !== 'number' || db.settings.revenueToPoolPct < 0 || db.settings.revenueToPoolPct > 100) { db.settings.revenueToPoolPct = 40; changed = true; }
+  if (typeof db.settings.tradeFeePct !== 'number' || db.settings.tradeFeePct < 0 || db.settings.tradeFeePct > 50) { db.settings.tradeFeePct = 5; changed = true; }
+  if (typeof db.settings.marketPaused !== 'boolean') { db.settings.marketPaused = false; changed = true; }
   if (typeof db.settings.treeLifespanDays !== 'number' || db.settings.treeLifespanDays <= 0) { db.settings.treeLifespanDays = 7; changed = true; }
   // Economy v2 one-time migration (2026-12-20): commission split 70→50 and
   // daily cap $50→$30, but ONLY if still at the old defaults (owner-customized
   // values are kept). Revenue-to-pool funding starts at 40% (set above).
   // Existing trees keep their pre-v2 yield via LEGACY_YIELDS stamping below.
-  if (!db.economyV2At) {
-    if (db.vault.splitPct === 70) db.vault.splitPct = 50;
-    if (db.settings.dailyCashoutCapCents === 5000) db.settings.dailyCashoutCapCents = 3000;
-    db.economyV2At = now();
-    changed = true;
-    console.log('economy v2: split/cap defaults migrated, revenue-to-pool 40%');
-  }
-  // One-time migration (2026-12-20): daily cash-out cap $30→$150 with the
-  // market-hours update, but ONLY if still at the old $30 default — an
-  // owner-customized cap is kept, and the flag stops it re-applying if the
-  // owner later sets $30 on purpose. Still owner-adjustable in the Vault.
-  if (!db.cashoutCap150At) {
-    if (db.settings.dailyCashoutCapCents === 3000) db.settings.dailyCashoutCapCents = 15000;
-    db.cashoutCap150At = now();
-    changed = true;
-    console.log('cash-out cap: $30→$150 default migrated (custom values kept)');
-  }
+  if (!db.economyV2At) { db.economyV2At = now(); changed = true; }
   // One-time migration: pending commission moves into the vault by split.
   if (db.commission.pendingCents > 0) {
     const pending = db.commission.pendingCents;
     db.commission.pendingCents = 0;
     if (db.vault.totalCommissionCents === 0)
       db.vault.totalCommissionCents = db.commission.collectedCents + pending;
-    splitToVault(pending, false);
+    db.vault.payoutPoolCents += pending;
     db.commission.ledger.push({
-      username: 'Owner', type: 'vault-move', tree: 'Pending commission moved to vault',
+      username: 'Owner', type: 'vault-move', tree: 'Legacy balance moved to payout fund',
       amountCents: pending, commissionCents: 0, at: now(),
     });
     changed = true;
@@ -1260,6 +1246,28 @@ function normalizeState() {
         delete tree.lockedLimitOrderId;
         changed = true;
       }
+  // 🪙 Coins-only migration (2026-12-20, idempotent): $1 = 10 coins.
+  // Internal *Cents fields are kept as deci-coins (10 per coin) so every
+  // stored amount converts losslessly: balanceCents/10 = coins, a $20 tree
+  // (2000) = 200 coins, the $20,000 pool seed = 200,000 coins. Each
+  // player's separate coin pile merges into the one balance; pending
+  // trade coin sides merge into their coin amount. Nobody loses value.
+  if (!db.coinsOnlyAt) {
+    for (const user of Object.values(db.users)) {
+      user.balanceCents = Math.round(user.balanceCents || 0) + Math.round(user.coins || 0) * 10;
+      user.coins = 0;
+      if (user.questsClaimed && user.questsClaimed['cashout-1'] && !user.questsClaimed['sellback-1'])
+        user.questsClaimed['sellback-1'] = user.questsClaimed['cashout-1'];
+    }
+    for (const trade of db.trades) {
+      for (const side of [trade.offer, trade.request]) {
+        if (side) { side.cents = Math.round(side.cents || 0) + Math.round(side.coins || 0) * 10; side.coins = 0; }
+      }
+    }
+    db.coinsOnlyAt = now();
+    changed = true;
+    console.log('coins-only: balances merged at $1 = 10 coins');
+  }
   return changed;
 }
 function validDb(obj) {
@@ -1449,6 +1457,12 @@ async function applyOwnerSeedFunding() {
 
 // ---------- helpers ----------
 const now = () => Date.now();
+// 🪙 Coins-only: *Cents fields store deci-coins (10 per coin).
+function addCoins(user, coins) { user.balanceCents += Math.round(coins * 10); }
+function coinLabel(cents) {
+  const coins = cents / 10;
+  return '🪙 ' + coins.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' coins';
+}
 function hashPassword(password, salt) {
   return crypto.scryptSync(password, salt, 64).toString('hex');
 }
@@ -1566,51 +1580,29 @@ function treeView(tree, at, user) {
     msLeft: expired ? 0 : Math.max(0, (tree.expiresAt || at) - at),
   };
 }
-// Split commission into the vault: splitPct% to the payout pool (funds
-// player payouts), the rest to protected owner profit.
-function splitToVault(cents, countTotal = true) {
-  const poolShare = Math.round(cents * db.vault.splitPct / 100);
-  db.vault.payoutPoolCents += poolShare;
-  db.vault.profitCents += cents - poolShare;
-  if (countTotal) db.vault.totalCommissionCents += cents;
-  return poolShare;
-}
-// Records owner commission on a non-owner money event (tree purchase, cash-out,
-// sell-back). Commission flows straight into the vault split — no pending/Grab.
-// Returns the commission in cents (0 for the owner / zero amounts).
+// 🪙 No owner commission: the game runs player-to-player. Money players
+// spend (tree buys, roulette spins) and fees (trade fee, sell-back spread)
+// recycle into the payout fund, which pays sell-backs. The legacy profit
+// bucket is frozen — no new income ever lands there.
 function recordCommission(user, type, label, amountCents) {
-  if (user.isOwner || amountCents <= 0) return 0;
-  const commissionCents = Math.round(amountCents * db.commission.ratePercent / 100);
-  if (commissionCents > 0) {
-    splitToVault(commissionCents);
-    db.commission.ledger.push({
-      username: user.username, type, tree: label,
-      amountCents, commissionCents, at: now(),
-    });
-  }
-  return commissionCents;
+  // Ledger event only (owner visibility); no cut is taken.
+  if (amountCents > 0) db.commission.ledger.push({
+    username: user.username, type, tree: label,
+    amountCents, commissionCents: 0, at: now(),
+  });
+  return 0;
 }
-// Economy v2 pool funding: a share of every non-owner purchase/spin spend
-// flows into the payout pool, so payouts are funded by player revenue —
-// not just commission. Owner profit is never touched; players never see
-// this (owner ledger only). Per $1,000 spent at defaults: pool +$400 here
-// + $50 commission share = $450, owner profit +$50 (+ cash-out/sell fees).
 function fundPoolFromRevenue(user, label, spendCents) {
-  if (user.isOwner || spendCents <= 0) return 0;
-  const pct = (db.settings && typeof db.settings.revenueToPoolPct === 'number')
-    ? db.settings.revenueToPoolPct : 40;
-  const amountCents = Math.round(spendCents * pct / 100);
-  if (amountCents > 0) {
-    db.vault.payoutPoolCents += amountCents;
-    db.commission.ledger.push({
-      username: user.username, type: 'pool-funding',
-      tree: `Pool funding: ${label} (${pct}% of spend)`,
-      amountCents, commissionCents: 0, at: now(),
-    });
-  }
-  return amountCents;
+  if (spendCents <= 0) return 0;
+  db.vault.payoutPoolCents += spendCents;
+  db.commission.ledger.push({
+    username: user.username, type: 'pool-funding',
+    tree: `Payout fund: ${label}`,
+    amountCents: spendCents, commissionCents: 0, at: now(),
+  });
+  return spendCents;
 }
-const PAYOUT_PAUSED_MSG = '💸 Payouts are temporarily paused — the payout pool is refilling. Try again later.';
+const PAYOUT_PAUSED_MSG = '💸 Sell-backs are paused for a bit while the payout fund refills. Try again later.';
 // Pay a player out of the payout pool. Caller checks pool >= net first.
 function payFromPool(user, label, netCents) {
   db.vault.payoutPoolCents -= netCents;
@@ -1637,7 +1629,7 @@ function cashoutUsedCents(user, at) {
 // coins; if they can't cover it the accept is blocked (offer stays
 // pending). Fee goes to the owner's protected profit bucket (never the
 // pool). Owner's own trades pay no fee.
-const TRADE_FEE_PCT = 5;
+function tradeFeePct() { return (db.settings && typeof db.settings.tradeFeePct === 'number') ? db.settings.tradeFeePct : 5; }
 const TRADE_EXPIRY_MS = Number(process.env.TRADE_EXPIRY_MS) > 0
   ? Number(process.env.TRADE_EXPIRY_MS) : 48 * HOUR; // test hook, never set in prod
 const TRADE_MIN_ACCOUNT_AGE_MS = 24 * HOUR;
@@ -1653,7 +1645,7 @@ function tradeAgeOk(user) {
 }
 function sideValueCents(side, treeSnapshots) {
   // Tree value = LIVE market price (snapshots carry the species id).
-  return side.cents + side.coins * 10
+  return side.cents + (side.coins || 0) * 10
     + (treeSnapshots || []).reduce((a, t) =>
         a + (t.species && speciesById[t.species] ? marketPriceCents(t.species) : (t.priceCents || 0)), 0);
 }
@@ -1665,7 +1657,7 @@ function tradeValueCents(trade) {
 }
 function tradeFeeCents(trade, fromUser, toUser) {
   if (fromUser.isOwner || toUser.isOwner) return 0;
-  return Math.round(tradeValueCents(trade) * TRADE_FEE_PCT / 100);
+  return Math.round(tradeValueCents(trade) * tradeFeePct() / 100);
 }
 function treeSnapshot(tree, ownerUser, at) {
   const sp = speciesById[tree.species];
@@ -1684,8 +1676,7 @@ function treeSnapshot(tree, ownerUser, at) {
 function refundEscrow(trade) {
   const sender = db.users[trade.fromKey];
   if (sender) {
-    sender.balanceCents += trade.offer.cents;
-    sender.coins += trade.offer.coins;
+    sender.balanceCents += trade.offer.cents + (trade.offer.coins || 0) * 10;
     for (const t of sender.trees)
       if (t.lockedTradeId === trade.id) delete t.lockedTradeId;
   }
@@ -1744,7 +1735,7 @@ function tradesState(viewer, viewerKey) {
   const history = mine.filter(t => t.status !== 'pending')
     .sort((a, b) => (b.resolvedAt || 0) - (a.resolvedAt || 0)).slice(0, 20);
   return {
-    feePct: TRADE_FEE_PCT,
+    feePct: tradeFeePct(),
     canTrade: tradeAgeOk(viewer),
     unlockAt: tradeAgeOk(viewer) ? null : (viewer.joinedAt || at) + TRADE_MIN_ACCOUNT_AGE_MS,
     incomingCount: pending.filter(t => t.toKey === viewerKey).length,
@@ -1777,7 +1768,7 @@ function parseTradeSide(raw) {
   if (!Array.isArray(treeIds) || treeIds.length > 50
       || !treeIds.every(id => Number.isInteger(id))) return null;
   if (new Set(treeIds).size !== treeIds.length) return null;
-  return { cents, coins, treeIds };
+  return { cents: cents + coins * 10, coins: 0, treeIds }; // coins-only: one amount
 }
 function sideIsEmpty(side) {
   return side.cents === 0 && side.coins === 0 && side.treeIds.length === 0;
@@ -1849,7 +1840,7 @@ function fillBuyLimit(order, user) {
   fundPoolFromRevenue(user, `${sp.name} (limit order)`, totalCents);
   db.commission.ledger.push({
     username: user.username, type: 'limit-order',
-    tree: `📋 Buy limit filled: ${order.qty}× ${sp.name} @ $${(priceCents / 100).toFixed(2)} (limit $${(order.limitCents / 100).toFixed(2)})`,
+    tree: `📋 Buy limit filled: ${order.qty}× ${sp.name} @ ${coinLabel(priceCents)} (limit ${coinLabel(order.limitCents)})`,
     amountCents: totalCents, commissionCents: 0, at: now(),
   });
   if (!user.isOwner)
@@ -1867,9 +1858,8 @@ function fillSellLimit(order, user) {
   const sp = speciesById[order.species];
   const priceCents = marketPriceCents(order.species);
   const refundCents = Math.floor(priceCents / 2); // sell-back: half market
-  const feeCents = user.isOwner ? 0
-    : Math.round(refundCents * db.commission.ratePercent / 100);
-  const netCents = refundCents - feeCents;
+  const feeCents = 0; // no fee: sell-back pays half market from the payout fund
+  const netCents = refundCents;
   const idx = user.trees.findIndex(t => t.id === order.treeId
     && t.lockedLimitOrderId === order.id);
   if (idx < 0) { cancelLimitOrder(order, 'cancelled'); return true; }
@@ -1879,9 +1869,10 @@ function fillSellLimit(order, user) {
     recordCommission(user, 'sellback', `${sp.name} (limit order)`, refundCents);
   }
   user.balanceCents += netCents;
+  user.stats = statsOf(user); user.stats.sellbacks += 1;
   db.commission.ledger.push({
     username: user.username, type: 'limit-order',
-    tree: `📋 Sell limit filled: ${sp.name} @ market $${(priceCents / 100).toFixed(2)} (limit $${(order.limitCents / 100).toFixed(2)}) — sell-back $${(netCents / 100).toFixed(2)}`,
+    tree: `📋 Sell limit filled: ${sp.name} @ market ${coinLabel(priceCents)} (limit ${coinLabel(order.limitCents)}) — sell-back ${coinLabel(netCents)}`,
     amountCents: netCents, commissionCents: 0, at: now(),
   });
   if (!user.isOwner)
@@ -1920,8 +1911,7 @@ function processLimitOrders() {
     }
     if (order.side === 'sell' && !user.isOwner) {
       const refundCents = Math.floor(marketPriceCents(order.species) / 2);
-      const netCents = refundCents
-        - Math.round(refundCents * db.commission.ratePercent / 100);
+      const netCents = refundCents;
       if (db.vault.payoutPoolCents < netCents) {
         if (!order.note) {
           order.note = '💸 Target hit, but the payout pool is refilling — order stays open.';
@@ -1990,9 +1980,9 @@ function publicState(sess) {
     })),
     market: marketState(),
     marketHours: marketHoursState(), // 🕐 open/closed + next change (PT)
-    commissionRatePercent: db.commission.ratePercent,
     treeLifespanDays: db.settings.treeLifespanDays,
-    dailyCashoutCapCents: db.settings.dailyCashoutCapCents,
+    tradeFeePct: tradeFeePct(),
+    marketPaused: !!db.settings.marketPaused,
     christmasEventAt: CHRISTMAS_EVENT_AT,
     serverNow: at,
     me: null,
@@ -2003,19 +1993,13 @@ function publicState(sess) {
     username: u.username,
     isOwner: !!u.isOwner,
     balanceCents: u.balanceCents,
-    coins: u.coins,
+    coins: u.balanceCents / 10,
     joinedAt: u.joinedAt,
     trees: u.trees.map(t => treeView(t, at, u)),
     promo: promoState(u),
     instagramDaily: igDailyState(u),
     wheels: wheelsState(),
     boosterUntil: (u.booster && u.booster.until > at) ? u.booster.until : null,
-    // Daily cash-out cap status (owner exempt). No vault data for players.
-    dailyCashout: u.isOwner ? null : {
-      capCents: db.settings.dailyCashoutCapCents,
-      usedCents: cashoutUsedCents(u, at),
-      remainingCents: Math.max(0, db.settings.dailyCashoutCapCents - cashoutUsedCents(u, at)),
-    },
     avatar: avatarOf(u),
     avatarOptions: { icons: AVATAR_ICONS, rings: AVATAR_RINGS },
     azRoulette: azState(u), // null for everyone except Beerbandit69 + owner
@@ -2047,7 +2031,7 @@ function publicState(sess) {
         .sort((a, b) => a.joinedAt - b.joinedAt)
         .map(p => ({
           username: p.username, isOwner: !!p.isOwner, avatar: avatarOf(p),
-          balanceCents: p.balanceCents, coins: p.coins,
+          balanceCents: p.balanceCents, coins: p.balanceCents / 10,
           treeCount: p.trees.length, joinedAt: p.joinedAt,
         })),
       byPlayer: Object.values(byPlayer).sort((a, b) => b.commissionCents - a.commissionCents),
@@ -2058,14 +2042,16 @@ function publicState(sess) {
         splitPct: db.vault.splitPct,
         totalPaidOutCents: db.vault.totalPaidOutCents,
         totalCommissionCents: db.vault.totalCommissionCents,
-        dailyCashoutCapCents: db.settings.dailyCashoutCapCents,
+        tradeFeePct: tradeFeePct(),
+    marketPaused: !!db.settings.marketPaused,
         treeLifespanDays: db.settings.treeLifespanDays,
-        revenueToPoolPct: db.settings.revenueToPoolPct,
         ownerBalanceCents: u.balanceCents,
         seedFundingCents: db.vault.seedFundingCents || 0,
         seedAppliedAt: (db.grants && db.grants[OWNER_SEED_KEY]) || null,
         recentPayouts: db.commission.ledger.filter(e => e.type === 'payout').slice(-20).reverse(),
       },
+      species: ALL_SPECIES.map(sp => ({ id: sp.id, name: sp.name, emoji: sp.emoji, coinsPerHour: sp.coinsPerHour })),
+      settings: { treeLifespanDays: db.settings.treeLifespanDays, tradeFeePct: tradeFeePct(), marketPaused: !!db.settings.marketPaused },
       messages: (Array.isArray(db.messages) ? db.messages : []).slice(-200).reverse(),
       unreadMessages: (Array.isArray(db.messages) ? db.messages : []).filter(m => !m.read).length,
     };
@@ -2197,7 +2183,7 @@ const routes = {
       balanceCents: 100000, coins: 0, trees: [], cashoutLog: [],
       avatar: { ...DEFAULT_AVATAR },
       streak: { count: 0, best: 0, lastClaimDate: null },
-      stats: { coinsCollected: 0, spins: 0, cashouts: 0, goldenMango: 0 },
+      stats: { coinsCollected: 0, spins: 0, cashouts: 0, sellbacks: 0, goldenMango: 0 },
       questsClaimed: {},
       joinedAt: now(), isOwner: wantsOwner,
     };
@@ -2236,7 +2222,7 @@ const routes = {
     const u = sess.user;
     applyMarketReversion();
     const priceCents = marketPriceCents(sp.id); // 📈 live market price
-    if (u.balanceCents < priceCents) return sendJson(res, 400, { error: 'Not enough money for that tree.' });
+    if (u.balanceCents < priceCents) return sendJson(res, 400, { error: 'Not enough coins for that tree.' });
     u.balanceCents -= priceCents;
     u.trees.push(newTree(sp.id));
     if (sp.id === 'golden-mango') { u.stats = statsOf(u); u.stats.goldenMango += 1; }
@@ -2268,7 +2254,7 @@ const routes = {
         }
       }
     }
-    sess.user.coins += gained;
+    addCoins(sess.user, gained);
     if (gained > 0) { sess.user.stats = statsOf(sess.user); sess.user.stats.coinsCollected += gained; }
     await save();
     const state = publicState(sess);
@@ -2277,47 +2263,8 @@ const routes = {
   },
 
   'POST /api/cashout': async (req, res) => {
-    const sess = sessionUser(req);
-    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
-    const u = sess.user;
-    let dollars = Math.floor(u.coins / 10);
-    if (dollars <= 0) {
-      const state = publicState(sess);
-      state.cashedOutCents = 0; state.cashOutGrossCents = 0; state.cashOutCommissionCents = 0;
-      return sendJson(res, 200, state);
-    }
-    const feeFor = gross => u.isOwner ? 0 : Math.round(gross * db.commission.ratePercent / 100);
-    if (!u.isOwner) {
-      // Daily cap: cash out only up to the remaining cap (partial), so a
-      // player with lots of coins is never permanently blocked.
-      const remaining = db.settings.dailyCashoutCapCents - cashoutUsedCents(u, now());
-      if (remaining <= 0)
-        return sendJson(res, 400, { error: `💵 Daily cash-out limit reached ($${(db.settings.dailyCashoutCapCents/100).toFixed(0)}/day). Try again tomorrow.` });
-      while (dollars > 0 && dollars * 100 - feeFor(dollars * 100) > remaining) dollars--;
-      if (dollars <= 0)
-        return sendJson(res, 400, { error: `💵 Only $${(remaining/100).toFixed(2)} of today's cash-out limit left — try again tomorrow.` });
-    }
-    const grossCents = dollars * 100;
-    const commissionCents = feeFor(grossCents);
-    const netCents = grossCents - commissionCents;
-    if (!u.isOwner && db.vault.payoutPoolCents < netCents)
-      return sendJson(res, 400, { error: PAYOUT_PAUSED_MSG }); // coins unchanged
-    u.coins -= dollars * 10;
-    if (!u.isOwner) {
-      payFromPool(u, 'Coins cash-out payout', netCents);
-      recordCommission(u, 'cashout', 'Coins cash-out', grossCents); // fee splits into vault
-      if (!Array.isArray(u.cashoutLog)) u.cashoutLog = [];
-      u.cashoutLog.push({ at: now(), netCents });
-      u.cashoutLog = u.cashoutLog.filter(e => e.at > now() - 2 * DAY);
-    }
-    u.balanceCents += netCents;
-    u.stats = statsOf(u); u.stats.cashouts += 1;
-    await save();
-    const state = publicState(sess);
-    state.cashedOutCents = netCents;
-    state.cashOutGrossCents = grossCents;
-    state.cashOutCommissionCents = commissionCents;
-    sendJson(res, 200, state);
+    // 🪙 Coins-only: cash-out no longer exists — coins are the balance.
+    return sendJson(res, 410, { error: '🪙 Coins are your balance now — no cash-out needed!' });
   },
 
   'POST /api/sell': async (req, res) => {
@@ -2332,9 +2279,9 @@ const routes = {
     if (rejectIfMarketClosed(res)) return; // 🌙 no sell-backs while closed
     const sp = speciesById[tree.species];
     applyMarketReversion();
-    const refundCents = Math.floor(marketPriceCents(tree.species) / 2); // half live market
-    const commissionCents = u.isOwner ? 0 : Math.round(refundCents * db.commission.ratePercent / 100);
-    const netCents = refundCents - commissionCents;
+    const refundCents = Math.floor(marketPriceCents(tree.species) / 2); // half live market, no fee
+    const commissionCents = 0;
+    const netCents = refundCents;
     // Sell-back money leaves the game, so it pays from the payout pool too.
     if (!u.isOwner && db.vault.payoutPoolCents < netCents)
       return sendJson(res, 400, { error: PAYOUT_PAUSED_MSG }); // tree kept
@@ -2344,6 +2291,7 @@ const routes = {
       recordCommission(u, 'sellback', sp.name, refundCents);
     }
     u.balanceCents += netCents;
+    u.stats = statsOf(u); u.stats.sellbacks += 1;
     if (!u.isOwner) moveMarket(tree.species, -marketImpactPct(tree.species, marketPriceCents(tree.species)), 'sell', 1, refundCents, u.username);
     await save();
     const state = publicState(sess);
@@ -2427,7 +2375,7 @@ const routes = {
       }
       message = '⏩ 5-minute skip applied! All your trees just grew 5 minutes of fruit 🌱';
     } else {
-      u.coins += IG_DAILY.fallbackCoins;
+      addCoins(u, IG_DAILY.fallbackCoins);
       message = `🪙 You got ${IG_DAILY.fallbackCoins} free coins! Plant a tree to start growing 🌱`;
     }
     u.instagramDaily.lastClaimAt = now();
@@ -2446,24 +2394,17 @@ const routes = {
     if (!wheel) return sendJson(res, 400, { error: 'Unknown roulette.' });
     const u = sess.user;
     if (u.balanceCents < wheel.spinCostCents)
-      return sendJson(res, 400, { error: `You need $${wheel.spinCostCents / 100} to spin the ${wheel.name}.` });
+      return sendJson(res, 400, { error: `You need ${coinLabel(wheel.spinCostCents)} to spin the ${wheel.name}.` });
     u.balanceCents -= wheel.spinCostCents;
     u.stats = statsOf(u); u.stats.spins += 1;
     const prize = pickWheelPrize(wheel);
     const message = applyWheelPrize(u, prize);
-    fundPoolFromRevenue(u, wheel.name, wheel.spinCostCents);
-    // House margin -> owner commission (dashboard only). Owner pays none.
-    if (!u.isOwner) {
-      const commissionCents = Math.max(0, wheel.spinCostCents - prizeValueCents(prize));
-      if (commissionCents > 0) {
-        splitToVault(commissionCents);
-        db.commission.ledger.push({
-          username: u.username, type: 'roulette',
-          tree: `${wheel.name}: ${prize.label}`,
-          amountCents: wheel.spinCostCents, commissionCents, at: now(),
-        });
-      }
-    }
+    fundPoolFromRevenue(u, wheel.name, wheel.spinCostCents); // spin cost recycles to payout fund
+    db.commission.ledger.push({
+      username: u.username, type: 'roulette',
+      tree: `${wheel.name}: ${prize.label}`,
+      amountCents: wheel.spinCostCents, commissionCents: 0, at: now(),
+    });
     await save();
     const state = publicState(sess);
     state.wheelPrize = { tier: wheel.id, id: prize.id, label: prize.label, emoji: prize.emoji, message };
@@ -2576,7 +2517,7 @@ const routes = {
       return sendJson(res, 400, { error: '🔫 You already opened your Knife & Agents case!' });
     const cost = CS2_PAID_ROULETTE.spinCostCents;
     if (u.balanceCents < cost)
-      return sendJson(res, 400, { error: `You need $${cost / 100} to open this case.` });
+      return sendJson(res, 400, { error: `You need ${coinLabel(cost)} to open this case.` });
     u.balanceCents -= cost;
     u.stats = statsOf(u); u.stats.spins += 1;
     const prize = pickCs2PaidPrize();
@@ -2585,17 +2526,11 @@ const routes = {
       spunAt: now(), prizeId: prize.id, label: prize.label,
       emoji: prize.emoji, message,
     };
-    fundPoolFromRevenue(u, CS2_PAID_ROULETTE.name, cost);
-    // House margin -> owner commission (dashboard only). Owner pays none.
-    let commissionCents = 0;
-    if (!u.isOwner) {
-      commissionCents = Math.max(0, cost - prizeValueCents(prize));
-      if (commissionCents > 0) splitToVault(commissionCents);
-    }
+    fundPoolFromRevenue(u, CS2_PAID_ROULETTE.name, cost); // cost recycles to payout fund
     db.commission.ledger.push({
       username: u.username, type: 'cs2-paid-roulette',
       tree: `CS2 Knife & Agents: ${prize.label}`,
-      amountCents: cost, commissionCents, at: now(),
+      amountCents: cost, commissionCents: 0, at: now(),
     });
     await save();
     const state = publicState(sess);
@@ -2660,7 +2595,7 @@ const routes = {
     const reward = STREAK_REWARDS[(count - 1) % 7];
     let message;
     if (reward.kind === 'coins') {
-      u.coins += reward.coins;
+      addCoins(u, reward.coins);
       message = `🔥 Day ${reward.day} streak reward: ${reward.coins.toLocaleString()} free coins! 🪙`;
     } else if (reward.kind === 'skip15') {
       const liveTrees = u.trees.filter(t => !treeLocked(t) && !treeExpired(t, now()) && !treeFrozen(t, now()));
@@ -2671,7 +2606,7 @@ const routes = {
         }
         message = '🔥 Day 3 streak reward: 15-minute skip! All your trees just grew 15 minutes of fruit ⏩';
       } else {
-        u.coins += 150;
+        addCoins(u, 150);
         message = '🔥 Day 3 streak reward: 150 free coins! 🪙';
       }
     } else if (reward.kind === 'booster') {
@@ -2708,7 +2643,7 @@ const routes = {
     if (questProgress(u, quest.metric) < quest.target)
       return sendJson(res, 400, { error: 'Quest not complete yet — keep going! 🌱' });
     u.questsClaimed[quest.id] = now();
-    u.coins += quest.rewardCoins;
+    addCoins(u, quest.rewardCoins);
     await save();
     const state = publicState(sess);
     state.questReward = { id: quest.id, label: quest.label, rewardCoins: quest.rewardCoins };
@@ -2741,8 +2676,7 @@ const routes = {
     const pendingOut = db.trades.filter(t => t.status === 'pending' && t.fromKey === sess.key).length;
     if (pendingOut >= TRADE_MAX_PENDING_OUT)
       return sendJson(res, 400, { error: `You already have ${TRADE_MAX_PENDING_OUT} pending offers — cancel one first.` });
-    if (u.balanceCents < offer.cents) return sendJson(res, 400, { error: 'You don\'t have that much money to offer.' });
-    if (u.coins < offer.coins) return sendJson(res, 400, { error: 'You don\'t have that many coins to offer.' });
+    if (u.balanceCents < offer.cents) return sendJson(res, 400, { error: 'You don\'t have that many coins to offer.' });
     const at = now();
     const offerTrees = [];
     for (const id of offer.treeIds) {
@@ -2772,7 +2706,6 @@ const routes = {
       createdAt: at, expiresAt: at + TRADE_EXPIRY_MS, resolvedAt: null, feeCents: 0,
     };
     u.balanceCents -= offer.cents;
-    u.coins -= offer.coins;
     for (const tree of offerTrees) tree.lockedTradeId = trade.id;
     db.trades.push(trade);
     await save();
@@ -2818,8 +2751,7 @@ const routes = {
     // Validate the requested side still holds; if not, fail + refund escrow.
     const requestTrees = [];
     let invalid = null;
-    if (u.balanceCents < trade.request.cents) invalid = 'you no longer have enough money for this trade';
-    else if (u.coins < trade.request.coins) invalid = 'you no longer have enough coins for this trade';
+    if (u.balanceCents < trade.request.cents + (trade.request.coins || 0) * 10) invalid = 'you no longer have enough coins for this trade';
     else {
       for (const treeId of trade.request.treeIds) {
         const tree = u.trees.find(t => t.id === treeId);
@@ -2843,31 +2775,22 @@ const routes = {
       state.tradeMessage = `❌ Trade failed — ${invalid}. Nothing was exchanged and ${sender.username}'s side was returned.`;
       return sendJson(res, 200, state);
     }
-    // Fee: receiver pays, from incoming $ → incoming coins → balance → coins.
+    // Fee: receiver pays in coins, from incoming coins first, then balance.
+    // The fee recycles into the payout fund (no owner commission).
     const feeCents = tradeFeeCents(trade, sender, u);
-    let feeLeft = feeCents;
-    const feeFromOfferCents = Math.min(feeLeft, trade.offer.cents); feeLeft -= feeFromOfferCents;
-    const feeCoinsNeeded = Math.ceil(feeLeft / 10);
-    const feeFromOfferCoins = Math.min(feeCoinsNeeded, trade.offer.coins);
-    feeLeft -= feeFromOfferCoins * 10;
-    // Receiver's own funds, after paying the requested side:
-    const ownCentsAfter = u.balanceCents - trade.request.cents;
-    const ownCoinsAfter = u.coins - trade.request.coins;
-    const feeFromBalance = Math.min(Math.max(feeLeft, 0), Math.max(ownCentsAfter, 0));
-    feeLeft -= feeFromBalance;
-    const feeFromOwnCoins = Math.min(Math.ceil(Math.max(feeLeft, 0) / 10), Math.max(ownCoinsAfter, 0));
-    feeLeft -= feeFromOwnCoins * 10;
-    if (feeLeft > 0)
-      return sendJson(res, 400, { error: `🤝 This trade has a ${TRADE_FEE_PCT}% fee of $${(feeCents / 100).toFixed(2)} and you can't cover it right now. Earn a bit more, or decline the offer.` });
+    const offerCentsTotal = trade.offer.cents + (trade.offer.coins || 0) * 10;
+    const requestCentsTotal = trade.request.cents + (trade.request.coins || 0) * 10;
+    const feeFromOffer = Math.min(feeCents, offerCentsTotal);
+    const feeFromBalance = feeCents - feeFromOffer;
+    if (u.balanceCents - requestCentsTotal < feeFromBalance)
+      return sendJson(res, 400, { error: `🤝 This trade has a ${tradeFeePct()}% fee of ${coinLabel(feeCents)} and you can't cover it right now. Earn a bit more, or decline the offer.` });
     // Atomic swap.
     sender.trees = sender.trees.filter(t => !trade.offer.treeIds.includes(t.id));
     u.trees = u.trees.filter(t => !trade.request.treeIds.includes(t.id));
     for (const tree of offerTrees) { delete tree.lockedTradeId; u.trees.push(tree); }
     for (const tree of requestTrees) { delete tree.lockedTradeId; sender.trees.push(tree); }
-    u.balanceCents += (trade.offer.cents - feeFromOfferCents) - trade.request.cents - feeFromBalance;
-    u.coins += (trade.offer.coins - feeFromOfferCoins) - trade.request.coins - feeFromOwnCoins;
-    sender.balanceCents += trade.request.cents;
-    sender.coins += trade.request.coins;
+    u.balanceCents += (offerCentsTotal - feeFromOffer) - requestCentsTotal - feeFromBalance;
+    sender.balanceCents += requestCentsTotal;
     trade.feeCents = feeCents;
     trade.valueCents = tradeValueCents(trade);
     for (const t of [...trade.offerTrees, ...trade.requestTrees])
@@ -2908,17 +2831,15 @@ const routes = {
       moveSide(trade.requestTrees, offerSideV);
     }
     if (feeCents > 0) {
-      db.vault.profitCents += feeCents; // protected profit, never the pool
-      db.vault.totalCommissionCents += feeCents;
+      db.vault.payoutPoolCents += feeCents; // fee recycles to players via the payout fund
       db.commission.ledger.push({
         username: u.username, type: 'trade-fee',
-        tree: `Trade fee ${TRADE_FEE_PCT}%: ${sender.username} ⇄ ${u.username}`,
+        tree: `Trade fee ${tradeFeePct()}%: ${sender.username} ⇄ ${u.username}`,
         amountCents: tradeValueCents(trade), commissionCents: feeCents, at: now(),
       });
     }
     const summarize = (side, trees) => [
-      side.cents ? `$${(side.cents / 100).toFixed(2)}` : null,
-      side.coins ? `${side.coins.toLocaleString()} coins` : null,
+      (side.cents + (side.coins || 0) * 10) ? coinLabel(side.cents + (side.coins || 0) * 10) : null,
       ...trees.map(t => `${t.emoji} ${t.name}`),
     ].filter(Boolean).join(' + ') || 'nothing (gift)';
     db.commission.ledger.push({
@@ -2934,7 +2855,7 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.tradeMessage = `🤝 Trade complete with ${sender.username}!` +
-      (feeCents > 0 ? ` (${TRADE_FEE_PCT}% fee $${(feeCents / 100).toFixed(2)})` : '');
+      (feeCents > 0 ? ` (${tradeFeePct()}% fee ${coinLabel(feeCents)})` : '');
     sendJson(res, 200, state);
   },
 
@@ -2996,7 +2917,7 @@ const routes = {
     const limitCents = body.limitCents;
     if (!['buy', 'sell'].includes(side)
         || !Number.isInteger(limitCents) || limitCents <= 0 || limitCents > 100000000)
-      return sendJson(res, 400, { error: 'Check the limit price — a whole amount above $0.' });
+      return sendJson(res, 400, { error: 'Check the limit price — a whole amount of coins above 0.' });
     const at = now();
     let order;
     if (side === 'buy') {
@@ -3011,7 +2932,7 @@ const routes = {
         return sendJson(res, 400, { error: `Quantity must be 1–${LIMIT_MAX_QTY}.` });
       const escrowCents = limitCents * qty;
       if (u.balanceCents < escrowCents)
-        return sendJson(res, 400, { error: `Not enough money — escrow needs $${(escrowCents / 100).toFixed(2)} (limit × qty).` });
+        return sendJson(res, 400, { error: `Not enough coins — needs ${coinLabel(escrowCents)} held (limit × qty).` });
       u.balanceCents -= escrowCents;
       order = {
         id: db.nextLimitOrderId++, userKey: sess.key, username: u.username,
@@ -3042,11 +2963,11 @@ const routes = {
     const sp = speciesById[order.species];
     state.limitOrderMessage = order.status === 'filled'
       ? (side === 'buy'
-          ? `📋 Buy limit filled instantly: ${order.qty}× ${sp.emoji} ${sp.name} @ ${'$'}${(order.fillPriceCents / 100).toFixed(2)}!`
-          : `📋 Sell limit filled instantly: ${sp.emoji} ${sp.name} sold back for ${'$'}${(order.payoutCents / 100).toFixed(2)}!`)
+          ? `📋 Buy limit filled instantly: ${order.qty}× ${sp.emoji} ${sp.name} @ ${coinLabel(order.fillPriceCents)}!`
+          : `📋 Sell limit filled instantly: ${sp.emoji} ${sp.name} sold back for ${coinLabel(order.payoutCents)}!`)
       : (side === 'buy'
-          ? `📋 Buy limit open: ${order.qty}× ${sp.emoji} ${sp.name} at ≤ ${'$'}${(limitCents / 100).toFixed(2)} — escrow held, fills automatically. Close anytime for a full refund.`
-          : `📋 Sell limit open: ${sp.emoji} ${sp.name} sells back automatically when market ≥ ${'$'}${(limitCents / 100).toFixed(2)} (pays half market − fee). Close anytime to unlock.`);
+          ? `📋 Buy limit open: ${order.qty}× ${sp.emoji} ${sp.name} at ≤ ${coinLabel(limitCents)} — coins held safely, fills automatically. Close anytime for a full refund.`
+          : `📋 Sell limit open: ${sp.emoji} ${sp.name} sells back automatically when market ≥ ${coinLabel(limitCents)} (pays half market). Close anytime to unlock.`);
     sendJson(res, 200, state);
   },
 
@@ -3065,7 +2986,7 @@ const routes = {
     cancelLimitOrder(order, 'cancelled'); // close: escrow refund / tree unlock
     await save();
     const state = publicState(sess);
-    state.limitOrderMessage = '📋 Order closed — escrow refunded / tree unlocked.';
+    state.limitOrderMessage = '📋 Order closed — coins refunded / tree unlocked.';
     sendJson(res, 200, state);
   },
 
@@ -3130,15 +3051,11 @@ const routes = {
     if (direction === 'balance-to-pool' && (amountCents === undefined || amountCents === null))
       amountCents = Math.max(0, Math.floor(sess.user.balanceCents || 0));
     if (!Number.isInteger(amountCents) || amountCents <= 0)
-      return sendJson(res, 400, { error: 'Enter an amount above $0.' });
+      return sendJson(res, 400, { error: 'Enter an amount of coins above 0.' });
     let ledgerType = 'vault-move';
     let ledgerLabel;
     if (direction === 'pool-to-profit') {
-      if (db.vault.payoutPoolCents < amountCents)
-        return sendJson(res, 400, { error: 'Not enough in the payout pool.' });
-      db.vault.payoutPoolCents -= amountCents;
-      db.vault.profitCents += amountCents;
-      ledgerLabel = 'Payout pool → My profit';
+      return sendJson(res, 400, { error: 'The payout fund belongs to players now — it only pays sell-backs.' });
     } else if (direction === 'profit-to-pool') {
       if (db.vault.profitCents < amountCents)
         return sendJson(res, 400, { error: 'Not enough in your profit.' });
@@ -3173,21 +3090,12 @@ const routes = {
     const sess = sessionUser(req);
     if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
     const body = await readBody(req);
-    if (body.splitPct !== undefined) {
-      if (typeof body.splitPct !== 'number' || body.splitPct < 0 || body.splitPct > 100)
-        return sendJson(res, 400, { error: 'Split must be between 0 and 100%.' });
-      db.vault.splitPct = body.splitPct;
+    if (body.tradeFeePct !== undefined) {
+      if (typeof body.tradeFeePct !== 'number' || body.tradeFeePct < 0 || body.tradeFeePct > 50)
+        return sendJson(res, 400, { error: 'Trade fee must be between 0 and 50%.' });
+      db.settings.tradeFeePct = body.tradeFeePct;
     }
-    if (body.dailyCashoutCapCents !== undefined) {
-      if (!Number.isInteger(body.dailyCashoutCapCents) || body.dailyCashoutCapCents < 0 || body.dailyCashoutCapCents > 10000000)
-        return sendJson(res, 400, { error: 'Daily cap must be between $0 and $100,000.' });
-      db.settings.dailyCashoutCapCents = body.dailyCashoutCapCents;
-    }
-    if (body.revenueToPoolPct !== undefined) {
-      if (typeof body.revenueToPoolPct !== 'number' || body.revenueToPoolPct < 0 || body.revenueToPoolPct > 100)
-        return sendJson(res, 400, { error: 'Revenue to pool must be between 0 and 100%.' });
-      db.settings.revenueToPoolPct = body.revenueToPoolPct;
-    }
+    if (body.marketPaused !== undefined) db.settings.marketPaused = !!body.marketPaused;
     if (body.treeLifespanDays !== undefined) {
       if (typeof body.treeLifespanDays !== 'number' || body.treeLifespanDays <= 0 || body.treeLifespanDays > 365)
         return sendJson(res, 400, { error: 'Tree lifespan must be between 0 and 365 days.' });
@@ -3197,13 +3105,72 @@ const routes = {
     sendJson(res, 200, publicState(sess));
   },
 
-  'POST /api/owner/rate': async (req, res) => {
+  'POST /api/owner/rate': async (req, res) =>
+    sendJson(res, 410, { error: 'No commission anymore — the game runs player-to-player.' }),
+
+  // 👑 Owner tools: give coins / spawn trees (self or any player), top up
+  // the payout fund, reset market prices. Owner never needs to buy trees.
+  'POST /api/owner/grant': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
-    const { ratePercent } = await readBody(req);
-    if (typeof ratePercent !== 'number' || ratePercent < 0 || ratePercent > 50)
-      return sendJson(res, 400, { error: 'Rate must be between 0 and 50%.' });
-    db.commission.ratePercent = ratePercent;
+    const body = await readBody(req);
+    const target = body.username
+      ? Object.values(db.users).find(u => usernameMatches(u.username, body.username))
+      : sess.user;
+    if (!target) return sendJson(res, 404, { error: 'Player not found.' });
+    const coins = Number(body.coins) || 0;
+    if (!Number.isFinite(coins) || coins < 0 || coins > 100000000)
+      return sendJson(res, 400, { error: 'Enter a coin amount.' });
+    let tree = null;
+    if (body.species) {
+      if (!speciesById[body.species]) return sendJson(res, 400, { error: 'Unknown tree.' });
+      tree = newTree(body.species);
+      target.trees.push(tree);
+      if (body.species === 'golden-mango') { target.stats = statsOf(target); target.stats.goldenMango += 1; }
+    }
+    if (coins > 0) addCoins(target, coins);
+    if (!tree && coins <= 0) return sendJson(res, 400, { error: 'Pick coins and/or a tree to give.' });
+    db.commission.ledger.push({
+      username: target.username, type: 'grant',
+      tree: `Owner gave ${[coins > 0 ? coinLabel(coins * 10) : null, tree ? speciesById[tree.species].emoji + ' ' + speciesById[tree.species].name : null].filter(Boolean).join(' + ')}`,
+      amountCents: Math.round(coins * 10), commissionCents: 0, at: now(),
+    });
+    await save();
+    const state = publicState(sess);
+    state.ownerGrantMessage = `✅ Gave ${target.username} ${[coins > 0 ? coinLabel(coins * 10) : null, tree ? speciesById[tree.species].name : null].filter(Boolean).join(' + ')}`;
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/owner/pool/topup': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
+    const { coins } = await readBody(req);
+    if (!Number.isFinite(coins) || coins <= 0 || coins > 100000000)
+      return sendJson(res, 400, { error: 'Enter a coin amount above 0.' });
+    db.vault.payoutPoolCents += Math.round(coins * 10);
+    db.vault.seedFundingCents = (db.vault.seedFundingCents || 0) + Math.round(coins * 10);
+    db.commission.ledger.push({
+      username: sess.user.username, type: 'seed-funding',
+      tree: `Owner topped up payout fund ${coinLabel(coins * 10)}`,
+      amountCents: Math.round(coins * 10), commissionCents: 0, at: now(),
+    });
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
+  'POST /api/owner/market/reset': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
+    ensureMarket();
+    for (const sp of ALL_SPECIES) {
+      const m = db.market.species[sp.id];
+      m.priceCents = sp.priceCents;
+      pushMarketHistory(m, { kind: 'reset' });
+    }
+    db.commission.ledger.push({
+      username: sess.user.username, type: 'vault-move',
+      tree: 'Market prices reset to base', amountCents: 0, commissionCents: 0, at: now(),
+    });
     await save();
     sendJson(res, 200, publicState(sess));
   },
