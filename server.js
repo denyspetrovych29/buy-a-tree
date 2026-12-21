@@ -20,6 +20,9 @@ const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const USE_REDIS = !!(REDIS_URL && REDIS_TOKEN);
 const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
+// Keep in sync with APP_VERSION in index.html. Clients poll /api/version
+// and auto-reload (when safe) after a deploy — no manual refresh needed.
+const APP_VERSION = '2026.12.20-16';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -2204,6 +2207,15 @@ function sessionCookie(req, token) {
 }
 
 const routes = {
+  // Lightweight update check: no auth, no state, never cached.
+  'GET /api/version': (req, res) => {
+    if (!indexCache) { try { loadIndex(); } catch {} }
+    sendJson(res, 200, {
+      version: APP_VERSION,
+      build: indexCache ? indexCache.etag.replace(/"/g, '') : null,
+    });
+  },
+
   'GET /api/state': (req, res) => {
     const sess = sessionUser(req);
     // Sliding renewal: every visit extends the 30-day login.

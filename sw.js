@@ -7,7 +7,7 @@
 // deleted on activate, and skipWaiting + clients.claim take over at once.
 'use strict';
 
-const CACHE_VERSION = 'buy-a-tree-v3';
+const CACHE_VERSION = 'buy-a-tree-v4';
 const SHELL = [
   '/',
   '/manifest.webmanifest',
