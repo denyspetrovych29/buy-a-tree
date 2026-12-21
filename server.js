@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.20-17';
+const APP_VERSION = '2026.12.20-18';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
