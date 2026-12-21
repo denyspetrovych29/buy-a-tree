@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.20-22';
+const APP_VERSION = '2026.12.21-1';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -191,6 +191,16 @@ function marketHoursState(at) {
   };
 }
 function isMarketOpen(at) { return !(db.settings && db.settings.marketPaused) && marketHoursState(at).open; }
+// Next 9:00 PM PT close strictly after `at` (today's if still ahead,
+// otherwise tomorrow's). Limit orders live only until this moment.
+function nextMarketCloseAt(at) {
+  if (at === undefined) at = marketNow();
+  const p = ptParts(at);
+  const today = marketSession(p.year, p.month, p.day);
+  if (at < today.closesAt) return today.closesAt;
+  const t = ptAddDays(p.year, p.month, p.day, 1);
+  return marketSession(t.year, t.month, t.day).closesAt;
+}
 // 🎄 December season (PT): seasonal trees join the shop + limit-buy list.
 function isDecemberSeason(at) { return ptParts(at === undefined ? marketNow() : at).month === 12; }
 function shopSpecies(at) {
@@ -1479,6 +1489,15 @@ function normalizeState() {
       changed = true;
     }
   }
+  // 📋 Daily-forfeit migration (2026-12-21): orders placed under the old
+  // 7-day rule get until the next 9 PM PT close, then the new rule applies.
+  if (!db.limitDailyForfeitAt) {
+    db.limitDailyForfeitAt = now();
+    for (const order of db.limitOrders)
+      if (order && order.status === 'open')
+        order.expiresAt = nextMarketCloseAt();
+    changed = true;
+  }
   for (const user of Object.values(db.users))
     for (const tree of user.trees)
       if (tree.lockedLimitOrderId
@@ -2187,13 +2206,22 @@ function sideIsEmpty(side) {
 //    manual sell-back, just automated at your target price.
 // Orders are checked on every price-moving event (buy/sell/trade fill
 // all return through publicState) and on every state read. Max 10 open
-// per player, 24h account rule, 7-day expiry with full refund/unlock.
-// Owner orders allowed: no commission, fills never move prices.
+// per player, 24h account rule. DAILY FORFEIT (owner, 2026-12-21):
+// orders expire at the 9:00 PM PT market close the same day; an
+// unfilled BUY order's escrow goes 100% to the payout fund (no refund),
+// an unfilled SELL order just unlocks the tree. Closing manually before
+// 9 PM still refunds/unlocks. Owner orders are exempt (full refund);
+// owner fills never move prices.
 // 🔫 CS2 species can never be in a limit order (buy or sell).
 const LIMIT_MAX_OPEN = 10;
 const LIMIT_MAX_QTY = 10;
 const LIMIT_ORDER_EXPIRY_MS = Number(process.env.LIMIT_ORDER_EXPIRY_MS) > 0
-  ? Number(process.env.LIMIT_ORDER_EXPIRY_MS) : 7 * DAY; // test hook, never set in prod
+  ? Number(process.env.LIMIT_ORDER_EXPIRY_MS) : 0; // test hook, never set in prod
+function limitOrderExpiryAt() {
+  return LIMIT_ORDER_EXPIRY_MS > 0
+    ? marketNow() + LIMIT_ORDER_EXPIRY_MS
+    : nextMarketCloseAt(); // today 9:00 PM PT (placement is open-hours only)
+}
 function ensureLimitOrders() {
   if (!Array.isArray(db.limitOrders)) db.limitOrders = [];
   if (typeof db.nextLimitOrderId !== 'number' || db.nextLimitOrderId < 1) db.nextLimitOrderId = 1;
@@ -2214,11 +2242,49 @@ function cancelLimitOrder(order, status) {
 function expireLimitOrders() {
   ensureLimitOrders();
   let changed = false;
-  for (const order of db.limitOrders)
-    if (order.status === 'open' && now() >= order.expiresAt) {
-      cancelLimitOrder(order, 'expired');
-      changed = true;
+  const at = marketNow();
+  for (const order of db.limitOrders) {
+    if (order.status !== 'open' || at < order.expiresAt) continue;
+    const user = db.users[order.userKey];
+    const sp = speciesById[order.species];
+    // If the target was actually hit by the close (price is frozen
+    // overnight), fill instead of forfeiting — it did hit the price.
+    if (user && sp && !isExcludedSpecies(order.species)) {
+      const price = marketPriceCents(order.species);
+      const hit = order.side === 'buy' ? price <= order.limitCents
+        : price >= order.limitCents;
+      const sellPayable = order.side !== 'sell' || user.isOwner
+        || db.vault.payoutPoolCents >= Math.floor(price / 2);
+      if (hit && sellPayable) {
+        if (order.side === 'buy') fillBuyLimit(order, user);
+        else fillSellLimit(order, user);
+        changed = true;
+        continue;
+      }
     }
+    if (order.side === 'buy' && user && !user.isOwner && order.escrowCents > 0) {
+      // 💸 Daily forfeit: unfilled buy escrow -> payout fund, 100%.
+      const forfeitedCents = order.escrowCents;
+      db.vault.payoutPoolCents += forfeitedCents;
+      order.forfeitedCents = forfeitedCents;
+      order.escrowCents = 0;
+      order.status = 'forfeited';
+      order.resolvedAt = now();
+      order.note = `⚠️ Price didn't hit by 9:00 PM PT — ${coinLabel(forfeitedCents)} escrow went to the payout fund.`;
+      db.commission.ledger.push({
+        username: user.username, type: 'limit-order',
+        tree: `📋 Buy limit forfeited at market close: ${order.qty}× ${sp ? sp.name : order.species} — ${coinLabel(forfeitedCents)} escrow to payout fund`,
+        amountCents: forfeitedCents, commissionCents: 0, at: now(),
+      });
+    } else {
+      // Sell orders unlock the tree; owner buy orders refund in full.
+      cancelLimitOrder(order, 'expired');
+      order.note = order.side === 'sell'
+        ? '⌛ Market closed — price didn\'t hit by 9:00 PM PT, tree unlocked.'
+        : '⌛ Market closed — escrow refunded.';
+    }
+    changed = true;
+  }
   return changed;
 }
 function fillBuyLimit(order, user) {
@@ -2339,6 +2405,7 @@ function limitOrderView(order) {
     fillPriceCents: order.fillPriceCents || null,
     fillTotalCents: order.fillTotalCents || null,
     refundCents: order.refundCents || 0,
+    forfeitedCents: order.forfeitedCents || 0,
     payoutCents: order.payoutCents || null,
     feeCents: order.feeCents || 0,
     note: order.note || '',
@@ -3370,7 +3437,7 @@ const routes = {
         id: db.nextLimitOrderId++, userKey: sess.key, username: u.username,
         side, species: sp.id, qty, treeId: null, treeSnapshot: null,
         limitCents, escrowCents, status: 'open',
-        createdAt: at, expiresAt: at + LIMIT_ORDER_EXPIRY_MS, resolvedAt: null,
+        createdAt: at, expiresAt: limitOrderExpiryAt(), resolvedAt: null,
       };
     } else {
       const tree = u.trees.find(t => t.id === body.treeId);
@@ -3384,7 +3451,7 @@ const routes = {
         side, species: tree.species, qty: 1, treeId: tree.id,
         treeSnapshot: treeSnapshot(tree, u, at),
         limitCents, escrowCents: 0, status: 'open',
-        createdAt: at, expiresAt: at + LIMIT_ORDER_EXPIRY_MS, resolvedAt: null,
+        createdAt: at, expiresAt: limitOrderExpiryAt(), resolvedAt: null,
       };
       tree.lockedLimitOrderId = order.id;
     }
@@ -3398,8 +3465,8 @@ const routes = {
           ? `📋 Buy limit filled instantly: ${order.qty}× ${sp.emoji} ${sp.name} @ ${coinLabel(order.fillPriceCents)}!`
           : `📋 Sell limit filled instantly: ${sp.emoji} ${sp.name} sold back for ${coinLabel(order.payoutCents)}!`)
       : (side === 'buy'
-          ? `📋 Buy limit open: ${order.qty}× ${sp.emoji} ${sp.name} at ≤ ${coinLabel(limitCents)} — coins held safely, fills automatically. Close anytime for a full refund.`
-          : `📋 Sell limit open: ${sp.emoji} ${sp.name} sells back automatically when market ≥ ${coinLabel(limitCents)} (pays half market). Close anytime to unlock.`);
+          ? `📋 Buy limit open: ${order.qty}× ${sp.emoji} ${sp.name} at ≤ ${coinLabel(limitCents)} — ⚠️ if price doesn't hit by 9:00 PM PT today, escrow coins go to the payout fund. Close before then for a full refund.`
+          : `📋 Sell limit open: ${sp.emoji} ${sp.name} sells back automatically when market ≥ ${coinLabel(limitCents)} (pays half market). Expires at 9:00 PM PT today — tree unlocks if unfilled.`);
     sendJson(res, 200, state);
   },
 
