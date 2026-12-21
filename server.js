@@ -74,6 +74,11 @@ const SPECIAL_CATALOG = [
   { id: 'agents-tree',           name: 'Agents Tree',           emoji: '🕵️🌳', priceCents: 270000, coinsPerHour: 480 },
   { id: 'awp-tree',              name: 'AWP Tree',              emoji: '🎯🌳', priceCents: 200000, coinsPerHour: 350 },
   { id: 'ak47-tree',             name: 'AK-47 Tree',            emoji: '💥🌳', priceCents: 180000, coinsPerHour: 300 },
+  // Statkevych Special gym trees (Foul4urs only): prize-only, excluded
+  // from trading/market like the CS2 species above.
+  { id: 'gym-tree',         name: 'Gym Tree',         emoji: '💪🌳', priceCents: 180000, coinsPerHour: 320 },
+  { id: 'dumbbell-oak',          name: 'Dumbbell Oak',          emoji: '🏋️🌳', priceCents: 140000, coinsPerHour: 240 },
+  { id: 'protein-pine',          name: 'Protein Pine',          emoji: '🥤🌳', priceCents: 110000, coinsPerHour: 180 },
 ];
 for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
 // 🔫 CS2 species were made for one specific user (Artemthakilla123): they
@@ -85,7 +90,16 @@ for (const sp of SPECIAL_CATALOG) speciesById[sp.id] = sp;
 const CS2_SPECIES_IDS = new Set([
   'galil-gun-tree', 'knife-tree', 'agents-tree', 'awp-tree', 'ak47-tree',
 ]);
+// 💪 Gym species were made for one specific user (Foul4urs, Statkevych
+// Special): same exclusion as CS2 — never player-traded, no limit orders,
+// hidden from the trading market display for everyone. Orchard, roulette
+// prizes, internal price tracking and sell-back all still work.
+const GYM_SPECIES_IDS = new Set([
+  'gym-tree', 'dumbbell-oak', 'protein-pine',
+]);
+const EXCLUDED_SPECIES_IDS = new Set([...CS2_SPECIES_IDS, ...GYM_SPECIES_IDS]);
 function isCs2Species(speciesId) { return CS2_SPECIES_IDS.has(speciesId); }
+function isExcludedSpecies(speciesId) { return EXCLUDED_SPECIES_IDS.has(speciesId); }
 const CS2_NOT_TRADEABLE_MSG = '🌳 Those special trees can\'t be traded — they were made for one specific player.';
 
 // ---------- 🕐 market hours (07:00–21:00 America/Los_Angeles) ----------
@@ -425,13 +439,13 @@ function marketState() {
   // 🔫 CS2 species are never exposed in the trading market (owner too —
   // identical view). Internal tracking in db.market continues untouched
   // so sell-back value still follows the live price.
-  return ALL_SPECIES.filter(sp => !isCs2Species(sp.id)).map(sp => {
+  return ALL_SPECIES.filter(sp => !isExcludedSpecies(sp.id)).map(sp => {
     const m = db.market.species[sp.id];
     const vol = m.volume.filter(v => v.at > dayAgo);
     return {
       id: sp.id, name: sp.name, emoji: sp.emoji, coinsPerHour: sp.coinsPerHour,
       inShop: CATALOG.some(c => c.id === sp.id),
-      tradable: !isCs2Species(sp.id), cs2: isCs2Species(sp.id),
+      tradable: !isExcludedSpecies(sp.id), cs2: isCs2Species(sp.id), excluded: isExcludedSpecies(sp.id),
       basePriceCents: sp.priceCents,
       priceCents: marketPriceCents(sp.id),
       change24hPct: marketChange24hPct(sp.id),
@@ -780,6 +794,59 @@ function pickGoldenPrize() {
   return GOLDEN_ROULETTE.prizes[GOLDEN_ROULETTE.prizes.length - 1];
 }
 
+// Statkevych Special (Thank You Roulette) — a one-time FREE gift spin ONLY for player
+// Foul4urs, thanking him for feedback that helped improve the game.
+// Not for the owner, not for anyone else. Cool prizes, no cost, no
+// commission, no vault impact. Card disappears after the spin.
+const THANK_YOU_ROULETTE = {
+  username: 'Foul4urs',
+  name: '🎁 Statkevych Special',
+  subtitle: 'Only for you, Foul4urs 💚',
+  message: 'Thank you for helping us improve the game! Your feedback made Buy a Tree better for everyone — this one free spin is just for you. 💚',
+  prizes: [
+    { id: 'gym-tree', label: 'Gym Tree (320 coins/hr)', emoji: '💪', weight: 10, kind: 'tree', species: 'gym-tree' },
+    { id: 'dumbbell-oak',  label: 'Dumbbell Oak (240 coins/hr)',  emoji: '🏋️', weight: 15, kind: 'tree', species: 'dumbbell-oak' },
+    { id: 'protein-pine',  label: 'Protein Pine (180 coins/hr)',  emoji: '🥤', weight: 20, kind: 'tree', species: 'protein-pine' },
+    { id: 'coins-10000',   label: '10,000 free coins',            emoji: '🪙', weight: 20, kind: 'coins', coins: 10000 },
+    { id: 'booster-24h',   label: '2x Booster for 24 hours',      emoji: '⚡', weight: 15, kind: 'booster', hours: 24 },
+    { id: 'skip-24h',      label: 'Skip 24 hours (all trees)',    emoji: '⏩', weight: 20, kind: 'skip', hours: 24 },
+  ],
+};
+function thankYouEligible(user) {
+  return !!user && !user.isOwner
+    && usernameMatches(user.username, THANK_YOU_ROULETTE.username);
+}
+function thankYouState(user) {
+  if (!thankYouEligible(user)) return null;
+  const r = user.thankYouRoulette || {};
+  // Once the one spin is used the card disappears entirely — the client
+  // keeps it on screen only for the spin/reveal moment itself.
+  if (r.spunAt) return null;
+  return {
+    name: THANK_YOU_ROULETTE.name,
+    subtitle: THANK_YOU_ROULETTE.subtitle,
+    message: THANK_YOU_ROULETTE.message,
+    prizes: THANK_YOU_ROULETTE.prizes.map(p => ({ id: p.id, label: p.label, emoji: p.emoji })),
+    used: false,
+    spunAt: null,
+    result: null,
+  };
+}
+function pickThankYouPrize() {
+  // Test hook only: THANKS_TEST_PRIZE=<prizeId>. Never set in production.
+  const forced = process.env.THANKS_TEST_PRIZE;
+  if (forced) {
+    const p = THANK_YOU_ROULETTE.prizes.find(p => p.id === forced);
+    if (p) return p;
+  }
+  let roll = crypto.randomInt(100);
+  for (const p of THANK_YOU_ROULETTE.prizes) {
+    if (roll < p.weight) return p;
+    roll -= p.weight;
+  }
+  return THANK_YOU_ROULETTE.prizes[THANK_YOU_ROULETTE.prizes.length - 1];
+}
+
 // Big Christmas Event: Dec 25, 2026 00:00 America/Los_Angeles = 08:00 UTC.
 const CHRISTMAS_EVENT_AT = Date.UTC(2026, 11, 25, 8, 0, 0);
 
@@ -1120,6 +1187,12 @@ function normalizeState() {
           || (user.cs2PaidRoulette.spunAt !== undefined && typeof user.cs2PaidRoulette.spunAt !== 'number'))) {
       delete user.cs2PaidRoulette; changed = true;
     }
+    // Thank You Roulette one-time flag (Foul4urs only): normalize shape.
+    if (user.thankYouRoulette !== undefined
+        && (!user.thankYouRoulette || typeof user.thankYouRoulette !== 'object'
+          || (user.thankYouRoulette.spunAt !== undefined && typeof user.thankYouRoulette.spunAt !== 'number'))) {
+      delete user.thankYouRoulette; changed = true;
+    }
     for (const tree of user.trees) {
       // Grandfather pre-v2 trees at their original yield, forever.
       if (typeof tree.yieldCoinsPerHour !== 'number' || tree.yieldCoinsPerHour < 0) {
@@ -1157,7 +1230,7 @@ function normalizeState() {
   for (const trade of db.trades) {
     if (trade && trade.status === 'pending'
         && [...(trade.offerTrees || []), ...(trade.requestTrees || [])]
-          .some(t => t && isCs2Species(t.species))) {
+          .some(t => t && isExcludedSpecies(t.species))) {
       trade.cancelReason = 'cs2-excluded';
       resolveTrade(trade, 'cancelled');
       changed = true;
@@ -1173,7 +1246,7 @@ function normalizeState() {
   for (const order of db.limitOrders) {
     if (!order || order.status !== 'open') continue;
     const owner = db.users[order.userKey];
-    if (!owner || isCs2Species(order.species)
+    if (!owner || isExcludedSpecies(order.species)
         || (order.side === 'sell'
           && !owner.trees.some(t => t.id === order.treeId && t.lockedLimitOrderId === order.id))) {
       cancelLimitOrder(order, 'cancelled');
@@ -1482,7 +1555,7 @@ function treeView(tree, at, user) {
     coinsPerHour: treeYield(tree), sellCents: Math.floor(marketPriceCents(tree.species) / 2),
     priceCents: marketPriceCents(tree.species), basePriceCents: sp.priceCents,
     change24hPct: marketChange24hPct(tree.species), locked: treeLocked(tree),
-    lockedLimitOrder: !!tree.lockedLimitOrderId, tradable: !isCs2Species(tree.species),
+    lockedLimitOrder: !!tree.lockedLimitOrderId, tradable: !isExcludedSpecies(tree.species),
     ripeCoins: ripeCoinsFor(user, tree, at),
     nextFruitAt: expired ? null : growthWallTime(tree, tree.lastCollectAt, (hours + 1) * HOUR),
     expiresAt: tree.expiresAt || null,
@@ -1601,7 +1674,7 @@ function treeSnapshot(tree, ownerUser, at) {
     coinsPerHour: treeYield(tree), priceCents: marketPriceCents(tree.species),
     basePriceCents: sp.priceCents, change24hPct: marketChange24hPct(tree.species),
     ripeCoins: ripeCoinsFor(ownerUser, tree, at),
-    tradable: !isCs2Species(tree.species),
+    tradable: !isExcludedSpecies(tree.species),
     expiresAt: tree.expiresAt || null,
     expired: treeExpired(tree, at),
     frozen: !treeExpired(tree, at) && treeFrozen(tree, at),
@@ -1685,7 +1758,7 @@ function tradesState(viewer, viewerKey) {
       .map(([, p]) => ({
         username: p.username, avatar: avatarOf(p), isOwner: !!p.isOwner,
         // 🔫 CS2 trees are excluded from trade pickers entirely.
-        trees: p.trees.filter(t => !isCs2Species(t.species)).map(t => ({
+        trees: p.trees.filter(t => !isExcludedSpecies(t.species)).map(t => ({
           ...treeSnapshot(t, p, at), locked: treeLocked(t),
         })),
       })),
@@ -1840,7 +1913,7 @@ function processLimitOrders() {
       });
     if (!order) break;
     const user = db.users[order.userKey];
-    if (!user || isCs2Species(order.species)) {
+    if (!user || isExcludedSpecies(order.species)) {
       cancelLimitOrder(order, 'cancelled');
       changed = true;
       continue;
@@ -1949,6 +2022,7 @@ function publicState(sess) {
     goldenRoulette: goldenState(u), // null for everyone except Artemthakilla123
     cs2Roulette: cs2State(u), // Artemthakilla123 only, after his Golden spin
     cs2PaidRoulette: cs2PaidState(u), // Artemthakilla123 + owner, one-time $100 spin
+    thankYouRoulette: thankYouState(u), // null for everyone except Foul4urs
     streak: streakState(u),
     quests: questsState(u),
     leaderboard: leaderboardState(u),
@@ -2532,6 +2606,36 @@ const routes = {
     sendJson(res, 200, state);
   },
 
+  // Thank You Roulette: one FREE spin, only for Foul4urs, thanking him
+  // for helping improve the game. No cost, no commission, no vault impact.
+  'POST /api/thank-you-roulette/spin': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const u = sess.user;
+    if (!thankYouEligible(u))
+      return sendJson(res, 403, { error: 'This roulette is not available for your account.' });
+    if (u.thankYouRoulette && u.thankYouRoulette.spunAt)
+      return sendJson(res, 400, { error: '🎁 You already used your Statkevych Special spin!' });
+    const prize = pickThankYouPrize();
+    const message = applyWheelPrize(u, prize);
+    if (prize.species === 'golden-mango') { u.stats = statsOf(u); u.stats.goldenMango += 1; }
+    u.thankYouRoulette = {
+      spunAt: now(), prizeId: prize.id, label: prize.label,
+      emoji: prize.emoji, message,
+    };
+    u.stats = statsOf(u); u.stats.spins += 1;
+    // Owner visibility only; $0 — free gift, never touches the vault.
+    db.commission.ledger.push({
+      username: u.username, type: 'thank-you-roulette',
+      tree: `Statkevych Special: ${prize.label}`,
+      amountCents: 0, commissionCents: 0, at: now(),
+    });
+    await save();
+    const state = publicState(sess);
+    state.thankYouPrize = { id: prize.id, label: prize.label, emoji: prize.emoji, message };
+    sendJson(res, 200, state);
+  },
+
   'POST /api/avatar': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
@@ -2644,7 +2748,7 @@ const routes = {
     for (const id of offer.treeIds) {
       const tree = u.trees.find(t => t.id === id);
       if (!tree) return sendJson(res, 400, { error: 'One of your offered trees was not found.' });
-      if (isCs2Species(tree.species)) return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+      if (isExcludedSpecies(tree.species)) return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
       if (treeLocked(tree)) return sendJson(res, 400, { error: `🔒 Your ${speciesById[tree.species].name} is already locked in another trade or limit order.` });
       offerTrees.push(tree);
     }
@@ -2652,7 +2756,7 @@ const routes = {
     for (const id of request.treeIds) {
       const tree = receiver.trees.find(t => t.id === id);
       if (!tree) return sendJson(res, 400, { error: 'One of the requested trees was not found.' });
-      if (isCs2Species(tree.species)) return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+      if (isExcludedSpecies(tree.species)) return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
       if (treeLocked(tree)) return sendJson(res, 400, { error: `🔒 That ${speciesById[tree.species].name} is locked in another trade or limit order.` });
       requestTrees.push(tree);
     }
@@ -2694,7 +2798,7 @@ const routes = {
     if (trade.status !== 'pending')
       return sendJson(res, 400, { error: 'This offer is no longer pending.' });
     if ([...(trade.offerTrees || []), ...(trade.requestTrees || [])]
-        .some(t => t && isCs2Species(t.species))) {
+        .some(t => t && isExcludedSpecies(t.species))) {
       trade.cancelReason = 'cs2-excluded';
       resolveTrade(trade, 'cancelled'); // full escrow refund/unlock
       await save();
@@ -2898,7 +3002,7 @@ const routes = {
     if (side === 'buy') {
       const sp = CATALOG.find(s => s.id === body.species);
       if (!sp) {
-        if (isCs2Species(body.species))
+        if (isExcludedSpecies(body.species))
           return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
         return sendJson(res, 400, { error: 'Buy limits are for shop trees only.' });
       }
@@ -2918,7 +3022,7 @@ const routes = {
     } else {
       const tree = u.trees.find(t => t.id === body.treeId);
       if (!tree) return sendJson(res, 404, { error: 'Tree not found.' });
-      if (isCs2Species(tree.species))
+      if (isExcludedSpecies(tree.species))
         return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
       if (treeLocked(tree))
         return sendJson(res, 400, { error: `🔒 Your ${speciesById[tree.species].name} is already locked in a trade or limit order.` });

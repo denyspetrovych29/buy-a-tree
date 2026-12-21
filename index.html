@@ -257,6 +257,27 @@
   .tier-spin { background: linear-gradient(135deg,#fda4af,#e11d48 55%,#9f1239); color: #fff;
                font-size: 1.15rem; padding: 14px 28px;
                box-shadow:0 6px 22px rgba(225,29,72,.45); }
+  /* Thank You Roulette — one-time gift for a helpful player (lime/gift) */
+  .card.thanks { border: 2px solid rgba(163,230,53,.9); text-align: center; color:#fff;
+    background:
+      radial-gradient(520px 240px at 50% 0%, rgba(163,230,53,.30), transparent 70%),
+      linear-gradient(160deg, rgba(54,83,20,.55), rgba(20,35,10,.75)), #0d1a06;
+    box-shadow:0 0 30px rgba(163,230,53,.45),0 10px 34px rgba(0,0,0,.55); }
+  .card.thanks h2 { color:#d9f99d; text-shadow:0 0 16px rgba(163,230,53,.9); margin-bottom:2px; }
+  .thanks-subtitle { color:#bef264; font-style:italic; font-weight:700; letter-spacing:.04em;
+                 text-shadow:0 0 10px rgba(163,230,53,.7); margin-bottom:8px; }
+  .thanks-wheel-wrap::before{ background:radial-gradient(circle, rgba(163,230,53,.45), transparent 68%); }
+  .wheel.thanks-wheel { border-color:#a3e635;
+    box-shadow:0 0 30px rgba(163,230,53,.65), inset 0 0 34px rgba(0,0,0,.55); }
+  .thanks-pointer { color:#a3e635; text-shadow:0 0 12px rgba(163,230,53,.95), 0 2px 4px rgba(0,0,0,.6); }
+  .thanks-center { background:#1a2e05; border-color:#a3e635;
+               box-shadow:0 0 18px rgba(163,230,53,.65); }
+  .thanks-spin { background: linear-gradient(135deg,#d9f99d,#84cc16 55%,#4d7c0f); color:#1a2e05;
+             font-size:1.15rem; padding:14px 28px; font-weight:800;
+             box-shadow:0 6px 22px rgba(132,204,22,.55); }
+  .card.thanks .prize-pop{ color:#d9f99d; text-shadow:0 0 16px rgba(163,230,53,.85); }
+  .card.thanks { transition: opacity .6s ease, transform .6s ease; }
+  .card.thanks.thanks-fade-out { opacity:0; transform:scale(.96) translateY(-6px); pointer-events:none; }
   /* AZ Roulette — Felipon Special Edition (AutoZone red/orange/gray) */
   .card.az { border: 2px solid rgba(227,24,55,.85); text-align: center; color:#fff;
     background:
@@ -1052,6 +1073,9 @@
     </div>
 
     <div class="tab-panel hidden" id="panel-roulettes">
+    <!-- Thank You Roulette: one-time gift, only rendered when the server
+         says this account is eligible -->
+    <section id="thank-you-roulette" class="card thanks hidden"></section>
     <!-- Golden Roulette: one-time special, only rendered when the server
          says this account is eligible (Artemthakilla123 only) -->
     <section id="golden-roulette" class="card golden hidden"></section>
@@ -1543,6 +1567,7 @@ function render() {
   $('balance').textContent = money(me.balanceCents);
   $('coins').textContent = me.coins.toLocaleString() + ' 🪙';
   $('rate').textContent = me.trees.filter(t => !t.expired && !t.frozen).reduce((a, t) => a + t.coinsPerHour, 0).toLocaleString() + '/hr';
+  renderThankYou(me);
   renderGolden(me);
   renderCs2(me);
   renderCs2Paid(me);
@@ -1683,7 +1708,7 @@ function render() {
     setHtml('by-player', owner.byPlayer.map(p => `<tr>
       <td>${esc(p.username)}</td><td>${p.events ?? p.purchases}</td><td>${money(p.commissionCents)}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
-    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', 'cs2-paid-roulette': '🔫 CS2 Knife & Agents', grant: '🎁 Owner grant', trade: '🤝 Trade', 'trade-fee': '🤝 Trade fee', 'limit-order': '📋 Limit order' };
+    const typeLabel = { purchase: '🌳 Tree purchase', cashout: '💵 Cash-out', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Pool funding', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', 'cs2-paid-roulette': '🔫 CS2 Knife & Agents', grant: '🎁 Owner grant', trade: '🤝 Trade', 'trade-fee': '🤝 Trade fee', 'limit-order': '📋 Limit order', 'thank-you-roulette': '🎁 Statkevych Special' };
     setHtml('ledger', owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
@@ -2048,6 +2073,94 @@ document.addEventListener('click', e => {
   const icon = e.target.closest('[data-wheel]');
   if (icon && !tierSpinning) { selectedWheel = icon.dataset.wheel; tierTurns = 0; buildWheels(); }
 });
+
+// ---------- Thank You Roulette ----------
+// One-time free gift spin; the server only includes it in state for the
+// eligible player. Card disappears completely after spin + reveal.
+const THANKS_COLORS = ['#84cc16', '#365314', '#a3e635', '#4d7c0f', '#d9f99d', '#65a30d'];
+let thanksTurns = 0, thanksSpinning = false, thanksRevealing = false, thanksBuiltKey = '';
+function renderThankYou(me) {
+  const card = $('thank-you-roulette');
+  const t = me.thankYouRoulette;
+  // Used spin → server sends thankYouRoulette:null and the card is gone
+  // for good. Only exception: the spin/reveal moment itself.
+  if (!t && !thanksSpinning && !thanksRevealing) {
+    card.classList.add('hidden');
+    card.classList.remove('thanks-fade-out');
+    if (card.innerHTML) card.innerHTML = '';
+    thanksBuiltKey = '';
+    return;
+  }
+  card.classList.remove('hidden');
+  if (!t || thanksSpinning || thanksRevealing) return; // keep reveal DOM untouched
+  if (thanksBuiltKey === 'ready') return; // don't rebuild (keeps wheel rotation)
+  thanksBuiltKey = 'ready';
+  const seg = 360 / t.prizes.length;
+  const gradient = t.prizes.map((p, i) =>
+    `${THANKS_COLORS[i % THANKS_COLORS.length]} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');
+  card.innerHTML = `
+    <h2>${esc(t.name)}</h2>
+    <div class="thanks-subtitle">${esc(t.subtitle)}</div>
+    <p class="muted" style="color:#ecfccb">${esc(t.message)}</p>
+    <p class="muted" style="color:#ecfccb">One <b>FREE</b> spin — gym trees inside! 💪🏋️🥤 No pain, all gains 🌳</p>
+    <div class="wheel-wrap thanks-wheel-wrap">
+      <div class="wheel-pointer thanks-pointer">▼</div>
+      <div class="wheel thanks-wheel" id="thanks-wheel" style="background: conic-gradient(${gradient})">
+        ${t.prizes.map((p, i) => {
+          const angle = i * seg + seg / 2;
+          return `<span class="seg" style="transform: rotate(${angle}deg) translate(0,-88px) translate(-50%,-50%) rotate(${-angle}deg)">${p.emoji}</span>`;
+        }).join('')}
+      </div>
+      <div class="wheel-center thanks-center">💪</div>
+    </div>
+    <ul class="prize-list">${t.prizes.map(p => `<li>${p.emoji} ${esc(p.label)}</li>`).join('')}</ul>
+    <button type="button" class="thanks-spin" id="thanks-spin">🎡 Spin · FREE</button>
+    <p class="msg" id="thanks-msg" style="font-size:1.1rem;font-weight:700"></p>`;
+  const btn = $('thanks-spin');
+  if (btn) btn.onclick = spinThankYouWheel;
+}
+async function spinThankYouWheel() {
+  if (thanksSpinning) return;
+  thanksSpinning = true;
+  const btn = $('thanks-spin');
+  if (btn) btn.disabled = true;
+  $('thanks-msg').textContent = '🎁 Spinning your thank-you wheel… 💚';
+  spinSound();
+  try {
+    const s = await api('/api/thank-you-roulette/spin', {});
+    const t = state.me.thankYouRoulette;
+    const idx = t.prizes.findIndex(p => p.id === s.thankYouPrize.id);
+    const seg = 360 / t.prizes.length;
+    thanksTurns += 5;
+    $('thanks-wheel').style.transform = `rotate(${thanksTurns * 360 - (idx * seg + seg / 2)}deg)`;
+    setTimeout(() => {
+      thanksSpinning = false;
+      thanksRevealing = true; // card stays for the reveal, then disappears
+      winSound();
+      applyState(s, s.thankYouPrize.message);
+      const btn2 = $('thanks-spin');
+      if (btn2) { btn2.disabled = true; btn2.textContent = '✅ Done'; }
+      const msg = $('thanks-msg');
+      if (msg) { msg.textContent = s.thankYouPrize.message; msg.classList.remove('prize-pop'); void msg.offsetWidth; msg.classList.add('prize-pop'); }
+      // Let the result sit ~5s, then fade the whole card out and remove it.
+      setTimeout(() => {
+        const card = $('thank-you-roulette');
+        card.classList.add('thanks-fade-out');
+        setTimeout(() => {
+          thanksRevealing = false;
+          thanksBuiltKey = '';
+          card.classList.add('hidden');
+          card.classList.remove('thanks-fade-out');
+          card.innerHTML = '';
+        }, 650);
+      }, 5000);
+    }, 4200);
+  } catch (err) {
+    thanksSpinning = false;
+    $('thanks-msg').textContent = err.message;
+    if (btn) btn.disabled = false;
+  }
+}
 
 // ---------- AZ Roulette — Felipon Special Edition ----------
 // One-time free spin; the server only includes it in state for eligible
@@ -2508,7 +2621,7 @@ function sparklineSvg(history, up) {
 function renderMarket() {
   // 🔫 CS2 trees never show in the trading market (server already excludes
   // them; this is a belt-and-braces guard for list + ticker + charts).
-  const market = ((state && state.market) || []).filter(m => !m.cs2);
+  const market = ((state && state.market) || []).filter(m => !m.cs2 && !m.excluded);
   const mh = marketStatus();
   setHtml('market-ticker',
     `<span><b>${mh.open ? '🟢 OPEN' : '🌙 CLOSED · opens 7:00 AM PT'}</b></span>` +
@@ -3171,8 +3284,15 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.20-7';
+const APP_VERSION = '2026.12.20-8';
 const CHANGELOG = [
+  {
+    version: '2026.12.20-8',
+    title: 'Thank-you gift update',
+    items: [
+      '🎁 <b>A special thank-you gift</b> is waiting in the Roulettes tab for a helpful player whose feedback improved the game. Thank you for making Buy a Tree better! 💚',
+    ],
+  },
   {
     version: '2026.12.20-7',
     title: 'Market hours + cleaner design',
@@ -3452,7 +3572,7 @@ function tickTimers() {
   if (state && state.me) {
     const mh = renderMarketHours(); // 1s countdown on the slim bar
     if (mh.crossed && !document.hidden && Date.now() - marketRefreshAt > 10000
-        && !tierSpinning && !azSpinning && !goldenSpinning && !cs2Spinning && !cs2PaidSpinning) {
+        && !tierSpinning && !azSpinning && !goldenSpinning && !cs2Spinning && !cs2PaidSpinning && !thanksSpinning) {
       marketRefreshAt = Date.now(); // open/close boundary: one fresh state
       api('/api/state').then(applyState).catch(() => {});
     }
@@ -3492,7 +3612,7 @@ function tickTimers() {
   }
   // A tree just ripened (or the daily skip reset): one refresh so Collect
   // buttons/ripe coins update. Throttled so it can't spam the server.
-  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning && !azSpinning && !goldenSpinning && !cs2Spinning && !cs2PaidSpinning) {
+  if (becameRipe && Date.now() - ripeRefreshAt > 10000 && !tierSpinning && !azSpinning && !goldenSpinning && !cs2Spinning && !cs2PaidSpinning && !thanksSpinning) {
     ripeRefreshAt = Date.now();
     api('/api/state').then(applyState).catch(() => {});
   }
@@ -3501,7 +3621,7 @@ setInterval(tickTimers, 1000);
 // Periodic refresh so commission appears automatically. Paused while the
 // tab is hidden or a wheel is spinning; refreshes on return to the tab.
 async function pollState() {
-  if (!state || !state.me || document.hidden || tierSpinning || azSpinning || goldenSpinning || cs2Spinning || cs2PaidSpinning) return;
+  if (!state || !state.me || document.hidden || tierSpinning || azSpinning || goldenSpinning || cs2Spinning || cs2PaidSpinning || thanksSpinning) return;
   try { applyState(await api('/api/state')); } catch {}
 }
 setInterval(pollState, 60000);
