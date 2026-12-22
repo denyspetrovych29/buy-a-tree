@@ -729,6 +729,19 @@
   .support-history li{margin:5px 0 5px 18px;line-height:1.4}
   #app-leaves{display:none;margin-left:8px;vertical-align:middle;font-weight:800;color:#fde68a}
   #app-leaves.show{display:inline-block}
+  /* ❤️ Main-page supporter shop button (header, always visible) */
+  #support-shop-btn{display:inline-flex;align-items:center;gap:6px;margin:8px 0 2px;
+    min-height:44px;padding:9px 16px;border-radius:999px;font-weight:800;
+    color:#3a2a00;background:linear-gradient(135deg,#fde68a,var(--gold) 55%,#d97706);
+    border:1px solid rgba(251,191,36,.7);box-shadow:0 5px 18px rgba(251,191,36,.35)}
+  .tree.premium,.support-item.premium{border-color:rgba(251,191,36,.65);
+    background:linear-gradient(170deg,rgba(251,191,36,.14),rgba(0,0,0,.38))}
+  .premium-payout{font-weight:900;color:#fde68a}
+  /* 📁 Orchard species folders/stacks */
+  .tree.folder{border-color:rgba(163,230,53,.45)}
+  .tree.folder .folder-toggle{width:100%;margin-top:2px}
+  .tree.folder .folder-collect{width:100%;margin-top:6px}
+  .tree.in-folder{animation:popIn .25s cubic-bezier(.2,1.3,.4,1) both}
   .ring-row{display:flex;gap:10px;justify-content:center;margin:12px 0}
   .ring-row button{width:44px;height:44px;border-radius:50%;padding:0;background:rgba(0,0,0,.5);box-shadow:none}
   .ring-row button.selected{box-shadow:0 0 16px rgba(255,255,255,.45);transform:scale(1.12)}
@@ -1037,6 +1050,7 @@
   <header>
     <h1>🌳 Buy a Tree</h1><span id="app-balance"></span><span id="app-leaves"></span>
     <p>Buy trees, collect coins every hour. 🪙</p>
+    <button id="support-shop-btn" type="button">❤️ Support / 💎 Shop</button>
     <div id="owner-mode-bar" class="hidden">
       <button type="button" id="mode-player" class="ghost">🎮 Player view</button>
       <button type="button" id="mode-owner" class="ghost">👑 Owner view</button>
@@ -1234,9 +1248,10 @@
         </ul></div>
       </details>
       <details class="acc">
-        <summary>❤️ Supporter shop <span class="acc-sum">💎 Golden Leaves · cosmetics only</span></summary>
+        <summary>❤️ Supporter shop <span class="acc-sum">💎 Golden Leaves · cosmetics + premium trees</span></summary>
         <div class="acc-body"><ul>
-          <li>💎 <b>Golden Leaves</b> buy fixed-price cosmetics only: supporter badge, avatar frames, orchard skins and decorative trees.</li>
+          <li>💎 <b>Golden Leaves</b> buy fixed-price items: supporter badge, avatar frames, orchard skins, decorative trees and premium yield trees.</li>
+          <li>🔥 <b>Golden Leaves trees</b> have insane payouts normal trees can't get: 🌟 Starfruit 500 coins/hr · 🔮 Crystal 1,200/hr · 🌌 Galaxy 3,000/hr, for 7 days. Bound to your orchard — can't be traded or sold.</li>
           <li>🪙 Coins stay free and earned. Leaves never convert to coins, and roulettes only take free coins.</li>
           <li>🌸 Decorative trees grow no fruit and can't be traded or sold.</li>
         </ul></div>
@@ -1424,6 +1439,12 @@
       <h2>🛒 Tree shop</h2>
       <div class="market-hours" id="market-hours-shop" role="status"></div>
       <div id="shop" class="grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>💎 Golden Leaves trees</h2>
+      <p class="muted">🔥 Insane payout trees you can buy only with 💎 Golden Leaves. Bound to your orchard — can't be traded or sold.</p>
+      <div id="premium-shop" class="grid"></div>
     </section>
     </div>
 
@@ -1925,6 +1946,131 @@ I18N_PATTERNS.push(
   ["^You and (.+) are already friends 👥$","Tú y $1 ya sois amigos 👥","Ви з $1 уже друзі 👥"],
   ["^Request to (.+) already sent ⏳$","Solicitud a $1 ya enviada ⏳","Запит до $1 уже надіслано ⏳"]
 );
+Object.assign(I18N_DICT, {
+  "❤️ Support / 💎 Shop": [
+    "❤️ Apoyo / 💎 Tienda",
+    "❤️ Підтримка / 💎 Магазин"
+  ],
+  "💎 Golden Leaves trees": [
+    "💎 Árboles de Hojas Doradas",
+    "💎 Дерева Золотого листя"
+  ],
+  "🔥 Insane payout trees you can buy only with 💎 Golden Leaves. Bound to your orchard — can't be traded or sold.": [
+    "🔥 Árboles con pago increíble que solo puedes comprar con 💎 Hojas Doradas. Vinculados a tu huerto: no se pueden intercambiar ni vender.",
+    "🔥 Дерева з шаленою виплатою, які можна купити лише за 💎 Золоте листя. Прив'язані до саду — не обмінюються й не продаються."
+  ],
+  "Starfruit Tree": [
+    "Árbol de carambola",
+    "Дерево карамболи"
+  ],
+  "Crystal Tree": [
+    "Árbol de cristal",
+    "Кришталеве дерево"
+  ],
+  "Galaxy Tree": [
+    "Árbol galaxia",
+    "Галактичне дерево"
+  ],
+  "💎 Golden Leaves · cosmetics + premium trees": [
+    "💎 Hojas Doradas · cosméticos + árboles premium",
+    "💎 Золоте листя · косметика + преміум-дерева"
+  ],
+  "💎 <b>Golden Leaves</b> buy fixed-price items: supporter badge, avatar frames, orchard skins, decorative trees and premium yield trees.": [
+    "💎 Las <b>Hojas Doradas</b> compran artículos a precio fijo: insignia de apoyo, marcos de avatar, temas del huerto, árboles decorativos y árboles premium con fruto.",
+    "💎 <b>Золоте листя</b> купує товари за фіксованою ціною: значок підтримки, рамки аватара, теми саду, декоративні дерева та преміум-дерева з плодами."
+  ],
+  "🔥 <b>Golden Leaves trees</b> have insane payouts normal trees can't get: 🌟 Starfruit 500 coins/hr · 🔮 Crystal 1,200/hr · 🌌 Galaxy 3,000/hr, for 7 days. Bound to your orchard — can't be traded or sold.": [
+    "🔥 Los <b>árboles de Hojas Doradas</b> tienen pagos increíbles que los árboles normales no alcanzan: 🌟 Carambola 500 monedas/h · 🔮 Cristal 1.200/h · 🌌 Galaxia 3.000/h, durante 7 días. Vinculados a tu huerto: no se pueden intercambiar ni vender.",
+    "🔥 <b>Дерева Золотого листя</b> мають шалені виплати, недоступні звичайним деревам: 🌟 Карамбола 500 монет/год · 🔮 Кришталеве 1 200/год · 🌌 Галактичне 3 000/год, на 7 днів. Прив'язані до саду — не обмінюються й не продаються."
+  ],
+  "Support the game and look great doing it. 💎 Golden Leaves buy cosmetics and premium trees — coins stay free and earned, and leaves never convert to coins.": [
+    "Apoya el juego y luce genial. 💎 Las Hojas Doradas compran cosméticos y árboles premium: las monedas siguen siendo gratis y ganadas, y las hojas nunca se convierten en monedas.",
+    "Підтримуйте гру й виглядайте чудово. 💎 Золоте листя купує косметику та преміум-дерева — монети лишаються безкоштовними й заробленими, а листя ніколи не конвертується в монети."
+  ],
+  "Virtual items only. Golden Leaves, cosmetics and premium trees have no cash value, cannot be converted to coins or cash, and are not refundable except where required by law. Purchases are for players 18+.": [
+    "Solo artículos virtuales. Las Hojas Doradas, los cosméticos y los árboles premium no tienen valor en efectivo, no se pueden convertir en monedas ni dinero, y no son reembolsables salvo que la ley lo exija. Compras solo para mayores de 18 años.",
+    "Лише віртуальні товари. Золоте листя, косметика й преміум-дерева не мають грошової цінності, не конвертуються в монети чи готівку та не повертаються, крім випадків, передбачених законом. Покупки лише для гравців 18+."
+  ],
+  "Confirm Golden Leaves tree?": [
+    "¿Confirmar árbol de Hojas Doradas?",
+    "Підтвердити дерево Золотого листя?"
+  ],
+  "Yield": [
+    "Fruto",
+    "Плоди"
+  ],
+  "Lifespan": [
+    "Duración",
+    "Термін життя"
+  ],
+  "Bound to your orchard — can't be traded or sold. No cash value.": [
+    "Vinculado a tu huerto: no se puede intercambiar ni vender. Sin valor en efectivo.",
+    "Прив'язане до саду — не обмінюється й не продається. Без грошової цінності."
+  ],
+  "💎 Golden Leaves tree — bound to your orchard, can't be traded or sold.": [
+    "💎 Árbol de Hojas Doradas: vinculado a tu huerto, no se puede intercambiar ni vender.",
+    "💎 Дерево Золотого листя — прив'язане до саду, не обмінюється й не продається."
+  ],
+  "Bound — can't sell": [
+    "Vinculado: no se puede vender",
+    "Прив'язане — продати не можна"
+  ],
+  "Golden Leaves trees update": [
+    "Actualización de árboles de Hojas Doradas",
+    "Оновлення дерев Золотого листя"
+  ],
+  "💎 <b>Golden Leaves trees are here</b> — 🔥 insane payouts normal trees can't get: 🌟 Starfruit 500 coins/hr · 🔮 Crystal 1,200/hr · 🌌 Galaxy 3,000/hr for 7 days. Bound to your orchard.": [
+    "💎 <b>Llegaron los árboles de Hojas Doradas</b>: 🔥 pagos increíbles que los árboles normales no alcanzan: 🌟 Carambola 500 monedas/h · 🔮 Cristal 1.200/h · 🌌 Galaxia 3.000/h durante 7 días. Vinculados a tu huerto.",
+    "💎 <b>Дерева Золотого листя вже тут</b> — 🔥 шалені виплати, недоступні звичайним деревам: 🌟 Карамбола 500 монет/год · 🔮 Кришталеве 1 200/год · 🌌 Галактичне 3 000/год на 7 днів. Прив'язані до саду."
+  ],
+  "❤️ <b>Shop button on the main page</b> — tap ❤️ Support / 💎 Shop at the top to open the supporter shop anytime.": [
+    "❤️ <b>Botón de tienda en la página principal</b>: toca ❤️ Apoyo / 💎 Tienda arriba para abrir la tienda cuando quieras.",
+    "❤️ <b>Кнопка магазину на головній сторінці</b> — торкніться ❤️ Підтримка / 💎 Магазин угорі, щоб відкрити магазин будь-коли."
+  ]
+});
+I18N_PATTERNS.push(
+  ["^🔥 Insane payout: ([\\d,]+) coins/hr for (\\d+) days\\. Bound to your orchard — can't be traded or sold\\.$",
+   "🔥 Pago increíble: $1 monedas/h durante $2 días. Vinculado a tu huerto: no se puede intercambiar ni vender.",
+   "🔥 Шалена виплата: $1 монет/год на $2 дн. Прив'язане до саду — не обмінюється й не продається."],
+  ["^🔥 Insane payout: ([\\d,]+) coins/hr · ⏳ (\\d+) days$",
+   "🔥 Pago increíble: $1 monedas/h · ⏳ $2 días",
+   "🔥 Шалена виплата: $1 монет/год · ⏳ $2 дн."],
+  ["^([\\d,]+) coins/hr for (\\d+) days$","$1 monedas/h durante $2 días","$1 монет/год на $2 дн."],
+  ["^(\\d+) days$","$1 días","$1 дн."],
+  ["^✅ (.+) planted! ([\\d,]+) coins/hr for (\\d+) days 💎$",
+   "✅ ¡$1 plantado! $2 monedas/h durante $3 días 💎",
+   "✅ $1 посаджено! $2 монет/год на $3 дн. 💎"],
+  ["^Not enough Golden Leaves — you need 💎 ([\\d,]+)\\.$",
+   "Hojas Doradas insuficientes: necesitas 💎 $1.",
+   "Недостатньо Золотого листя — потрібно 💎 $1."],
+  ["^💎 Golden Leaves trees are bound to your orchard — they can't be traded\\.$",
+   "💎 Los árboles de Hojas Doradas están vinculados a tu huerto: no se pueden intercambiar.",
+   "💎 Дерева Золотого листя прив'язані до саду — їх не можна обмінювати."],
+  ["^💎 Golden Leaves trees are bound to your orchard — they can't be sold\\.$",
+   "💎 Los árboles de Hojas Doradas están vinculados a tu huerto: no se pueden vender.",
+   "💎 Дерева Золотого листя прив'язані до саду — їх не можна продавати."]
+);
+Object.assign(I18N_DICT, {
+  "Expand ▾": [
+    "Expandir ▾",
+    "Розгорнути ▾"
+  ],
+  "Collapse ▴": [
+    "Contraer ▴",
+    "Згорнути ▴"
+  ],
+  "📁 <b>Orchard folders</b> — trees of the same kind stack into one 📁 folder with totals. Tap to expand, collect per folder or all at once.": [
+    "📁 <b>Carpetas del huerto</b>: los árboles del mismo tipo se agrupan en una carpeta 📁 con totales. Toca para expandir, recoge por carpeta o todo a la vez.",
+    "📁 <b>Папки саду</b> — дерева одного виду складаються в одну папку 📁 із підсумками. Торкніться, щоб розгорнути, збирайте по папці або все одразу."
+  ]
+});
+I18N_PATTERNS.push(
+  ["^🧺 ([\\d,]+) coins ripe total$","🧺 $1 monedas maduras en total","🧺 $1 стиглих монет разом"],
+  ["^([\\d,\.]+) coins/hr total$","$1 monedas/h en total","$1 монет/год разом"],
+  ["^🧺 Collect folder · ([\\d,]+) coins$","🧺 Recoger carpeta · $1 monedas","🧺 Зібрати папку · $1 монет"],
+  ["^(\\d+) expired$","$1 caducados","$1 прострочених"],
+  ["^(\\d+) locked$","$1 bloqueados","$1 заблокованих"]
+);
 const I18N_LANGS = ['en', 'es', 'uk'];
 let currentLang = 'en';
 try {
@@ -2286,6 +2432,38 @@ function applySkin(me) {
   if (skin) document.body.dataset.skin = skin;
   else delete document.body.dataset.skin;
 }
+// 📁 Orchard folders: group trees by species into stacks. Pure helper so
+// counts/totals are testable; render() decides folder vs single card.
+function groupOrchardTrees(trees) {
+  const groups = [];
+  const bySpecies = new Map();
+  for (const t of trees || []) {
+    let g = bySpecies.get(t.species);
+    if (!g) {
+      g = { species: t.species, name: t.name, emoji: t.emoji, trees: [],
+        cosmetic: !!t.cosmetic, premium: !!t.premium };
+      bySpecies.set(t.species, g); groups.push(g);
+    }
+    g.trees.push(t);
+  }
+  for (const g of groups) {
+    g.count = g.trees.length;
+    g.ripeTotal = Math.round(g.trees.reduce((a, t) => a + (t.ripeCoins || 0), 0) * 10) / 10;
+    g.ripeCollectable = Math.round(g.trees.filter(t => !t.locked)
+      .reduce((a, t) => a + (t.ripeCoins || 0), 0) * 10) / 10;
+    g.rateTotal = Math.round(g.trees
+      .filter(t => !t.cosmetic && !t.expired && !t.frozen)
+      .reduce((a, t) => a + (t.coinsPerHour || 0), 0) * 10) / 10;
+    g.expiredCount = g.trees.filter(t => t.expired).length;
+    g.lockedCount = g.trees.filter(t => t.locked).length;
+  }
+  return groups;
+}
+let expandedOrchardSpecies = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem('bat-orchard-expanded') || '[]');
+  if (Array.isArray(saved)) expandedOrchardSpecies = new Set(saved.filter(x => typeof x === 'string'));
+} catch {}
 function renderSupport(me) {
   const shop = me && me.supportShop;
   if (!shop) return;
@@ -2312,6 +2490,13 @@ function renderSupport(me) {
       <div class="name">${esc(item.name)}${item.owned ? ' · Owned' : ''}</div>
       <div class="desc">${esc(item.desc)}</div>${btn}</div>`;
   }).join('');
+  const premium = (shop.premiumTrees || []).map(item => `
+    <div class="support-item premium">
+      <div class="emoji">${item.emoji}</div>
+      <div class="name">${esc(item.name)}${item.ownedCount ? ' · ×' + item.ownedCount : ''}</div>
+      <div class="desc"><span class="premium-payout">🔥 Insane payout: ${item.coinsPerHour.toLocaleString()} coins/hr · ⏳ ${item.lifespanDays} days</span><br>${esc(item.desc)}</div>
+      <button type="button" data-premium-buy="${item.id}" ${item.affordable ? '' : 'disabled'}>${item.affordable ? '💎 ' + item.priceLeaves.toLocaleString() : 'Not enough Golden Leaves'}</button>
+    </div>`).join('');
   const history = shop.history && shop.history.length
     ? '<ul class="support-history">' + shop.history.map(h => `
       <li>${esc(h.label)} · <b>${h.leavesDelta > 0 ? '+' : ''}${Number(h.leavesDelta).toLocaleString()} 💎</b>
@@ -2319,18 +2504,20 @@ function renderSupport(me) {
     : '<p class="muted">No purchases yet.</p>';
   setHtml('support-body', `
     <h2>❤️ Supporter shop</h2>
-    <p class="muted">Support the game and look great doing it. 💎 Golden Leaves buy cosmetics only — coins stay free and earned, and leaves never convert to coins.</p>
+    <p class="muted">Support the game and look great doing it. 💎 Golden Leaves buy cosmetics and premium trees — coins stay free and earned, and leaves never convert to coins.</p>
     <div class="support-balance">💎 ${shop.goldenLeaves.toLocaleString()} Golden Leaves</div>
     <p class="msg" id="support-msg"></p>
     <h3 style="margin:16px 0 4px">💎 Get Golden Leaves</h3>
     ${shop.enabled ? '' : '<p class="muted">💎 Golden Leaves are coming soon — the supporter shop is not open yet.</p>'}
     ${shop.ownerSetupNote ? `<p class="muted" data-no-i18n>${esc(shop.ownerSetupNote)}</p>` : ''}
     <div class="support-grid">${packs}</div>
+    <h3 style="margin:16px 0 4px">💎 Golden Leaves trees</h3>
+    <div class="support-grid">${premium}</div>
     <h3 style="margin:16px 0 4px">✨ Cosmetics</h3>
     <div class="support-grid">${items}</div>
     <h3 style="margin:16px 0 4px">🧾 Purchase history</h3>
     ${history}
-    <p class="muted" style="margin-top:14px">Virtual cosmetics only. Golden Leaves and cosmetics have no cash value, cannot be converted to coins or cash, and are not refundable except where required by law. Purchases are for players 18+.</p>`);
+    <p class="muted" style="margin-top:14px">Virtual items only. Golden Leaves, cosmetics and premium trees have no cash value, cannot be converted to coins or cash, and are not refundable except where required by law. Purchases are for players 18+.</p>`);
 }
 let lbCat = localStorage.getItem('bat-lb-cat') || 'richest';
 // 🔍 Friend name-search state, shared by 👥 Friends and the Ranks empty state.
@@ -2528,16 +2715,17 @@ function render() {
   }
 
   $('orchard-empty').classList.toggle('hidden', me.trees.length > 0);
-  setHtml('orchard', me.trees.map(t => {
+  const orchardTreeCard = (t, inFolder) => {
     if (t.cosmetic) return `
-    <div class="tree cosmetic">
+    <div class="tree cosmetic${inFolder ? ' in-folder' : ''}">
       <div class="emoji">${t.emoji}</div>
       <div class="name">${esc(t.name)}</div>
       <div class="meta">🌸 Decorative supporter tree — bound to your orchard, no fruit.</div>
       <button class="small ghost" type="button" disabled>Decorative — no fruit</button>
     </div>`;
     const sellNet = t.sellCents - Math.round(t.sellCents * feeRate / 100);
-    const lifeLeft = t.expired ? '🌳💤 Expired — sell back or buy new'
+    const premium = !!t.premium;
+    const lifeLeft = t.expired ? (premium ? '🌳💤 Expired' : '🌳💤 Expired — sell back or buy new')
       : '⏳ ' + (t.msLeft >= 86400000
           ? Math.floor(t.msLeft / 86400000) + 'd ' + Math.floor(t.msLeft % 86400000 / 3600000) + 'h left'
           : Math.max(1, Math.ceil(t.msLeft / 3600000)) + 'h left');
@@ -2545,19 +2733,48 @@ function render() {
       ? `<br><span class="frozen-timer" data-frozen-until="${t.frozenUntil || 0}">🧹 Frozen — ${frozenCountdown(t.frozenUntil)}</span>`
       : '';
     return `
-    <div class="tree${t.ripeCoins > 0 && !t.expired ? ' ripe' : ''}${t.expired ? ' expired' : ''}${t.frozen ? ' frozen' : ''}${t.locked ? ' locked' : ''}">
+    <div class="tree${premium ? ' premium' : ''}${t.ripeCoins > 0 && !t.expired ? ' ripe' : ''}${t.expired ? ' expired' : ''}${t.frozen ? ' frozen' : ''}${t.locked ? ' locked' : ''}">
       <div class="emoji">${t.expired ? '💤' : t.frozen ? '🧊' : t.emoji}</div>
-      <div class="name">${esc(t.name)}</div>
+      <div class="name">${esc(t.name)}${premium ? ' <span class="badge">💎 Golden Leaves</span>' : ''}</div>
       <div class="meta">${t.expired ? 'no longer producing' : t.frozen ? '🧹 frozen — mopping the floor!' : yieldText(t)}<br>
-        <span class="sub-num">📈 market ${money(t.priceCents)} ${chgHtml(t.change24hPct)}</span><br>
+        ${premium
+          ? '<span class="sub-num">💎 Golden Leaves tree — bound to your orchard, can\'t be traded or sold.</span><br>'
+          : `<span class="sub-num">📈 market ${money(t.priceCents)} ${chgHtml(t.change24hPct)}</span><br>`}
         <span class="tree-timer" data-next-fruit="${t.nextFruitAt || 0}" data-ripe="${t.ripeCoins}">${t.ripeCoins > 0 ? '🧺 ' + t.ripeCoins.toLocaleString() + ' coins ripe' : (t.expired ? '💤 expired' : countdown(t.nextFruitAt))}</span><br>
         <span>${lifeLeft}</span>${frozenLeft}</div>
       ${t.locked ? `<div class="meta">🔒 Locked in a pending ${t.lockedLimitOrder ? 'limit order' : 'trade'}</div>` : ''}
       <button class="small" data-collect="${t.id}" ${t.ripeCoins && !t.locked ? '' : 'disabled'}>Collect</button>
       ${promo && promo.boosterAvailable && !t.expired && !t.frozen ? `<button class="small skip" data-skip="${t.id}" style="margin-top:6px">⏩ Skip 1h — FREE</button>` : ''}
-      <button class="small ghost" data-sell="${t.id}" style="margin-top:6px" ${t.locked || !marketStatus().open ? 'disabled' : ''}>${marketStatus().open ? `Sell · get ${money(sellNet)}` : '🌙 Market closed'}</button>
+      ${premium
+        ? '<button class="small ghost" type="button" style="margin-top:6px" disabled>Bound — can\'t sell</button>'
+        : `<button class="small ghost" data-sell="${t.id}" style="margin-top:6px" ${t.locked || !marketStatus().open ? 'disabled' : ''}>${marketStatus().open ? `Sell · get ${money(sellNet)}` : '🌙 Market closed'}</button>`}
     </div>`;
+  };
+  setHtml('orchard', groupOrchardTrees(me.trees).map(g => {
+    if (g.count === 1) return orchardTreeCard(g.trees[0], false);
+    const expanded = expandedOrchardSpecies.has(g.species);
+    const folder = `
+    <div class="tree folder${g.premium ? ' premium' : ''}${g.ripeCollectable > 0 ? ' ripe' : ''}">
+      <div class="emoji">📁${g.emoji}</div>
+      <div class="name">📁 ${esc(g.name)} ×${g.count}${g.premium ? ' <span class="badge">💎 Golden Leaves</span>' : ''}</div>
+      <div class="meta">${g.cosmetic
+        ? '🌸 Decorative supporter tree — bound to your orchard, no fruit.'
+        : `${fmtYield(g.rateTotal)} coins/hr total<br>🧺 ${g.ripeTotal.toLocaleString()} coins ripe total`
+          + (g.expiredCount ? `<br>${g.expiredCount} expired` : '')
+          + (g.lockedCount ? `<br>🔒 ${g.lockedCount} locked` : '')}</div>
+      <button class="small ghost folder-toggle" type="button" data-folder-toggle="${g.species}" aria-expanded="${expanded}">${expanded ? 'Collapse ▴' : 'Expand ▾'}</button>
+      ${g.cosmetic ? '' : `<button class="small folder-collect" type="button" data-folder-collect="${g.species}" ${g.ripeCollectable > 0 ? '' : 'disabled'}>🧺 Collect folder · ${g.ripeCollectable.toLocaleString()} coins</button>`}
+    </div>`;
+    return folder + (expanded ? g.trees.map(t => orchardTreeCard(t, true)).join('') : '');
   }).join(''));
+
+  setHtml('premium-shop', ((me.supportShop && me.supportShop.premiumTrees) || []).map(item => `
+    <div class="tree premium">
+      <div class="emoji">${item.emoji}</div>
+      <div class="name">${esc(item.name)}${item.ownedCount ? ' · ×' + item.ownedCount : ''}</div>
+      <div class="meta"><span class="premium-payout">🔥 Insane payout: ${item.coinsPerHour.toLocaleString()} coins/hr · ⏳ ${item.lifespanDays} days</span><br>Bound to your orchard — can't be traded or sold.</div>
+      <button type="button" data-premium-buy="${item.id}" ${item.affordable ? '' : 'disabled'}>${item.affordable ? 'Buy · 💎 ' + item.priceLeaves.toLocaleString() : 'Not enough Golden Leaves'}</button>
+    </div>`).join(''));
 
   setHtml('shop', state.catalog.map(s => `
     <div class="tree">
@@ -4437,7 +4654,8 @@ document.addEventListener('click', async e => {
   const packBtn = e.target.closest('[data-leaf-pack]');
   const buyBtn = e.target.closest('[data-cosmetic-buy]');
   const equipBtn = e.target.closest('[data-cosmetic-equip]');
-  if (!packBtn && !buyBtn && !equipBtn) return;
+  const premiumBtn = e.target.closest('[data-premium-buy]');
+  if (!packBtn && !buyBtn && !equipBtn && !premiumBtn) return;
   const msg = $('support-msg');
   try {
     if (packBtn) {
@@ -4450,6 +4668,30 @@ document.addEventListener('click', async e => {
     if (equipBtn) {
       equipBtn.disabled = true;
       applyState(await api('/api/support/equip', { itemId: equipBtn.dataset.cosmeticEquip }));
+      return;
+    }
+    if (premiumBtn) {
+      const itemId = premiumBtn.dataset.premiumBuy;
+      const shop = state && state.me && state.me.supportShop;
+      const item = shop && (shop.premiumTrees || []).find(i => i.id === itemId);
+      if (!item) return;
+      await confirmAndRun({
+        title: 'Confirm Golden Leaves tree?',
+        rows: [
+          ['Tree', item.emoji + ' ' + item.name],
+          ['Price', '💎 ' + item.priceLeaves.toLocaleString() + ' Golden Leaves'],
+          ['Yield', '🔥 ' + item.coinsPerHour.toLocaleString() + ' coins/hr'],
+          ['Lifespan', item.lifespanDays + ' days'],
+          ['Leaves after', '💎 ' + (shop.goldenLeaves - item.priceLeaves).toLocaleString()],
+        ],
+        note: "Bound to your orchard — can't be traded or sold. No cash value.",
+        confirmText: '💎 Buy',
+        run: async () => {
+          const s = await api('/api/support/buy-premium-tree', { itemId });
+          applyState(s, s.supportMessage || '');
+          if (state && state.me) renderSupport(state.me);
+        },
+      });
       return;
     }
     const itemId = buyBtn.dataset.cosmeticBuy;
@@ -4472,6 +4714,7 @@ document.addEventListener('click', async e => {
     });
   } catch (err) {
     if (msg) msg.textContent = err.message;
+    const gm = $('game-msg'); if (gm) gm.textContent = err.message;
     if (state && state.me) renderSupport(state.me);
   }
 });
@@ -4585,6 +4828,7 @@ function openMenu(section) {
 }
 function closeMenu() { $('menu-overlay').classList.add('hidden'); }
 $('menu-btn').onclick = () => openMenu();
+$('support-shop-btn').onclick = () => openMenu('support');
 $('menu-close').onclick = closeMenu;
 $('menu-overlay').addEventListener('click', e => {
   if (e.target === $('menu-overlay')) closeMenu(); // tap outside closes
@@ -4604,8 +4848,17 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.21-3';
+const APP_VERSION = '2026.12.21-4';
 const CHANGELOG = [
+  {
+    version: '2026.12.21-4',
+    title: 'Golden Leaves trees update',
+    items: [
+      '💎 <b>Golden Leaves trees are here</b> — 🔥 insane payouts normal trees can\'t get: 🌟 Starfruit 500 coins/hr · 🔮 Crystal 1,200/hr · 🌌 Galaxy 3,000/hr for 7 days. Bound to your orchard.',
+      '❤️ <b>Shop button on the main page</b> — tap ❤️ Support / 💎 Shop at the top to open the supporter shop anytime.',
+      '📁 <b>Orchard folders</b> — trees of the same kind stack into one 📁 folder with totals. Tap to expand, collect per folder or all at once.',
+    ],
+  },
   {
     version: '2026.12.21-3',
     title: 'Supporter shop update',
@@ -5182,6 +5435,8 @@ $('ig-daily-apply').addEventListener('click', async () => {
 
 document.addEventListener('click', async e => {
   const buy = e.target.closest('[data-buy]');
+  const folderToggle = e.target.closest('[data-folder-toggle]');
+  const folderCollect = e.target.closest('[data-folder-collect]');
   const collect = e.target.closest('[data-collect]');
   const sell = e.target.closest('[data-sell]');
   const skip = e.target.closest('[data-skip]');
@@ -5209,6 +5464,21 @@ document.addEventListener('click', async e => {
         if (buy.isConnected) buy.disabled = !marketStatus().open
           || state.me.balanceCents < sp.priceCents;
       }
+    }
+    else if (folderToggle) {
+      const sp = folderToggle.dataset.folderToggle;
+      if (expandedOrchardSpecies.has(sp)) expandedOrchardSpecies.delete(sp);
+      else expandedOrchardSpecies.add(sp);
+      try { localStorage.setItem('bat-orchard-expanded', JSON.stringify([...expandedOrchardSpecies])); } catch {}
+      render();
+    }
+    else if (folderCollect) {
+      const ids = state.me.trees
+        .filter(t => t.species === folderCollect.dataset.folderCollect && !t.locked)
+        .map(t => t.id);
+      folderCollect.disabled = true;
+      const s = await api('/api/collect', { treeIds: ids });
+      applyState(s, s.collectedCoins ? `Collected ${s.collectedCoins.toLocaleString()} coins 🪙` : 'No ripe fruit yet — trees pay out every hour.');
     }
     else if (collect) {
       const s = await api('/api/collect', { treeId: Number(collect.dataset.collect) });

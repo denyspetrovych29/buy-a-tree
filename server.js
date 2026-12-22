@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.21-3';
+const APP_VERSION = '2026.12.21-4';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -114,10 +114,14 @@ function isCs2Species(speciesId) { return CS2_SPECIES_IDS.has(speciesId); }
 
 // ---------- ❤️ Supporter shop: 💎 Golden Leaves (safe model) ----------
 // Real money buys ONLY Golden Leaves, and leaves buy ONLY fixed-price
-// cosmetics. Coins stay free/earned, roulettes take free coins only, and
-// there is NO conversion either way (leaves <-> coins), so paid chance
-// never exists. Cosmetic trees are decorative: 0 yield, bound to the
-// account, excluded from market/trades/limit orders/sell-back/quests.
+// items (cosmetics + premium yield trees) — never chance. Coins stay
+// free/earned, roulettes take free coins only, and there is NO direct
+// conversion either way (leaves <-> coins), so paid chance never exists.
+// Cosmetic trees are decorative: 0 yield, bound to the account, excluded
+// from market/trades/limit orders/sell-back/quests. Premium yield trees
+// (owner, 2026-12-21) are leaves-only, bound the same way (non-tradable,
+// non-sellable, excluded from market/limit orders), but grow real fruit
+// coins for a fixed 7-day life and count in orchard/quests/leaderboard.
 const COSMETIC_TREE_CATALOG = [
   { id: 'cosmetic-sakura', name: 'Sakura Tree', emoji: '🌸', priceCents: 0, coinsPerHour: 0, cosmetic: true },
   { id: 'cosmetic-palm',   name: 'Palm Tree',   emoji: '🌴', priceCents: 0, coinsPerHour: 0, cosmetic: true },
@@ -127,8 +131,29 @@ for (const sp of COSMETIC_TREE_CATALOG) speciesById[sp.id] = sp;
 const COSMETIC_SPECIES_IDS = new Set(COSMETIC_TREE_CATALOG.map(sp => sp.id));
 function isCosmeticSpecies(speciesId) { return COSMETIC_SPECIES_IDS.has(speciesId); }
 for (const id of COSMETIC_SPECIES_IDS) EXCLUDED_SPECIES_IDS.add(id);
+// 💎 Premium yield trees: leaves-only, bound, 7-day life, real fruit.
+// priceCents 0 = never coin-priced / never on the market (yield ratio 1,
+// so fruit pay is exactly the listed coins/hr, no market scaling).
+const PREMIUM_TREE_CATALOG = [
+  { id: 'premium-starfruit', name: 'Starfruit Tree', emoji: '🌟', priceCents: 0, coinsPerHour: 500, premium: true, priceLeaves: 250, lifespanDays: 7 },
+  { id: 'premium-crystal',   name: 'Crystal Tree',   emoji: '🔮', priceCents: 0, coinsPerHour: 1200, premium: true, priceLeaves: 500, lifespanDays: 7 },
+  { id: 'premium-galaxy',    name: 'Galaxy Tree',    emoji: '🌌', priceCents: 0, coinsPerHour: 3000, premium: true, priceLeaves: 1000, lifespanDays: 7 },
+];
+for (const sp of PREMIUM_TREE_CATALOG) speciesById[sp.id] = sp;
+const PREMIUM_SPECIES_IDS = new Set(PREMIUM_TREE_CATALOG.map(sp => sp.id));
+function isPremiumSpecies(speciesId) { return PREMIUM_SPECIES_IDS.has(speciesId); }
+for (const id of PREMIUM_SPECIES_IDS) EXCLUDED_SPECIES_IDS.add(id);
+const PREMIUM_TREE_ITEMS = PREMIUM_TREE_CATALOG.map(sp => ({
+  id: 'premium-' + sp.id.replace('premium-', ''), kind: 'premium-tree', species: sp.id,
+  emoji: sp.emoji, name: sp.name, priceLeaves: sp.priceLeaves,
+  coinsPerHour: sp.coinsPerHour, lifespanDays: sp.lifespanDays,
+  desc: `🔥 Insane payout: ${sp.coinsPerHour.toLocaleString('en-US')} coins/hr for ${sp.lifespanDays} days. Bound to your orchard — can't be traded or sold.`,
+}));
+const premiumTreeItemById = Object.fromEntries(PREMIUM_TREE_ITEMS.map(i => [i.id, i]));
 function isExcludedSpecies(speciesId) { return EXCLUDED_SPECIES_IDS.has(speciesId); }
 function notTradeableMsg(speciesId) {
+  if (isPremiumSpecies(speciesId))
+    return '💎 Golden Leaves trees are bound to your orchard — they can\'t be traded.';
   return isCosmeticSpecies(speciesId)
     ? '🌸 Decorative supporter trees are bound to your orchard — they can\'t be traded.'
     : CS2_NOT_TRADEABLE_MSG;
@@ -214,6 +239,13 @@ function supportShopState(user) {
     packs: LEAF_PACKS.map(pack => ({ ...pack, priceLabel: '$' + (pack.amountCents / 100).toFixed(2) })),
     items: COSMETIC_ITEMS.map(item => ({
       ...item, owned: owned.has(item.id), equipped: isEquipped(item),
+      affordable: user.goldenLeaves >= item.priceLeaves,
+    })),
+    // 💎 Premium yield trees are repeatable (buy as many as you like),
+    // unlike one-time cosmetics — ownedCount is just for display.
+    premiumTrees: PREMIUM_TREE_ITEMS.map(item => ({
+      ...item,
+      ownedCount: user.trees.filter(t => t.species === item.species).length,
       affordable: user.goldenLeaves >= item.priceLeaves,
     })),
     equipped: { ...eq },
@@ -563,7 +595,7 @@ function marketEntry(speciesId) {
   return db.market.species[speciesId] || null;
 }
 function marketPriceCents(speciesId) {
-  if (isCosmeticSpecies(speciesId)) return 0; // decorative, never priced
+  if (isCosmeticSpecies(speciesId) || isPremiumSpecies(speciesId)) return 0; // bound, never market-priced
   const sp = speciesById[speciesId];
   if (!sp) return 0;
   const m = marketEntry(speciesId);
@@ -1937,8 +1969,14 @@ function newTree(speciesId) {
   return {
     id: db.nextTreeId++, species: speciesId, plantedAt: at, lastCollectAt: at,
     // Cosmetic trees are permanent decorations (no expiry, no yield).
-    expiresAt: isCosmeticSpecies(speciesId) ? at + 100 * 365 * DAY : at + lifespanMs(),
+    // Premium Golden Leaves trees live a fixed 7 days, whatever the
+    // owner's general tree-lifespan setting is.
+    expiresAt: isCosmeticSpecies(speciesId) ? at + 100 * 365 * DAY
+      : isPremiumSpecies(speciesId) ? at + speciesById[speciesId].lifespanDays * DAY
+      : at + lifespanMs(),
     cosmetic: isCosmeticSpecies(speciesId) || undefined,
+    premium: isPremiumSpecies(speciesId) || undefined,
+    bound: (isCosmeticSpecies(speciesId) || isPremiumSpecies(speciesId)) || undefined,
     yieldCoinsPerHour: sp ? sp.coinsPerHour : 0, // locked in at planting
   };
 }
@@ -2040,12 +2078,14 @@ function treeView(tree, at, user) {
   const frozen = !expired && treeFrozen(tree, at);
   const fUntil = frozen ? frozenUntil(tree, at) : null;
   const cosmetic = isCosmeticSpecies(tree.species);
+  const premium = isPremiumSpecies(tree.species);
   return {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
-    cosmetic,
+    cosmetic, premium, bound: cosmetic || premium,
+    lifespanDays: premium ? sp.lifespanDays : null,
     coinsPerHour: treeYield(tree), baseCoinsPerHour: treeBaseYield(tree),
     yieldChangePct: yieldChangePct(tree.species),
-    sellCents: cosmetic ? 0 : Math.floor(marketPriceCents(tree.species) / 2),
+    sellCents: (cosmetic || premium) ? 0 : Math.floor(marketPriceCents(tree.species) / 2),
     priceCents: marketPriceCents(tree.species), basePriceCents: sp.priceCents,
     change24hPct: marketChange24hPct(tree.species), locked: treeLocked(tree),
     lockedLimitOrder: !!tree.lockedLimitOrderId, tradable: !isExcludedSpecies(tree.species),
@@ -2953,12 +2993,16 @@ const routes = {
   'POST /api/collect': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
-    const { treeId } = await readBody(req);
+    const { treeId, treeIds } = await readBody(req);
     const at = now();
+    // 📁 Folder collect: treeIds collects just that species stack.
+    const onlyIds = Array.isArray(treeIds)
+      ? new Set(treeIds.filter(id => Number.isInteger(id)).slice(0, 500)) : null;
     let gained = 0;
     for (const tree of sess.user.trees) {
       if (treeLocked(tree)) continue; // escrowed/locked: fruit stays on the tree
-      if (treeId != null && tree.id !== treeId) continue;
+      if (onlyIds && !onlyIds.has(tree.id)) continue;
+      if (!onlyIds && treeId != null && tree.id !== treeId) continue;
       const hours = ripeHours(tree, at);
       if (hours > 0) {
         gained += ripeCoinsFor(sess.user, tree, at);
@@ -2994,6 +3038,8 @@ const routes = {
     const tree = u.trees[idx];
     if (isCosmeticSpecies(tree.species))
       return sendJson(res, 400, { error: '🌸 Decorative supporter trees are bound to your orchard — they can\'t be sold.' });
+    if (isPremiumSpecies(tree.species))
+      return sendJson(res, 400, { error: '💎 Golden Leaves trees are bound to your orchard — they can\'t be sold.' });
     if (treeLocked(tree)) return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade or limit order — cancel it first.' });
     if (rejectIfMarketClosed(res)) return; // 🌙 no sell-backs while closed
     const sp = speciesById[tree.species];
@@ -3917,7 +3963,7 @@ const routes = {
   },
 
 
-  // ---------- ❤️ Supporter shop (💎 Golden Leaves, cosmetics only) ----------
+  // ---------- ❤️ Supporter shop (💎 Golden Leaves, fixed-price items) ----------
   'POST /api/support/checkout': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
@@ -3939,7 +3985,7 @@ const routes = {
       'line_items[0][price_data][unit_amount]': String(pack.amountCents),
       'line_items[0][price_data][product_data][name]': `💎 ${pack.label} — Buy a Tree supporter shop`,
       'line_items[0][price_data][product_data][description]':
-        'Virtual cosmetics only. No cash value, cannot be converted to coins.',
+        'Virtual items only. No cash value, cannot be converted to coins.',
       'metadata[userKey]': sess.key,
       'metadata[username]': sess.user.username,
       'metadata[packId]': pack.id,
@@ -4037,6 +4083,36 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.supportMessage = `✅ ${item.emoji} ${item.name} is yours!`;
+    sendJson(res, 200, state);
+  },
+
+  // 💎 Premium yield trees: leaves-only, repeatable, bound on planting.
+  // No market-hours gate (not a market buy) and no coin price ever.
+  'POST /api/support/buy-premium-tree': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const { itemId } = await readBody(req);
+    const item = premiumTreeItemById[itemId];
+    if (!item) return sendJson(res, 400, { error: 'Unknown Golden Leaves tree.' });
+    const u = sess.user;
+    ensureCosmetics(u);
+    if (u.goldenLeaves < item.priceLeaves)
+      return sendJson(res, 400, { error: `Not enough Golden Leaves — you need 💎 ${item.priceLeaves.toLocaleString('en-US')}.` });
+    u.goldenLeaves -= item.priceLeaves;
+    const tree = newTree(item.species);
+    u.trees.push(tree);
+    recordPurchase(u, {
+      kind: 'premium-tree', label: `${item.emoji} ${item.name}`,
+      leavesDelta: -item.priceLeaves, itemId: item.id, treeId: tree.id,
+    });
+    db.commission.ledger.push({
+      username: u.username, type: 'supporter-tree',
+      tree: `💎 ${item.emoji} ${item.name} (${item.priceLeaves.toLocaleString('en-US')} leaves, ${item.coinsPerHour}/hr, ${item.lifespanDays} days)`,
+      amountCents: 0, commissionCents: 0, at: now(),
+    });
+    await save();
+    const state = publicState(sess);
+    state.supportMessage = `✅ ${item.emoji} ${item.name} planted! ${item.coinsPerHour} coins/hr for ${item.lifespanDays} days 💎`;
     sendJson(res, 200, state);
   },
 
