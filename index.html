@@ -702,6 +702,19 @@
     border-radius:999px;padding:10px 18px;font-size:.95rem;font-weight:700;
     box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:center;pointer-events:none}
   #update-toast.hidden{display:none}
+  /* 🎉 Game toast: visible feedback over the farm (land buys, errors) */
+  #game-toast{position:fixed;left:50%;transform:translateX(-50%) translateY(16px);
+    bottom:calc(28px + var(--sab));z-index:120;max-width:min(92vw,460px);
+    background:linear-gradient(180deg,rgba(46,84,32,.97),rgba(24,48,18,.97));
+    color:#f2ffd9;border:2px solid rgba(190,242,100,.75);border-radius:999px;
+    padding:12px 22px;font-size:1rem;font-weight:800;text-align:center;
+    box-shadow:0 14px 36px rgba(0,0,0,.55);pointer-events:none;opacity:0;
+    transition:opacity .22s ease,transform .22s ease}
+  #game-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #game-toast.error{background:linear-gradient(180deg,rgba(96,32,32,.97),rgba(56,18,18,.97));
+    border-color:rgba(248,113,113,.8);color:#ffe4e4}
+  @keyframes hudPulse{0%{transform:scale(1)}35%{transform:scale(1.28)}100%{transform:scale(1)}}
+  #hud-land.pulse{animation:hudPulse .7s ease 2;background:rgba(101,163,13,.75);color:#fff}
   #update-toast.tappable{pointer-events:auto;cursor:pointer;min-height:44px}
   .info-card ul{margin:6px 0 6px 20px}
   .info-card li{margin:5px 0;line-height:1.45}
@@ -1089,7 +1102,7 @@
   body.play-mode header{position:fixed;top:calc(12px + var(--sat));left:calc(14px + var(--sal));
     right:calc(14px + var(--sar));z-index:60;display:flex;align-items:center;gap:8px;
     padding:6px 8px;border-radius:999px;background:rgba(20,36,18,.78);
-    border:2px solid rgba(255,214,140,.55);backdrop-filter:blur(8px);
+    border:2px solid rgba(255,214,140,.55);
     box-shadow:0 8px 24px rgba(0,0,0,.4)}
   body.play-mode header h1,body.play-mode #support-shop-btn{display:none}
   #hud-profile{display:none;align-items:center;gap:8px;background:none;border:none;
@@ -1324,6 +1337,7 @@
 
   <!-- ✨ Auto-update toast -->
   <div id="update-toast" class="hidden" role="status" aria-live="polite"></div>
+  <div id="game-toast" role="status" aria-live="polite"></div>
 
   <!-- 📈 Tree market chart detail (tap a species in Trades) -->
   <div id="market-detail-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="md-title">
@@ -2457,6 +2471,16 @@ Object.assign(I18N_DICT, {
     ["🎷 <b>Nueva música jazz</b>: un trío acogedor con bajo caminante suena en la granja. Toca en cualquier lugar para empezar, 🔊 para silenciar.",
      "🎷 <b>Нова джазова музика</b> — затишне тріо з крокуючим басом грає на фермі. Торкніться будь-де, щоб почати, 🔊 — вимкнути звук."],
 });
+Object.assign(I18N_DICT, {
+  "Land & smoothness fix update": ["Actualización de tierra y suavidad", "Оновлення землі та плавності"],
+  "🌱 <b>Buying land works visibly now</b> — new +Plant plots appear on your farm, the camera glides to them, and you get a clear message. Not enough coins? The game tells you instead of doing nothing.":
+    ["🌱 <b>Comprar tierra ahora se ve</b>: aparecen nuevas parcelas +Plantar, la cámara se desliza hasta ellas y recibes un mensaje claro. ¿Sin monedas? El juego te avisa en vez de no hacer nada.",
+     "🌱 <b>Купівля землі тепер видима</b> — нові ділянки +Посадити з'являються на фермі, камера плавно їде до них, і ви отримуєте чітке повідомлення. Не вистачає монет? Гра скаже про це, а не мовчатиме."],
+  "⚡ <b>Even smoother</b> — trees and buildings are pre-rendered sprites now, so swiping and zooming hold a higher frame rate.":
+    ["⚡ <b>Aún más suave</b>: árboles y edificios ahora son sprites pre-renderizados, así deslizar y hacer zoom mantiene más FPS.",
+     "⚡ <b>Ще плавніше</b> — дерева й будівлі тепер попередньо намальовані спрайти, тож гортання та зум тримають вищий FPS."],
+  "Land purchase failed.": ["La compra de tierra falló.", "Купівля землі не вдалася."],
+});
 I18N_PATTERNS.push(
   ["^🌱 (\\d+) / (\\d+) plots used — land full! Buy more land to plant new trees\\.$",
    "🌱 $1 / $2 parcelas usadas: ¡tierra llena! Compra más tierra para plantar árboles nuevos.",
@@ -2831,6 +2855,16 @@ function confirmAndRun({ title, rows, note, confirmText, run }) {
   });
 }
 
+let gameToastTimer = 0;
+function showGameToast(msg, isError) {
+  const el = $('game-toast');
+  if (!el || !msg) return;
+  el.textContent = translateText(String(msg).replace(/<[^>]*>/g, ''));
+  el.classList.toggle('error', !!isError);
+  el.classList.add('show');
+  clearTimeout(gameToastTimer);
+  gameToastTimer = setTimeout(() => el.classList.remove('show'), isError ? 4200 : 3400);
+}
 let lastStateJson = '';
 function applyState(next, msg) {
   state = next;
@@ -2858,7 +2892,7 @@ function applyState(next, msg) {
       if (state.me) updateOwnerModeBar(state.me);
     }
   }
-  if (msg) $('game-msg').textContent = msg;
+  if (msg) { $('game-msg').textContent = msg; showGameToast(msg); }
 }
 // Only touch the DOM when the HTML actually changed — rebuilding lists
 // every second was the main cause of tab-switch lag on phones.
@@ -3099,12 +3133,22 @@ function gardenLayout(groups, emptyCount = 6, land = null) {
     groves.push(grove);
   });
   const freePlots = land ? land.free : emptyCount;
-  const empties = FARM_EMPTY_PLOTS.slice(0, Math.min(emptyCount, freePlots))
-    .map(([x, y]) => ({ kind: 'empty', x, y }));
+  // 🌱 Empty +Plant plots scale with free land (was hard-capped at 6,
+  // so buying land changed nothing on the farm — "nothing happens").
+  const shownEmpties = Math.max(0, Math.min(emptyCount, freePlots));
+  const empties = [];
+  for (let i = 0; i < shownEmpties; i++) {
+    const col = i % 3, row = Math.floor(i / 3);
+    empties.push({ kind: 'empty',
+      x: [885, 1415, 1945][col], y: 1215 + row * 425, fresh: i >= 6 });
+  }
   const lastY = groves.length ? Math.max(...groves.map(g => g.y)) : 0;
+  const emptyBottom = shownEmpties > 6
+    ? 1215 + (Math.ceil(shownEmpties / 3) - 1) * 425 + 240 : 0;
   // 🔒 Locked expansion land south of the groves: greyed fenced plots
-  // with a price sign — tap to buy more land.
-  const lockedY = Math.max(1870, lastY + 420);
+  // with a price sign — tap to buy more land. It moves south as the
+  // unlocked +Plant field grows, so new land visibly appears.
+  const lockedY = Math.max(1870, lastY + 420, emptyBottom);
   const cheapest = land && land.expansions && land.expansions[0];
   const lockedPlots = [700, 1400, 2100].map(x => ({
     kind: 'land', x, y: lockedY,
@@ -3405,7 +3449,7 @@ function syncGardenView(me) {
   ).join('|') + '#land' + (me.land ? me.land.capacity + '/' + me.land.used : '');
   if (sig !== garden.sig) {
     garden.sig = sig;
-    garden.layout = gardenLayout(groupOrchardTrees(me.trees), 6, me.land || null);
+    garden.layout = gardenLayout(groupOrchardTrees(me.trees), 18, me.land || null);
     if (garden.selected) {
       const g = garden.layout.groves.find(x => x.species === garden.selected);
       if (g) openGardenSheet(g); else closeGardenSheet();
@@ -3443,6 +3487,7 @@ function gardenFrame(ts) {
     if (next !== perf.tier && perf.cool <= 0) {
       perf.tier = next; perf.cool = 240; // ~4s before next change
       farmStatic.key = '';               // re-render terrain at new quality
+      farmSprites.clear();               // sprites re-render at new quality
       gardenResize(true);                // apply new DPR cap
     }
   }
@@ -3456,8 +3501,28 @@ function gardenFrame(ts) {
     gardenClampCamera(garden.cam, garden.layout.bounds,
       Number(c.dataset.cssW) || 360, Number(c.dataset.cssH) || 460);
   }
+  if (garden.camTarget && garden.pointers.size === 0) {
+    const dx = garden.camTarget.x - garden.cam.x;
+    const dy = garden.camTarget.y - garden.cam.y;
+    if (Math.hypot(dx, dy) < 6) garden.camTarget = null;
+    else {
+      const k = 1 - Math.pow(0.0015, dt); // smooth glide
+      garden.cam.x += dx * k; garden.cam.y += dy * k;
+      const c2 = gardenCanvas();
+      gardenClampCamera(garden.cam, garden.layout.bounds,
+        Number(c2.dataset.cssW) || 360, Number(c2.dataset.cssH) || 460);
+    }
+  }
   const walkers = garden.farm.walkers;
-  for (let i = 0; i < walkers.length; i++) farmUpdateWalker(walkers[i], dt);
+  garden.frameNo = (garden.frameNo || 0) + 1;
+  for (let i = 0; i < walkers.length; i++) {
+    const a = walkers[i];
+    // ⚡ far/offscreen animals update at 1/4 rate with bigger dt
+    if (!farmVisible(a.x, a.y, 420)) {
+      if ((garden.frameNo + i) % 4) continue;
+      farmUpdateWalker(a, dt * 4);
+    } else farmUpdateWalker(a, dt);
+  }
   gardenDraw(ts, dt);
   garden.raf = requestAnimationFrame(gardenFrame);
 }
@@ -3482,8 +3547,10 @@ function farmDrawSky(t, phase){
   }
   gctx.fillStyle=g; gctx.fillRect(0,0,gview.w,gview.h);
   var sx=gview.w-86, sy=phase==="sunset"?gview.h*.34:74;
-  var glow=gctx.createRadialGradient(sx,sy,8,sx,sy,95);
-  glow.addColorStop(0,phase==="night"?"rgba(226,232,240,.8)":"rgba(255,236,160,.95)"); glow.addColorStop(1,"rgba(255,236,160,0)");
+  var glowKey=phase+':'+sx+':'+Math.round(sy);
+  var glow=skyGradCache[glowKey];
+  if(!glow){ glow=gctx.createRadialGradient(sx,sy,8,sx,sy,95);
+  glow.addColorStop(0,phase==="night"?"rgba(226,232,240,.8)":"rgba(255,236,160,.95)"); glow.addColorStop(1,"rgba(255,236,160,0)"); skyGradCache[glowKey]=glow; }
   gctx.fillStyle=glow; farmCircle(sx,sy,95); gctx.fill();
   gctx.fillStyle=phase==="night"?"#e2e8f0":"#ffe98a"; farmCircle(sx,sy,phase==="night"?22:30); gctx.fill();
   if(phase!=="night"){ gctx.fillStyle="#fff3b0"; farmCircle(sx,sy,24); gctx.fill(); }
@@ -4118,6 +4185,47 @@ function farmCanopyBlob(x,y,r,colors,seed){
     farmCircle(x+Math.cos(a)*rr,y+Math.sin(a)*rr*.8,r*.13); gctx.fill();
   }
 }
+// ⚡ Sprite cache: trees/buildings are pre-rendered once to offscreen
+// canvases (per species/kind + language + quality) and blitted with
+// drawImage per frame — no per-frame gradients/canopy blobs/iso boxes.
+const farmSprites = new Map();
+function farmSprite(key, w, h, ax, ay, render) {
+  let sp = farmSprites.get(key);
+  if (sp) return sp;
+  if (farmSprites.size > 90) farmSprites.clear();
+  const SS = garden.perf.tier >= 2 ? 1 : 2; // quality-scaled sprites
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(w * SS); cv.height = Math.ceil(h * SS);
+  const prev = gctx;
+  gctx = cv.getContext('2d');
+  gctx.setTransform(SS, 0, 0, SS, ax * SS, ay * SS);
+  try { render(); } finally { gctx = prev; }
+  sp = { cv, w, h, ax, ay };
+  farmSprites.set(key, sp);
+  return sp;
+}
+function farmDrawSprite(sp, x, y, scale) {
+  const sc = scale || 1;
+  gctx.drawImage(sp.cv, x - sp.ax * sc, y - sp.ay * sc, sp.w * sc, sp.h * sc);
+}
+function farmTreeSprite(g) {
+  const key = 'tree|' + g.species + '|' + g.kind + '|' + (g.premium ? 1 : 0)
+    + '|' + (g.decorative ? 1 : 0) + '|' + (g.group.ripeCollectable > 0 ? 1 : 0)
+    + '|' + g.canopy.join(',') + '|' + garden.perf.tier;
+  return farmSprite(key, 340, 380, 170, 310, () =>
+    farmDrawTree(g, { x: 0, y: 0, s: 1, phase: 0 }, 0));
+}
+function farmDrawTreeCached(g, tr, t) {
+  const sway = Math.sin(t * .0011 + tr.phase) * 2.4;
+  farmDrawSprite(farmTreeSprite(g), tr.x + sway, tr.y, tr.s);
+}
+function farmBuildingSprite(kind, render) {
+  const key = 'bld|' + kind + '|' + currentLang + '|' + garden.perf.tier;
+  const dims = { barn: [560, 460, 280, 360], shop: [380, 400, 190, 320],
+    ranks: [260, 300, 130, 210], notice: [300, 340, 150, 260],
+    market: [380, 380, 190, 300] }[kind];
+  return farmSprite(key, dims[0], dims[1], dims[2], dims[3], render);
+}
 function farmDrawTree(g,tr,t){
   var sway=Math.sin(t*.0011+tr.phase)*2.4;
   gctx.save(); gctx.translate(tr.x,tr.y); gctx.scale(tr.s,tr.s);
@@ -4517,18 +4625,33 @@ function gardenBuildDrawItems(layout) {
   const items = [
     { y: 488, fn: () => farmDrawFarmhouse(380, 470, garden.frameT) },
     { y: 524, fn: () => farmDrawMailbox(760, 520, garden.frameT) },
-    { y: 488, fn: () => farmDrawShopBuilding(1120, 470, garden.frameT) },
-    { y: 838, fn: () => farmDrawBarn(2620, 820) },
-    { y: 488, fn: () => { farmDrawMarketStall(1620, 470, garden.frameT);
+    { y: 488, fn: () => { if (farmVisible(1120, 470, 340))
+        farmDrawSprite(farmBuildingSprite('shop',
+          () => farmDrawShopBuilding(0, 0, 0)), 1120, 470); } },
+    { y: 838, fn: () => { if (farmVisible(2620, 820, 420))
+        farmDrawSprite(farmBuildingSprite('barn',
+          () => farmDrawBarn(0, 0)), 2620, 820); } },
+    { y: 488, fn: () => { if (!farmVisible(1620, 470, 360)) return;
+        farmDrawSprite(farmBuildingSprite('market',
+          () => farmDrawMarketStall(0, 0, 0)), 1620, 470);
         farmDrawBadge(1732, 302, garden.badges.market); } },
-    { y: 486, fn: () => { gctx.save(); gctx.translate(1320, 486); gctx.scale(.62,.62);
-        gctx.translate(-1320,-486); farmDrawMarketStall(1320, 486, garden.frameT); gctx.restore(); } },
-    { y: 486, fn: () => { gctx.save(); gctx.translate(1920, 486); gctx.scale(.62,.62);
-        gctx.translate(-1920,-486); farmDrawMarketStall(1920, 486, garden.frameT); gctx.restore(); } },
+    { y: 486, fn: () => { if (!farmVisible(1320, 486, 300)) return;
+        farmDrawSprite(farmBuildingSprite('market',
+          () => farmDrawMarketStall(0, 0, 0)), 1320, 486, .62); } },
+    { y: 486, fn: () => { if (!farmVisible(1920, 486, 300)) return;
+        farmDrawSprite(farmBuildingSprite('market',
+          () => farmDrawMarketStall(0, 0, 0)), 1920, 486, .62); } },
     { y: 485, fn: () => farmDrawRoulettePavilion(2280, 455, garden.frameT) },
-    { y: 450, fn: () => farmDrawRanksSign(2620, 430) },
+    { y: 450, fn: () => { if (farmVisible(2620, 430, 260))
+        farmDrawSprite(farmBuildingSprite('ranks',
+          () => farmDrawRanksSign(0, 0)), 2620, 430); } },
     { y: 1314, fn: () => farmDrawGoldenTree(300, 1300, garden.frameT) },
-    { y: 614, fn: () => farmDrawNoticeBoard(575, 610, garden.frameT) },
+    { y: 614, fn: () => { if (farmVisible(575, 610, 300))
+        farmDrawSprite(farmBuildingSprite('notice', () => {
+          const b = garden.badges.tasks; garden.badges.tasks = 0;
+          farmDrawNoticeBoard(0, 0, 0); garden.badges.tasks = b;
+        }), 575, 610);
+        farmDrawBadge(575 + 66, 610 - 196, garden.badges.tasks); } },
     { y: 960, fn: () => farmDrawHayBale(2380, 960, 1) },
     { y: 1010, fn: () => farmDrawHayBale(2480, 1010, 0.82) },
     { y: 620, fn: () => farmDrawCrate(1420, 620, 1, '#e63946') },
@@ -4541,7 +4664,7 @@ function gardenBuildDrawItems(layout) {
     for (const item of grove.trees) {
       items.push({ y: item.y, fn: () => {
         if (!farmVisible(item.x, item.y, 260)) return;
-        farmDrawTree(grove, item, garden.frameT);
+        farmDrawTreeCached(grove, item, garden.frameT);
         gardenDrawTreeOverlay(item, garden.frameT);
       } });
     }
@@ -4780,6 +4903,7 @@ function initGarden() {
       garden.downPos = posOf(e);
       garden.moved = 0;
       garden.vel = { x: 0, y: 0 };
+      garden.camTarget = null;
     } else if (garden.pointers.size === 2) {
       const [a, b] = [...garden.pointers.values()];
       garden.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -4902,22 +5026,48 @@ async function buyLand(plots) {
   const land = landOf(me);
   const exp = (land.expansions || []).find(e => e.plots === plots) || land.expansions[0];
   if (!exp) { showTab('shop'); return; }
-  await confirmAndRun({
-    title: 'Buy more land?',
-    rows: [
-      ['Land', `🌱 +${exp.plots} plots`],
-      ['Capacity after', `${land.capacity + exp.plots} plots`],
-      ['Price', '🪙 ' + exp.priceCoins.toLocaleString() + ' coins'],
-      ['Balance after', money(me.balanceCents - exp.priceCents)],
-    ],
-    note: exp.affordable ? '' : 'Not enough coins yet — collect fruit or sell a tree first.',
-    confirmText: '🌱 Buy land',
-    run: async () => {
-      const st = await api('/api/land/buy', { plots: exp.plots });
-      applyState(st, st.landMessage || '🌱 Land expanded!');
-      showTab('farm');
-    },
-  });
+  if (!exp.affordable) {
+    // 🐛 Was: confirm stayed enabled, API 400 was swallowed silently.
+    showGameToast('Not enough coins yet — collect fruit or sell a tree first.', true);
+    showTab('shop');
+    const card = $('land-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  try {
+    await confirmAndRun({
+      title: 'Buy more land?',
+      rows: [
+        ['Land', `🌱 +${exp.plots} plots`],
+        ['Capacity after', `${land.capacity + exp.plots} plots`],
+        ['Price', '🪙 ' + exp.priceCoins.toLocaleString() + ' coins'],
+        ['Balance after', money(me.balanceCents - exp.priceCents)],
+      ],
+      note: '',
+      confirmText: '🌱 Buy land',
+      run: async () => {
+        const st = await api('/api/land/buy', { plots: exp.plots });
+        applyState(st, st.landMessage || '🌱 Land expanded!');
+        showTab('farm');
+        // 🎉 Visible payoff: HUD pulse, coin burst + camera glide to
+        // the newly unlocked +Plant plots.
+        const hud = $('hud-land');
+        if (hud) { hud.classList.remove('pulse'); void hud.offsetWidth;
+          hud.classList.add('pulse'); }
+        const layout = garden.layout;
+        const fresh = layout && (layout.empties.find(e => e.fresh)
+          || layout.empties[layout.empties.length - 1]
+          || (layout.lockedPlots || [])[1]);
+        if (fresh) {
+          garden.camTarget = { x: fresh.x, y: fresh.y - 60 };
+          gardenCoinBurst(fresh.x, fresh.y - 40, exp.plots);
+          winSound();
+        }
+      },
+    });
+  } catch (err) {
+    showGameToast(err.message || 'Land purchase failed.', true);
+  }
 }
 document.addEventListener('click', e => {
   const landBtn = e.target.closest('[data-land-buy]');
@@ -7433,8 +7583,16 @@ let refreshingApp = false;
 // update screen with these highlights (version marked seen at once, so
 // it never repeats); normal returns keep the quick welcome loading.
 // Reopen the full notes anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.21-12';
+const APP_VERSION = '2026.12.21-13';
 const CHANGELOG = [
+  {
+    version: '2026.12.21-13',
+    title: 'Land & smoothness fix update',
+    items: [
+      '🌱 <b>Buying land works visibly now</b> — new +Plant plots appear on your farm, the camera glides to them, and you get a clear message. Not enough coins? The game tells you instead of doing nothing.',
+      '⚡ <b>Even smoother</b> — trees and buildings are pre-rendered sprites now, so swiping and zooming hold a higher frame rate.',
+    ],
+  },
   {
     version: '2026.12.21-12',
     title: 'Daily tasks & grounded farm update',
