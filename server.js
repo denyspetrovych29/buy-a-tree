@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.21-2';
+const APP_VERSION = '2026.12.21-3';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -111,7 +111,129 @@ const GYM_SPECIES_IDS = new Set([
 ]);
 const EXCLUDED_SPECIES_IDS = new Set([...CS2_SPECIES_IDS, ...GYM_SPECIES_IDS]);
 function isCs2Species(speciesId) { return CS2_SPECIES_IDS.has(speciesId); }
+
+// ---------- ❤️ Supporter shop: 💎 Golden Leaves (safe model) ----------
+// Real money buys ONLY Golden Leaves, and leaves buy ONLY fixed-price
+// cosmetics. Coins stay free/earned, roulettes take free coins only, and
+// there is NO conversion either way (leaves <-> coins), so paid chance
+// never exists. Cosmetic trees are decorative: 0 yield, bound to the
+// account, excluded from market/trades/limit orders/sell-back/quests.
+const COSMETIC_TREE_CATALOG = [
+  { id: 'cosmetic-sakura', name: 'Sakura Tree', emoji: '🌸', priceCents: 0, coinsPerHour: 0, cosmetic: true },
+  { id: 'cosmetic-palm',   name: 'Palm Tree',   emoji: '🌴', priceCents: 0, coinsPerHour: 0, cosmetic: true },
+  { id: 'cosmetic-bamboo', name: 'Bamboo',      emoji: '🎋', priceCents: 0, coinsPerHour: 0, cosmetic: true },
+];
+for (const sp of COSMETIC_TREE_CATALOG) speciesById[sp.id] = sp;
+const COSMETIC_SPECIES_IDS = new Set(COSMETIC_TREE_CATALOG.map(sp => sp.id));
+function isCosmeticSpecies(speciesId) { return COSMETIC_SPECIES_IDS.has(speciesId); }
+for (const id of COSMETIC_SPECIES_IDS) EXCLUDED_SPECIES_IDS.add(id);
 function isExcludedSpecies(speciesId) { return EXCLUDED_SPECIES_IDS.has(speciesId); }
+function notTradeableMsg(speciesId) {
+  return isCosmeticSpecies(speciesId)
+    ? '🌸 Decorative supporter trees are bound to your orchard — they can\'t be traded.'
+    : CS2_NOT_TRADEABLE_MSG;
+}
+
+const LEAF_PACKS = [
+  { id: 'leaves-100',  leaves: 100,  amountCents: 299,  label: '100 Golden Leaves' },
+  { id: 'leaves-220',  leaves: 220,  amountCents: 499,  label: '220 Golden Leaves' },
+  { id: 'leaves-500',  leaves: 500,  amountCents: 999,  label: '500 Golden Leaves' },
+  { id: 'leaves-1200', leaves: 1200, amountCents: 1999, label: '1,200 Golden Leaves' },
+];
+const COSMETIC_ITEMS = [
+  { id: 'supporter-badge', kind: 'badge', emoji: '👑❤️', name: 'Supporter Badge', priceLeaves: 100,
+    desc: 'Shows 👑❤️ next to your name everywhere.' },
+  { id: 'frame-gold', kind: 'frame', emoji: '🟡', name: 'Gold Avatar Frame', priceLeaves: 150,
+    desc: 'A shining gold ring around your avatar.' },
+  { id: 'frame-diamond', kind: 'frame', emoji: '💎', name: 'Diamond Avatar Frame', priceLeaves: 300,
+    desc: 'An icy diamond ring around your avatar.' },
+  { id: 'frame-rainbow', kind: 'frame', emoji: '🌈', name: 'Rainbow Avatar Frame', priceLeaves: 500,
+    desc: 'An animated rainbow ring around your avatar.' },
+  { id: 'skin-sunset', kind: 'skin', emoji: '🌅', name: 'Sunset Orchard Skin', priceLeaves: 200,
+    desc: 'Warm sunset colors for your whole orchard.' },
+  { id: 'skin-snow', kind: 'skin', emoji: '❄️', name: 'Snow Orchard Skin', priceLeaves: 200,
+    desc: 'Cool snowy colors for your whole orchard.' },
+  { id: 'skin-neon', kind: 'skin', emoji: '🌃', name: 'Neon Orchard Skin', priceLeaves: 350,
+    desc: 'Electric neon colors for your whole orchard.' },
+  { id: 'tree-sakura', kind: 'tree', species: 'cosmetic-sakura', emoji: '🌸', name: 'Sakura Tree', priceLeaves: 250,
+    desc: 'Decorative orchard tree. No fruit, just pretty.' },
+  { id: 'tree-palm', kind: 'tree', species: 'cosmetic-palm', emoji: '🌴', name: 'Palm Tree', priceLeaves: 250,
+    desc: 'Decorative orchard tree. No fruit, just pretty.' },
+  { id: 'tree-bamboo', kind: 'tree', species: 'cosmetic-bamboo', emoji: '🎋', name: 'Bamboo', priceLeaves: 150,
+    desc: 'Decorative orchard tree. No fruit, just pretty.' },
+];
+const cosmeticItemById = Object.fromEntries(COSMETIC_ITEMS.map(i => [i.id, i]));
+const leafPackById = Object.fromEntries(LEAF_PACKS.map(i => [i.id, i]));
+// Stripe keys come from the host env only — never hardcode them.
+const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || '';
+const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || '';
+const STRIPE_API_BASE = (process.env.STRIPE_API_BASE || 'https://api.stripe.com').replace(/\/+$/, '');
+function stripeEnabled() { return !!(STRIPE_SECRET_KEY && STRIPE_WEBHOOK_SECRET); }
+function ensureCosmetics(user) {
+  let changed = false;
+  if (!Number.isInteger(user.goldenLeaves) || user.goldenLeaves < 0) {
+    user.goldenLeaves = Math.max(0, Math.floor(Number(user.goldenLeaves) || 0)); changed = true;
+  }
+  if (!user.cosmetics || typeof user.cosmetics !== 'object' || Array.isArray(user.cosmetics)) {
+    user.cosmetics = { owned: [], equipped: { badge: false, frame: null, skin: null } }; changed = true;
+  }
+  const c = user.cosmetics;
+  if (!Array.isArray(c.owned)) { c.owned = []; changed = true; }
+  c.owned = [...new Set(c.owned.filter(id => cosmeticItemById[id]))];
+  if (!c.equipped || typeof c.equipped !== 'object') {
+    c.equipped = { badge: false, frame: null, skin: null }; changed = true;
+  }
+  const eq = c.equipped;
+  if (typeof eq.badge !== 'boolean') { eq.badge = false; changed = true; }
+  if (eq.badge && !c.owned.includes('supporter-badge')) { eq.badge = false; changed = true; }
+  for (const slot of ['frame', 'skin']) {
+    if (eq[slot] !== null && !(cosmeticItemById[eq[slot]]
+        && cosmeticItemById[eq[slot]].kind === slot && c.owned.includes(eq[slot]))) {
+      eq[slot] = null; changed = true;
+    }
+  }
+  if (!Array.isArray(user.purchaseHistory)) { user.purchaseHistory = []; changed = true; }
+  return changed;
+}
+function supporterOf(user) {
+  if (!user) return { badge: false, frame: null };
+  ensureCosmetics(user);
+  return { badge: !!user.cosmetics.equipped.badge, frame: user.cosmetics.equipped.frame };
+}
+function supportShopState(user) {
+  ensureCosmetics(user);
+  const owned = new Set(user.cosmetics.owned);
+  const eq = user.cosmetics.equipped;
+  const isEquipped = item => item.kind === 'badge' ? !!eq.badge
+    : item.kind === 'frame' ? eq.frame === item.id
+    : item.kind === 'skin' ? eq.skin === item.id
+    : owned.has(item.id); // cosmetic trees live in the orchard once owned
+  return {
+    enabled: stripeEnabled(),
+    goldenLeaves: user.goldenLeaves,
+    packs: LEAF_PACKS.map(pack => ({ ...pack, priceLabel: '$' + (pack.amountCents / 100).toFixed(2) })),
+    items: COSMETIC_ITEMS.map(item => ({
+      ...item, owned: owned.has(item.id), equipped: isEquipped(item),
+      affordable: user.goldenLeaves >= item.priceLeaves,
+    })),
+    equipped: { ...eq },
+    history: user.purchaseHistory.slice(-30).reverse(),
+    // Setup hint is owner-only; players just see "Coming soon".
+    ownerSetupNote: (!stripeEnabled() && user.isOwner)
+      ? 'Owner setup: set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET in the host env, and point the Stripe webhook at /api/stripe/webhook.'
+      : null,
+  };
+}
+function recordPurchase(user, entry) {
+  ensureCosmetics(user);
+  user.purchaseHistory.push({ id: crypto.randomBytes(6).toString('hex'), at: now(), ...entry });
+  if (user.purchaseHistory.length > 200) user.purchaseHistory = user.purchaseHistory.slice(-200);
+}
+function grantLeaves(user, leaves, label, extra) {
+  ensureCosmetics(user);
+  user.goldenLeaves += leaves;
+  recordPurchase(user, { kind: 'grant', label, leavesDelta: leaves, ...(extra || {}) });
+}
 const CS2_NOT_TRADEABLE_MSG = '🌳 Those special trees can\'t be traded — they were made for one specific player.';
 
 // ---------- 🕐 market hours (07:00–21:00 America/Los_Angeles) ----------
@@ -441,6 +563,7 @@ function marketEntry(speciesId) {
   return db.market.species[speciesId] || null;
 }
 function marketPriceCents(speciesId) {
+  if (isCosmeticSpecies(speciesId)) return 0; // decorative, never priced
   const sp = speciesById[speciesId];
   if (!sp) return 0;
   const m = marketEntry(speciesId);
@@ -1239,7 +1362,7 @@ function statsOf(user) {
   };
 }
 function questProgress(user, metric) {
-  if (metric === 'treesOwned') return user.trees.length;
+  if (metric === 'treesOwned') return user.trees.filter(t => !isCosmeticSpecies(t.species)).length;
   if (metric === 'bestStreak') return Math.max(streakOf(user).best, streakState(user).count);
   return statsOf(user)[metric] || 0;
 }
@@ -1278,9 +1401,10 @@ function leaderboardState(viewer, viewerKey) {
     .map(([, u]) => ({
       username: u.username,
       avatar: avatarOf(u),
+      supporter: supporterOf(u),
       joinedAt: u.joinedAt,
       richestCents: u.balanceCents,
-      treeCount: u.trees.length,
+      treeCount: u.trees.filter(t => !isCosmeticSpecies(t.species)).length,
       orchardRate: Math.round(u.trees.filter(t => !treeExpired(t, at))
         .reduce((a, t) => a + treeYield(t), 0) * 10) / 10,
     }));
@@ -1290,7 +1414,7 @@ function leaderboardState(viewer, viewerKey) {
       : sorted.findIndex(p => p.username.toLowerCase() === viewer.username.toLowerCase());
     return {
       top: sorted.slice(0, viewer.isOwner ? 20 : 50).map((p, i) => ({
-        rank: i + 1, username: p.username, avatar: p.avatar,
+        rank: i + 1, username: p.username, avatar: p.avatar, supporter: p.supporter,
         value: p[key], valueLabel: fmt(p[key]),
         isMe: !viewer.isOwner && p.username.toLowerCase() === viewer.username.toLowerCase(),
       })),
@@ -1337,6 +1461,7 @@ function freshDb() {
     nextFriendRequestId: 1,
     chats: {},        // 💬 threadKey -> {messages:[{id,fromKey,text,at,readBy:[]}]}
     nextChatId: 1,
+    stripeSessions: {}, // 💎 credited Stripe checkout session id -> record (idempotency)
     market: { species: {}, lastReversionAt: Date.now(), nextBotAt: 0, news: { active: [], nextEventAt: 0, dayKey: '', todayCount: 0, todayTarget: 3, nextNewsId: 1 } }, // 📈 live tree prices
   };
 }
@@ -1389,7 +1514,11 @@ function normalizeState() {
   }
   // Existing trees: lifespan starts at deploy time (+lifespan days), so
   // nobody loses production retroactively.
+  if (!db.stripeSessions || typeof db.stripeSessions !== 'object' || Array.isArray(db.stripeSessions)) {
+    db.stripeSessions = {}; changed = true;
+  }
   for (const user of Object.values(db.users)) {
+    if (ensureCosmetics(user)) changed = true;
     if (!Array.isArray(user.trees)) { user.trees = []; changed = true; }
     if (!Array.isArray(user.cashoutLog)) { user.cashoutLog = []; changed = true; }
     // Retention fields: normalize without resetting anything. Quest
@@ -1807,7 +1936,9 @@ function newTree(speciesId) {
   const sp = speciesById[speciesId];
   return {
     id: db.nextTreeId++, species: speciesId, plantedAt: at, lastCollectAt: at,
-    expiresAt: at + lifespanMs(),
+    // Cosmetic trees are permanent decorations (no expiry, no yield).
+    expiresAt: isCosmeticSpecies(speciesId) ? at + 100 * 365 * DAY : at + lifespanMs(),
+    cosmetic: isCosmeticSpecies(speciesId) || undefined,
     yieldCoinsPerHour: sp ? sp.coinsPerHour : 0, // locked in at planting
   };
 }
@@ -1908,22 +2039,24 @@ function treeView(tree, at, user) {
   const expired = treeExpired(tree, at);
   const frozen = !expired && treeFrozen(tree, at);
   const fUntil = frozen ? frozenUntil(tree, at) : null;
+  const cosmetic = isCosmeticSpecies(tree.species);
   return {
     id: tree.id, species: tree.species, name: sp.name, emoji: sp.emoji,
+    cosmetic,
     coinsPerHour: treeYield(tree), baseCoinsPerHour: treeBaseYield(tree),
     yieldChangePct: yieldChangePct(tree.species),
-    sellCents: Math.floor(marketPriceCents(tree.species) / 2),
+    sellCents: cosmetic ? 0 : Math.floor(marketPriceCents(tree.species) / 2),
     priceCents: marketPriceCents(tree.species), basePriceCents: sp.priceCents,
     change24hPct: marketChange24hPct(tree.species), locked: treeLocked(tree),
     lockedLimitOrder: !!tree.lockedLimitOrderId, tradable: !isExcludedSpecies(tree.species),
-    ripeCoins: ripeCoinsFor(user, tree, at),
-    nextFruitAt: expired ? null : growthWallTime(tree, tree.lastCollectAt, (hours + 1) * HOUR),
+    ripeCoins: cosmetic ? 0 : ripeCoinsFor(user, tree, at),
+    nextFruitAt: (expired || cosmetic) ? null : growthWallTime(tree, tree.lastCollectAt, (hours + 1) * HOUR),
     expiresAt: tree.expiresAt || null,
     expired,
     frozen,
     frozenUntil: fUntil,
     frozenMsLeft: fUntil ? Math.max(0, fUntil - at) : 0,
-    msLeft: expired ? 0 : Math.max(0, (tree.expiresAt || at) - at),
+    msLeft: (expired || cosmetic) ? 0 : Math.max(0, (tree.expiresAt || at) - at),
   };
 }
 // 🪙 No owner commission: the game runs player-to-player. Money players
@@ -2070,6 +2203,7 @@ function tradeView(trade, viewerKey) {
     from: trade.from, to: trade.to,
     fromAvatar: fromUser ? avatarOf(fromUser) : { ...DEFAULT_AVATAR },
     toAvatar: toUser ? avatarOf(toUser) : { ...DEFAULT_AVATAR },
+    fromSupporter: supporterOf(fromUser), toSupporter: supporterOf(toUser),
     direction: trade.fromKey === viewerKey ? 'outgoing' : 'incoming',
     offer: { cents: trade.offer.cents, coins: trade.offer.coins, trees: liveTrees(trade.offerTrees) },
     request: { cents: trade.request.cents, coins: trade.request.coins, trees: liveTrees(trade.requestTrees) },
@@ -2111,8 +2245,8 @@ function chatThread(aKey, bKey, create) {
 }
 function playerCard(p, at) {
   return {
-    username: p.username, avatar: avatarOf(p), isOwner: !!p.isOwner,
-    treeCount: p.trees.length,
+    username: p.username, avatar: avatarOf(p), supporter: supporterOf(p), isOwner: !!p.isOwner,
+    treeCount: p.trees.filter(t => !isCosmeticSpecies(t.species)).length,
     lastSeenAt: p.lastSeenAt || p.joinedAt || null,
     online: !!p.lastSeenAt && at - p.lastSeenAt < ONLINE_WINDOW_MS,
   };
@@ -2216,7 +2350,7 @@ function tradesState(viewer, viewerKey) {
         && (viewer.isOwner || p.isOwner || areFriends(viewerKey, key)))
       .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
       .map(([, p]) => ({
-        username: p.username, avatar: avatarOf(p), isOwner: !!p.isOwner,
+        username: p.username, avatar: avatarOf(p), supporter: supporterOf(p), isOwner: !!p.isOwner,
         isFriend: areFriends(viewerKey, p.username.toLowerCase()),
         // 🔫 CS2 trees are excluded from trade pickers entirely.
         trees: p.trees.filter(t => !isExcludedSpecies(t.species)).map(t => ({
@@ -2524,6 +2658,9 @@ function publicState(sess) {
     wheels: wheelsState(),
     boosterUntil: (u.booster && u.booster.until > at) ? u.booster.until : null,
     avatar: avatarOf(u),
+    goldenLeaves: (ensureCosmetics(u), u.goldenLeaves),
+    supporter: supporterOf(u),
+    supportShop: supportShopState(u),
     avatarOptions: { icons: AVATAR_ICONS, rings: AVATAR_RINGS },
     azRoulette: azState(u), // null for everyone except Beerbandit69 + owner
     goldenRoulette: goldenState(u), // null for everyone except Artemthakilla123
@@ -2554,8 +2691,9 @@ function publicState(sess) {
       players: Object.values(db.users)
         .sort((a, b) => a.joinedAt - b.joinedAt)
         .map(p => ({
-          username: p.username, isOwner: !!p.isOwner, avatar: avatarOf(p),
+          username: p.username, isOwner: !!p.isOwner, avatar: avatarOf(p), supporter: supporterOf(p),
           balanceCents: p.balanceCents, coins: p.balanceCents / 10,
+          goldenLeaves: (ensureCosmetics(p), p.goldenLeaves),
           treeCount: p.trees.length, joinedAt: p.joinedAt,
         })),
       byPlayer: Object.values(byPlayer).sort((a, b) => b.commissionCents - a.commissionCents),
@@ -2683,6 +2821,31 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
+function readRawBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let size = 0;
+    req.on('data', chunk => { size += chunk.length; if (size > 1000000) req.destroy(); else chunks.push(chunk); });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+// 💎 Stripe webhook signature: header "t=<unix>,v1=<hex hmac>" over
+// "<t>.<raw body>" with the webhook secret. 5-minute tolerance.
+function verifyStripeSignature(rawBody, header) {
+  if (!STRIPE_WEBHOOK_SECRET || typeof header !== 'string') return false;
+  const parts = {};
+  for (const piece of header.split(',')) {
+    const i = piece.indexOf('=');
+    if (i > 0) parts[piece.slice(0, i).trim()] = piece.slice(i + 1).trim();
+  }
+  const t = Number(parts.t);
+  if (!Number.isFinite(t) || !parts.v1) return false;
+  if (Math.abs(Date.now() / 1000 - t) > 300) return false;
+  const expected = crypto.createHmac('sha256', STRIPE_WEBHOOK_SECRET)
+    .update(parts.t + '.').update(rawBody).digest('hex');
+  const a = Buffer.from(expected), b = Buffer.from(parts.v1);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 function sessionCookie(req, token) {
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
   const secure = proto === 'https' || !!req.socket.encrypted;
@@ -2727,6 +2890,9 @@ const routes = {
       username: name, salt, passHash: hashPassword(password, salt),
       balanceCents: 100000, coins: 0, trees: [], cashoutLog: [],
       avatar: { ...DEFAULT_AVATAR },
+      goldenLeaves: 0,
+      cosmetics: { owned: [], equipped: { badge: false, frame: null, skin: null } },
+      purchaseHistory: [],
       streak: { count: 0, best: 0, lastClaimDate: null },
       stats: { coinsCollected: 0, spins: 0, cashouts: 0, sellbacks: 0, goldenMango: 0 },
       questsClaimed: {},
@@ -2826,6 +2992,8 @@ const routes = {
     const idx = u.trees.findIndex(t => t.id === treeId);
     if (idx < 0) return sendJson(res, 404, { error: 'Tree not found.' });
     const tree = u.trees[idx];
+    if (isCosmeticSpecies(tree.species))
+      return sendJson(res, 400, { error: '🌸 Decorative supporter trees are bound to your orchard — they can\'t be sold.' });
     if (treeLocked(tree)) return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade or limit order — cancel it first.' });
     if (rejectIfMarketClosed(res)) return; // 🌙 no sell-backs while closed
     const sp = speciesById[tree.species];
@@ -2873,6 +3041,8 @@ const routes = {
     const { treeId } = await readBody(req);
     const tree = sess.user.trees.find(t => t.id === treeId);
     if (!tree) return sendJson(res, 404, { error: 'Tree not found.' });
+    if (isCosmeticSpecies(tree.species))
+      return sendJson(res, 400, { error: '🌸 Decorative trees don\'t grow fruit — pick a fruit tree.' });
     if (treeLocked(tree))
       return sendJson(res, 400, { error: '🔒 That tree is locked in a pending trade or limit order.' });
     if (treeExpired(tree, now()))
@@ -2917,7 +3087,7 @@ const routes = {
       return sendJson(res, 400, { error: `Your next free Instagram skip is in about ${hrs} hour${hrs === 1 ? '' : 's'}.` });
     }
     let message;
-    const liveTrees = u.trees.filter(t => !treeLocked(t) && !treeExpired(t, now()) && !treeFrozen(t, now()));
+    const liveTrees = u.trees.filter(t => !isCosmeticSpecies(t.species) && !treeLocked(t) && !treeExpired(t, now()) && !treeFrozen(t, now()));
     if (liveTrees.length > 0) {
       // Advance every growing tree by 5 minutes under the existing math.
       for (const tree of liveTrees) {
@@ -3235,7 +3405,7 @@ const routes = {
     for (const id of offer.treeIds) {
       const tree = u.trees.find(t => t.id === id);
       if (!tree) return sendJson(res, 400, { error: 'One of your offered trees was not found.' });
-      if (isExcludedSpecies(tree.species)) return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+      if (isExcludedSpecies(tree.species)) return sendJson(res, 400, { error: notTradeableMsg(tree.species) });
       if (treeLocked(tree)) return sendJson(res, 400, { error: `🔒 Your ${speciesById[tree.species].name} is already locked in another trade or limit order.` });
       offerTrees.push(tree);
     }
@@ -3243,7 +3413,7 @@ const routes = {
     for (const id of request.treeIds) {
       const tree = receiver.trees.find(t => t.id === id);
       if (!tree) return sendJson(res, 400, { error: 'One of the requested trees was not found.' });
-      if (isExcludedSpecies(tree.species)) return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+      if (isExcludedSpecies(tree.species)) return sendJson(res, 400, { error: notTradeableMsg(tree.species) });
       if (treeLocked(tree)) return sendJson(res, 400, { error: `🔒 That ${speciesById[tree.species].name} is locked in another trade or limit order.` });
       requestTrees.push(tree);
     }
@@ -3476,7 +3646,7 @@ const routes = {
       const sp = shopSpecies().find(s => s.id === body.species);
       if (!sp) {
         if (isExcludedSpecies(body.species))
-          return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+          return sendJson(res, 400, { error: notTradeableMsg(body.species) });
         if (isSeasonalSpecies(body.species))
           return sendJson(res, 400, { error: '🎄 Seasonal trees are in the shop during December only.' });
         return sendJson(res, 400, { error: 'Buy limits are for shop trees only.' });
@@ -3498,7 +3668,7 @@ const routes = {
       const tree = u.trees.find(t => t.id === body.treeId);
       if (!tree) return sendJson(res, 404, { error: 'Tree not found.' });
       if (isExcludedSpecies(tree.species))
-        return sendJson(res, 400, { error: CS2_NOT_TRADEABLE_MSG });
+        return sendJson(res, 400, { error: notTradeableMsg(tree.species) });
       if (treeLocked(tree))
         return sendJson(res, 400, { error: `🔒 Your ${speciesById[tree.species].name} is already locked in a trade or limit order.` });
       order = {
@@ -3746,6 +3916,148 @@ const routes = {
     sendJson(res, 200, publicState(sess));
   },
 
+
+  // ---------- ❤️ Supporter shop (💎 Golden Leaves, cosmetics only) ----------
+  'POST /api/support/checkout': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    if (!stripeEnabled())
+      return sendJson(res, 503, { error: '💎 Golden Leaves are coming soon — the supporter shop is not open yet.' });
+    const { packId } = await readBody(req);
+    const pack = leafPackById[packId];
+    if (!pack) return sendJson(res, 400, { error: 'Unknown Golden Leaves pack.' });
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim()
+      || (req.socket.encrypted ? 'https' : 'http');
+    const base = (process.env.PUBLIC_BASE_URL || `${proto}://${req.headers.host || 'localhost'}`).replace(/\/+$/, '');
+    const form = new URLSearchParams({
+      mode: 'payment',
+      success_url: `${base}/?support=success`,
+      cancel_url: `${base}/?support=cancelled`,
+      client_reference_id: sess.key,
+      'line_items[0][quantity]': '1',
+      'line_items[0][price_data][currency]': 'usd',
+      'line_items[0][price_data][unit_amount]': String(pack.amountCents),
+      'line_items[0][price_data][product_data][name]': `💎 ${pack.label} — Buy a Tree supporter shop`,
+      'line_items[0][price_data][product_data][description]':
+        'Virtual cosmetics only. No cash value, cannot be converted to coins.',
+      'metadata[userKey]': sess.key,
+      'metadata[username]': sess.user.username,
+      'metadata[packId]': pack.id,
+      'metadata[leaves]': String(pack.leaves),
+    });
+    let stripeRes, data;
+    try {
+      stripeRes = await fetch(`${STRIPE_API_BASE}/v1/checkout/sessions`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${STRIPE_SECRET_KEY}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: form.toString(),
+      });
+      data = await stripeRes.json().catch(() => ({}));
+    } catch {
+      return sendJson(res, 502, { error: 'Could not reach the payment provider. Try again in a minute.' });
+    }
+    if (!stripeRes.ok || !data.url) {
+      console.error('stripe checkout failed:', stripeRes.status, data && data.error && data.error.message);
+      return sendJson(res, 502, { error: 'Could not start checkout. Try again in a minute.' });
+    }
+    sendJson(res, 200, { url: data.url, sessionId: data.id || null });
+  },
+
+  // Stripe calls this server-to-server; signature-verified, idempotent by
+  // checkout session id (Stripe retries webhooks — credit exactly once).
+  'POST /api/stripe/webhook': async (req, res) => {
+    const raw = await readRawBody(req);
+    if (!verifyStripeSignature(raw, req.headers['stripe-signature']))
+      return sendJson(res, 400, { error: 'Invalid signature.' });
+    let event;
+    try { event = JSON.parse(raw.toString('utf8')); }
+    catch { return sendJson(res, 400, { error: 'Bad payload.' }); }
+    if (event.type === 'checkout.session.completed'
+        || event.type === 'checkout.session.async_payment_succeeded') {
+      const session = (event.data && event.data.object) || {};
+      const paid = session.payment_status === 'paid'
+        || session.payment_status === 'no_payment_required'
+        || event.type === 'checkout.session.async_payment_succeeded';
+      const meta = session.metadata || {};
+      const pack = leafPackById[meta.packId];
+      const user = db.users[meta.userKey] || db.users[session.client_reference_id];
+      // Leaves come from OUR pack catalog, never from the payload amount.
+      if (paid && pack && user && session.id) {
+        if (!db.stripeSessions || typeof db.stripeSessions !== 'object') db.stripeSessions = {};
+        if (!db.stripeSessions[session.id]) {
+          db.stripeSessions[session.id] = {
+            userKey: meta.userKey || session.client_reference_id,
+            packId: pack.id, leaves: pack.leaves,
+            amountCents: pack.amountCents, at: now(),
+          };
+          ensureCosmetics(user);
+          user.goldenLeaves += pack.leaves;
+          recordPurchase(user, {
+            kind: 'pack', label: pack.label, leavesDelta: pack.leaves,
+            amountCents: pack.amountCents, sessionId: session.id,
+          });
+          db.commission.ledger.push({
+            username: user.username, type: 'supporter-pack',
+            tree: `💎 ${pack.label} ($${(pack.amountCents / 100).toFixed(2)})`,
+            amountCents: 0, commissionCents: 0, at: now(),
+          });
+          await save();
+        }
+      }
+    }
+    sendJson(res, 200, { received: true });
+  },
+
+  'POST /api/support/buy-cosmetic': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const { itemId } = await readBody(req);
+    const item = cosmeticItemById[itemId];
+    if (!item) return sendJson(res, 400, { error: 'Unknown cosmetic.' });
+    const u = sess.user;
+    ensureCosmetics(u);
+    if (u.cosmetics.owned.includes(item.id))
+      return sendJson(res, 400, { error: 'You already own that cosmetic.' });
+    if (u.goldenLeaves < item.priceLeaves)
+      return sendJson(res, 400, { error: `Not enough Golden Leaves — you need 💎 ${item.priceLeaves.toLocaleString('en-US')}.` });
+    u.goldenLeaves -= item.priceLeaves;
+    u.cosmetics.owned.push(item.id);
+    // Auto-equip what was just bought (trees plant themselves).
+    if (item.kind === 'badge') u.cosmetics.equipped.badge = true;
+    if (item.kind === 'frame') u.cosmetics.equipped.frame = item.id;
+    if (item.kind === 'skin') u.cosmetics.equipped.skin = item.id;
+    if (item.kind === 'tree') u.trees.push(newTree(item.species));
+    recordPurchase(u, {
+      kind: 'cosmetic', label: `${item.emoji} ${item.name}`,
+      leavesDelta: -item.priceLeaves, itemId: item.id,
+    });
+    await save();
+    const state = publicState(sess);
+    state.supportMessage = `✅ ${item.emoji} ${item.name} is yours!`;
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/support/equip': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const { itemId } = await readBody(req);
+    const item = cosmeticItemById[itemId];
+    if (!item || item.kind === 'tree')
+      return sendJson(res, 400, { error: 'That cosmetic can\'t be equipped.' });
+    const u = sess.user;
+    ensureCosmetics(u);
+    if (!u.cosmetics.owned.includes(item.id))
+      return sendJson(res, 400, { error: 'You don\'t own that cosmetic yet.' });
+    const eq = u.cosmetics.equipped;
+    if (item.kind === 'badge') eq.badge = !eq.badge;
+    else eq[item.kind] = eq[item.kind] === item.id ? null : item.id; // tap again to unequip
+    await save();
+    sendJson(res, 200, publicState(sess));
+  },
+
   'POST /api/owner/vault/move': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess || !sess.user.isOwner) return sendJson(res, 403, { error: 'Owner only.' });
@@ -3830,6 +4142,9 @@ const routes = {
     const coins = Number(body.coins) || 0;
     if (!Number.isFinite(coins) || coins < 0 || coins > 100000000)
       return sendJson(res, 400, { error: 'Enter a coin amount.' });
+    const leaves = body.leaves === undefined ? 0 : Number(body.leaves);
+    if (!Number.isInteger(leaves) || leaves < 0 || leaves > 1000000)
+      return sendJson(res, 400, { error: 'Enter a Golden Leaves amount.' });
     let tree = null;
     if (body.species) {
       if (!speciesById[body.species]) return sendJson(res, 400, { error: 'Unknown tree.' });
@@ -3838,15 +4153,16 @@ const routes = {
       if (body.species === 'golden-mango') { target.stats = statsOf(target); target.stats.goldenMango += 1; }
     }
     if (coins > 0) addCoins(target, coins);
-    if (!tree && coins <= 0) return sendJson(res, 400, { error: 'Pick coins and/or a tree to give.' });
+    if (leaves > 0) grantLeaves(target, leaves, 'Owner grant');
+    if (!tree && coins <= 0 && leaves <= 0) return sendJson(res, 400, { error: 'Pick coins, Golden Leaves and/or a tree to give.' });
     db.commission.ledger.push({
       username: target.username, type: 'grant',
-      tree: `Owner gave ${[coins > 0 ? coinLabel(coins * 10) : null, tree ? speciesById[tree.species].emoji + ' ' + speciesById[tree.species].name : null].filter(Boolean).join(' + ')}`,
+      tree: `Owner gave ${[coins > 0 ? coinLabel(coins * 10) : null, leaves > 0 ? '💎 ' + leaves.toLocaleString('en-US') + ' Golden Leaves' : null, tree ? speciesById[tree.species].emoji + ' ' + speciesById[tree.species].name : null].filter(Boolean).join(' + ')}`,
       amountCents: Math.round(coins * 10), commissionCents: 0, at: now(),
     });
     await save();
     const state = publicState(sess);
-    state.ownerGrantMessage = `✅ Gave ${target.username} ${[coins > 0 ? coinLabel(coins * 10) : null, tree ? speciesById[tree.species].name : null].filter(Boolean).join(' + ')}`;
+    state.ownerGrantMessage = `✅ Gave ${target.username} ${[coins > 0 ? coinLabel(coins * 10) : null, leaves > 0 ? '💎 ' + leaves.toLocaleString('en-US') + ' Golden Leaves' : null, tree ? speciesById[tree.species].name : null].filter(Boolean).join(' + ')}`;
     sendJson(res, 200, state);
   },
 

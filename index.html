@@ -710,6 +710,25 @@
   .avatar-grid button{background:rgba(0,0,0,.45);border:2px solid rgba(163,230,53,.22);
     border-radius:50%;aspect-ratio:1;font-size:1.5rem;padding:0;box-shadow:none;color:#fff}
   .avatar-grid button.selected{border-color:var(--lime);box-shadow:var(--glow);background:rgba(163,230,53,.16)}
+  /* ❤️ Supporter shop: frames, skins, packs */
+  .avatar.frame-gold{border-color:#fbbf24 !important;box-shadow:0 0 14px rgba(251,191,36,.85),0 0 28px rgba(251,191,36,.4) !important}
+  .avatar.frame-diamond{border-color:#a5f3fc !important;box-shadow:0 0 14px rgba(165,243,252,.9),0 0 28px rgba(56,189,248,.45) !important}
+  .avatar.frame-rainbow{border-color:#f472b6 !important;animation:rainbowFrame 2.4s linear infinite}
+  @keyframes rainbowFrame{0%{box-shadow:0 0 14px rgba(244,114,182,.9)}33%{box-shadow:0 0 14px rgba(251,191,36,.9)}66%{box-shadow:0 0 14px rgba(56,189,248,.9)}100%{box-shadow:0 0 14px rgba(244,114,182,.9)}}
+  body[data-skin="skin-sunset"]{background:radial-gradient(900px 520px at 85% -10%,rgba(251,146,60,.32),transparent 60%),radial-gradient(760px 520px at -10% 30%,rgba(244,114,182,.22),transparent 60%),linear-gradient(180deg,#1a0b12 0%,#2a1208 55%,#12060a 100%)}
+  body[data-skin="skin-snow"]{background:radial-gradient(900px 520px at 85% -10%,rgba(186,230,253,.28),transparent 60%),radial-gradient(760px 520px at -10% 30%,rgba(224,242,254,.16),transparent 60%),linear-gradient(180deg,#07131f 0%,#0b1c2c 55%,#040a12 100%)}
+  body[data-skin="skin-neon"]{background:radial-gradient(900px 520px at 85% -10%,rgba(217,70,239,.30),transparent 60%),radial-gradient(760px 520px at -10% 30%,rgba(34,211,238,.26),transparent 60%),linear-gradient(180deg,#0d0518 0%,#12082b 55%,#05030f 100%)}
+  .support-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}
+  .support-item{border:1px solid rgba(251,191,36,.35);border-radius:14px;padding:13px;text-align:center;background:rgba(0,0,0,.32)}
+  .support-item .emoji{font-size:2rem}
+  .support-item .name{font-weight:800;margin:5px 0 2px}
+  .support-item .desc{font-size:.85rem;color:var(--muted);margin-bottom:9px;line-height:1.35}
+  .support-item button{width:100%}
+  .support-balance{font-size:1.35rem;font-weight:900;text-align:center;margin:8px 0}
+  .support-history{margin-top:8px}
+  .support-history li{margin:5px 0 5px 18px;line-height:1.4}
+  #app-leaves{display:none;margin-left:8px;vertical-align:middle;font-weight:800;color:#fde68a}
+  #app-leaves.show{display:inline-block}
   .ring-row{display:flex;gap:10px;justify-content:center;margin:12px 0}
   .ring-row button{width:44px;height:44px;border-radius:50%;padding:0;background:rgba(0,0,0,.5);box-shadow:none}
   .ring-row button.selected{box-shadow:0 0 16px rgba(255,255,255,.45);transform:scale(1.12)}
@@ -1016,7 +1035,7 @@
 </div>
 <div class="wrap">
   <header>
-    <h1>🌳 Buy a Tree</h1><span id="app-balance"></span>
+    <h1>🌳 Buy a Tree</h1><span id="app-balance"></span><span id="app-leaves"></span>
     <p>Buy trees, collect coins every hour. 🪙</p>
     <div id="owner-mode-bar" class="hidden">
       <button type="button" id="mode-player" class="ghost">🎮 Player view</button>
@@ -1109,6 +1128,7 @@
       <button id="menu-close" type="button" aria-label="Close menu">✕</button>
       <h2 style="padding-right:52px">☰ Menu</h2>
       <nav class="owner-subtabs menu-subtabs" id="menu-subtabs" aria-label="Menu sections">
+        <button type="button" data-menu-tab="support">❤️ Support</button>
         <button type="button" data-menu-tab="friends">👥 Friends<span class="subtab-badge hidden" id="friends-badge"></span></button>
         <button type="button" data-menu-tab="rules">📜 Rules</button>
         <button type="button" data-menu-tab="info">ℹ️ Game info</button>
@@ -1129,6 +1149,14 @@
       </div>
 
       
+      <div class="menu-subpanel hidden" id="menu-panel-support">
+        <div id="support-login" class="hidden">
+          <h2>❤️ Support</h2>
+          <p class="muted">Log in to open the supporter shop.</p>
+        </div>
+        <div id="support-body"></div>
+      </div>
+
       <div class="menu-subpanel hidden" id="menu-panel-friends">
         <div id="friends-login" class="hidden">
           <h2>👥 Friends</h2>
@@ -1203,6 +1231,14 @@
         <div class="acc-body"><ul>
           <li>Everything is coins: buying, fruit, trading, roulettes. No cash-out step.</li>
           <li>Fees recycle into the payout fund that pays sell-backs — players fund players.</li>
+        </ul></div>
+      </details>
+      <details class="acc">
+        <summary>❤️ Supporter shop <span class="acc-sum">💎 Golden Leaves · cosmetics only</span></summary>
+        <div class="acc-body"><ul>
+          <li>💎 <b>Golden Leaves</b> buy fixed-price cosmetics only: supporter badge, avatar frames, orchard skins and decorative trees.</li>
+          <li>🪙 Coins stay free and earned. Leaves never convert to coins, and roulettes only take free coins.</li>
+          <li>🌸 Decorative trees grow no fruit and can't be traded or sold.</li>
         </ul></div>
       </details>
       <details class="acc">
@@ -1606,12 +1642,14 @@
         </div>
       </div>
       <div class="owner-subpanel hidden" id="owner-panel-give">
-        <h2 style="margin-top:16px">🎁 Give coins / trees</h2>
+        <h2 style="margin-top:16px">🎁 Give coins / trees / leaves</h2>
         <p class="muted">Leave player blank to give yourself. Any tree, including special ones — free.</p>
         <label for="give-player">Player (blank = me)</label>
         <select id="give-player"><option value="">👑 Me</option></select>
         <label for="give-coins" style="margin-top:12px">Coins 🪙</label>
         <input id="give-coins" type="number" min="0" step="1" placeholder="0">
+        <label for="give-leaves" style="margin-top:12px">Golden Leaves 💎</label>
+        <input id="give-leaves" type="number" min="0" step="1" placeholder="0">
         <label for="give-species" style="margin-top:12px">Tree (optional)</label>
         <select id="give-species"><option value="">— no tree —</option></select>
         <button id="give-send" type="button" style="width:100%;margin-top:14px">🎁 Give</button>
@@ -1794,6 +1832,90 @@ Object.assign(I18N_DICT, {
   "🏆 leaderboard ranks richest / most trees / biggest orchard among you and your friends.":
     ["🏆 el marcador clasifica más rico / más árboles / huerto más grande entre tú y tus amigos.",
      "🏆 рейтинг показує найбагатшого / найбільше дерев / найбільший сад серед вас і ваших друзів."],
+});
+
+Object.assign(I18N_DICT, {
+  "Supporter shop update": ["Tienda de apoyo", "Магазин підтримки"],
+  "❤️ <b>Supporter shop is here</b> — 💎 Golden Leaves buy cosmetics only: badge, avatar frames, orchard skins and decorative trees. Find it in ☰ Menu → ❤️ Support.":
+    ["❤️ <b>La tienda de apoyo ya está aquí</b>: las 💎 Hojas Doradas compran solo cosméticos: insignia, marcos de avatar, temas del huerto y árboles decorativos. Está en ☰ Menú → ❤️ Apoyo.",
+     "❤️ <b>Магазин підтримки вже тут</b> — 💎 Золоте листя купує лише косметику: значок, рамки аватара, теми саду та декоративні дерева. Шукайте в ☰ Меню → ❤️ Підтримка."],
+  "🪙 <b>Coins stay free</b> — leaves never convert to coins, and roulettes only take free earned coins.":
+    ["🪙 <b>Las monedas siguen siendo gratis</b>: las hojas nunca se convierten en monedas y las ruletas solo aceptan monedas gratis ganadas.",
+     "🪙 <b>Монети лишаються безкоштовними</b> — листя ніколи не конвертується в монети, а рулетки приймають лише безкоштовно зароблені монети."],
+  "❤️ Support": ["❤️ Apoyo", "❤️ Підтримка"],
+  "Log in to open the supporter shop.": ["Inicia sesión para abrir la tienda de apoyo.", "Увійдіть, щоб відкрити магазин підтримки."],
+  "❤️ Supporter shop": ["❤️ Tienda de apoyo", "❤️ Магазин підтримки"],
+  "Support the game and look great doing it. 💎 Golden Leaves buy cosmetics only — coins stay free and earned, and leaves never convert to coins.":
+    ["Apoya el juego y luce genial. Las 💎 Hojas Doradas compran solo cosméticos: las monedas siguen siendo gratis y ganadas, y las hojas nunca se convierten en monedas.",
+     "Підтримайте гру й виглядайте чудово. 💎 Золоте листя купує лише косметику — монети лишаються безкоштовними й заробленими, а листя ніколи не конвертується в монети."],
+  "Golden Leaves": ["Hojas Doradas", "Золоте листя"],
+  "💎 Get Golden Leaves": ["💎 Conseguir Hojas Doradas", "💎 Отримати Золоте листя"],
+  "Coming soon": ["Muy pronto", "Незабаром"],
+  "💎 Golden Leaves are coming soon — the supporter shop is not open yet.":
+    ["💎 Las Hojas Doradas llegan muy pronto: la tienda de apoyo aún no está abierta.",
+     "💎 Золоте листя незабаром — магазин підтримки ще не відкрито."],
+  "✨ Cosmetics": ["✨ Cosméticos", "✨ Косметика"],
+  "Owned": ["Tuyo", "У власності"],
+  "✅ Equipped": ["✅ Equipado", "✅ Одягнено"],
+  "Equip": ["Equipar", "Одягнути"],
+  "Unequip": ["Quitar", "Зняти"],
+  "In your orchard 🌳": ["En tu huerto 🌳", "У вашому саду 🌳"],
+  "Not enough Golden Leaves": ["No tienes suficientes Hojas Doradas", "Недостатньо Золотого листя"],
+  "Supporter Badge": ["Insignia de apoyo", "Значок підтримки"],
+  "Shows 👑❤️ next to your name everywhere.": ["Muestra 👑❤️ junto a tu nombre en todas partes.", "Показує 👑❤️ біля вашого імені всюди."],
+  "Gold Avatar Frame": ["Marco de avatar dorado", "Золота рамка аватара"],
+  "A shining gold ring around your avatar.": ["Un anillo dorado brillante alrededor de tu avatar.", "Сяюче золоте кільце навколо аватара."],
+  "Diamond Avatar Frame": ["Marco de avatar de diamante", "Діамантова рамка аватара"],
+  "An icy diamond ring around your avatar.": ["Un anillo de diamante helado alrededor de tu avatar.", "Крижане діамантове кільце навколо аватара."],
+  "Rainbow Avatar Frame": ["Marco de avatar arcoíris", "Веселкова рамка аватара"],
+  "An animated rainbow ring around your avatar.": ["Un anillo arcoíris animado alrededor de tu avatar.", "Анімоване веселкове кільце навколо аватара."],
+  "Sunset Orchard Skin": ["Tema atardecer del huerto", "Тема саду «Захід сонця»"],
+  "Warm sunset colors for your whole orchard.": ["Colores cálidos de atardecer para todo tu huerto.", "Теплі кольори заходу сонця для всього саду."],
+  "Snow Orchard Skin": ["Tema nieve del huerto", "Тема саду «Сніг»"],
+  "Cool snowy colors for your whole orchard.": ["Colores fríos de nieve para todo tu huerto.", "Прохолодні снігові кольори для всього саду."],
+  "Neon Orchard Skin": ["Tema neón del huerto", "Неонова тема саду"],
+  "Electric neon colors for your whole orchard.": ["Colores neón eléctricos para todo tu huerto.", "Електричні неонові кольори для всього саду."],
+  "Sakura Tree": ["Árbol de sakura", "Дерево сакури"],
+  "Palm Tree": ["Palmera", "Пальма"],
+  "Bamboo": ["Bambú", "Бамбук"],
+  "Decorative orchard tree. No fruit, just pretty.": ["Árbol decorativo del huerto. Sin fruta, solo bonito.", "Декоративне дерево саду. Без плодів, просто гарне."],
+  "Decorative — no fruit": ["Decorativo, sin fruta", "Декоративне — без плодів"],
+  "🌸 Decorative supporter tree — bound to your orchard, no fruit.":
+    ["🌸 Árbol decorativo de apoyo: vinculado a tu huerto, sin fruta.",
+     "🌸 Декоративне дерево підтримки — прив'язане до саду, без плодів."],
+  "🧾 Purchase history": ["🧾 Historial de compras", "🧾 Історія покупок"],
+  "No purchases yet.": ["Aún no hay compras.", "Покупок ще немає."],
+  "Owner grant": ["Regalo del dueño", "Подарунок власника"],
+  "Virtual cosmetics only. Golden Leaves and cosmetics have no cash value, cannot be converted to coins or cash, and are not refundable except where required by law. Purchases are for players 18+.":
+    ["Solo cosméticos virtuales. Las Hojas Doradas y los cosméticos no tienen valor en efectivo, no se pueden convertir en monedas ni dinero, y no son reembolsables salvo que la ley lo exija. Compras solo para mayores de 18 años.",
+     "Лише віртуальна косметика. Золоте листя й косметика не мають грошової цінності, не конвертуються в монети чи готівку та не повертаються, крім випадків, передбачених законом. Покупки лише для гравців 18+."],
+  "💎 Thank you for supporting Buy a Tree! Your Golden Leaves will appear in a few seconds ❤️":
+    ["💎 ¡Gracias por apoyar Buy a Tree! Tus Hojas Doradas aparecerán en unos segundos ❤️",
+     "💎 Дякуємо за підтримку Buy a Tree! Ваше Золоте листя з'явиться за кілька секунд ❤️"],
+  "Checkout cancelled — no charge made.": ["Pago cancelado: no se hizo ningún cargo.", "Оплату скасовано — коштів не списано."],
+  "🎁 Give coins / trees / leaves": ["🎁 Dar monedas / árboles / hojas", "🎁 Дати монети / дерева / листя"],
+  "❤️ Supporter shop": ["❤️ Tienda de apoyo", "❤️ Магазин підтримки"],
+  "💎 Golden Leaves buy fixed-price cosmetics only: supporter badge, avatar frames, orchard skins and decorative trees.":
+    ["💎 Las Hojas Doradas compran solo cosméticos a precio fijo: insignia de apoyo, marcos de avatar, temas del huerto y árboles decorativos.",
+     "💎 Золоте листя купує лише косметику за фіксованою ціною: значок підтримки, рамки аватара, теми саду та декоративні дерева."],
+  "🪙 Coins stay free and earned. Leaves never convert to coins, and roulettes only take free coins.":
+    ["🪙 Las monedas siguen siendo gratis y ganadas. Las hojas nunca se convierten en monedas y las ruletas solo aceptan monedas gratis.",
+     "🪙 Монети лишаються безкоштовними й заробленими. Листя ніколи не конвертується в монети, а рулетки приймають лише безкоштовні монети."],
+  "🌸 Decorative trees grow no fruit and can't be traded or sold.":
+    ["🌸 Los árboles decorativos no dan fruta y no se pueden intercambiar ni vender.",
+     "🌸 Декоративні дерева не дають плодів і не можуть обмінюватися чи продаватися."],
+  "Confirm cosmetic?": ["¿Confirmar cosmético?", "Підтвердити косметику?"],
+  "Cosmetic": ["Cosmético", "Косметика"],
+  "Price": ["Precio", "Ціна"],
+  "Leaves after": ["Hojas después", "Листя після"],
+  "Opening secure checkout…": ["Abriendo pago seguro…", "Відкриваємо безпечну оплату…"],
+});
+Object.assign(I18N_DICT, {
+  "Virtual cosmetic only — no cash value, no conversion to coins.":
+    ["Cosmético virtual solamente: sin valor en efectivo, sin conversión a monedas.",
+     "Лише віртуальна косметика — без грошової цінності, без конвертації в монети."],
+  "💎 Buy": ["💎 Comprar", "💎 Купити"],
+  "✅ Equipped · Unequip": ["✅ Equipado · Quitar", "✅ Одягнено · Зняти"],
 });
 const I18N_PATTERNS = [["^📰 (.+) demand is up! \\+(.+)%$","📰 ¡La demanda de $1 sube! +$2%","📰 Попит на $1 зростає! +$2%"],["^☀️ Sunny days — (.+) prices climb! \\+(.+)%$","☀️ Días soleados: ¡los precios de $1 suben! +$2%","☀️ Сонячні дні — ціни на $1 зростають! +$2%"],["^🎉 Festival season: everyone wants (.+)! \\+(.+)%$","🎉 Temporada de festivales: ¡todos quieren $1! +$2%","🎉 Сезон фестивалів: усі хочуть $1! +$2%"],["^🌧️ Rainy week — (.+) prices dip (.+)%$","🌧️ Semana lluviosa: los precios de $1 bajan $2%","🌧️ Дощовий тиждень — ціни на $1 падають $2%"],["^📦 Big harvest: (.+) supply floods the market (.+)%$","📦 Gran cosecha: la oferta de $1 inunda el mercado $2%","📦 Великий урожай: пропозиція $1 затоплює ринок $2%"],["^🥶 Cold snap slows (.+) demand (.+)%$","🥶 El frío frena la demanda de $1 $2%","🥶 Похолодання сповільнює попит на $1 $2%"],["^🤖 Market activity ×(.+)$","🤖 Actividad del mercado ×$1","🤖 Ринкова активність ×$1"],["^Welcome back, (.+)!$","¡Bienvenido de nuevo, $1!","З поверненням, $1!"],["^🤝 Trading with: (.+)$","🤝 Intercambiando con: $1","🤝 Обмін з: $1"],["^🪙 ([\\d,\\.]+) coins$","🪙 $1 monedas","🪙 $1 монет"],["^Buy · 🪙 (.+)$","Comprar · 🪙 $1","Купити · 🪙 $1"],["^Sell · get 🪙 (.+)$","Vender · recibes 🪙 $1","Продати · отримаєте 🪙 $1"],["^🎡 Spin · 🪙 (.+)$","🎡 Girar · 🪙 $1","🎡 Крутити · 🪙 $1"],["^🪙 (.+) / spin$","🪙 $1 / giro","🪙 $1 / спін"],["^Tree sold — you received 🪙 (.+) 🪙$","Árbol vendido: recibiste 🪙 $1 🪙","Дерево продано — ви отримали 🪙 $1 🪙"],["^Not enough coins for that tree\\.$","No tienes monedas suficientes para ese árbol.","Недостатньо монет на це дерево."],["^You need 🪙 (.+) coins to spin the (.+)\\.$","Necesitas 🪙 $1 monedas para girar $2.","Потрібно 🪙 $1 монет, щоб крутити $2."],["^🪙 Coins are your balance now — no cash-out needed!$","🪙 Las monedas son tu saldo ahora: ¡no necesitas retirar!","🪙 Монети — це тепер ваш баланс, виведення не потрібне!"],["^💸 Sell-backs are paused for a bit while the payout fund refills\\. Try again later\\.$","💸 Las recompras están pausadas un momento mientras el fondo se rellena. Inténtalo más tarde.","💸 Продаж назад тимчасово на паузі, поки фонд поповнюється. Спробуйте пізніше."],["^(\\d+)/hr$","$1/h","$1/год"],["^next fruit in (.+)$","próxima fruta en $1","наступні плоди через $1"],["^Joined (.+) · 🔥 streak (\\d+) days? \\(best (\\d+)\\)$","Se unió el $1 · 🔥 racha de $2 días (mejor $3)","Приєднався $1 · 🔥 серія $2 дн. (найкраща $3)"],["^Joined (.+)$","Se unió el $1","Приєднався $1"],["^Day (\\d+)$","Día $1","День $1"],["^🔥 Claim day (\\d+): (.+)$","🔥 Reclamar día $1: $2","🔥 Забрати день $1: $2"],["^🔥 Daily streak: (\\d+) days?$","🔥 Racha diaria: $1 días","🔥 Щоденна серія: $1 дн."],["^best (\\d+)$","mejor $1","найкраща $1"],["^Your rank: #(\\d+) of (\\d+) · (.+)$","Tu puesto: #$1 de $2 · $3","Ваше місце: #$1 з $2 · $3"],["^Reward: ([\\d,]+) coins$","Recompensa: $1 monedas","Нагорода: $1 монет"],["^💵 Cash-outs and tree sales include a (\\d+)% owner commission — you receive the rest\\.$","💵 Los retiros y ventas de árboles incluyen una comisión del propietario del $1 %: recibes el resto.","💵 Виведення та продаж дерев включають комісію власника $1% — ви отримуєте решту."],["^💵 Cash-out limit: (.+) left today \\(max (.+)/day\\) · trees produce for (\\d+) days$","💵 Límite de retiro: quedan $1 hoy (máx. $2/día) · los árboles producen $3 días","💵 Ліміт виведення: лишилося $1 сьогодні (макс. $2/день) · дерева плодоносять $3 дн."],["^⚡ 2x Booster active until (.+) — collect your doubled fruit!$","⚡ Potenciador 2x activo hasta $1: ¡recoge tu fruta duplicada!","⚡ Бустер 2x активний до $1 — зберіть подвоєні плоди!"],["^📸 Follow (.+) on Instagram$","📸 Sigue a $1 en Instagram","📸 Підпишіться на $1 в Instagram"],["^⏳ Next free skip in (\\d+)h (\\d+)m$","⏳ Próximo salto gratis en $1 h $2 min","⏳ Наступний безкоштовний скіп через $1 год $2 хв"],["^in (\\d+)h (\\d+)m$","en $1 h $2 min","через $1 год $2 хв"],["^⏳ (\\d+)d (\\d+)h left$","⏳ quedan $1 d $2 h","⏳ лишилося $1 д $2 год"],["^⏳ (\\d+)h left$","⏳ quedan $1 h","⏳ лишилося $1 год"],["^🧹 Frozen — (.+) left$","🧹 Congelado: quedan $1","🧹 Заморожено — лишилося $1"],["^🔒 Locked in a pending limit order$","🔒 Bloqueado en una orden límite pendiente","🔒 Заблоковано в активному лімітному ордері"],["^🔒 Locked in a pending trade$","🔒 Bloqueado en un intercambio pendiente","🔒 Заблоковано в активному обміні"],["^Sell · get (.+) \\((\\d+)% fee\\)$","Vender · recibes $1 (comisión $2 %)","Продати · отримаєте $1 (комісія $2%)"],["^Sell · get (.+)$","Vender · recibes $1","Продати · отримаєте $1"],["^Buy · (.+)$","Comprar · $1","Купити · $1"],["^([\\d,]+) coins/hr · ⏳ (\\d+) days$","$1 monedas/h · ⏳ $2 días","$1 монет/год · ⏳ $2 дн."],["^(\\d+) accounts \\((\\d+) players\\) · (.+) commission earned · (.+) paid out to players$","$1 cuentas ($2 jugadores) · $3 de comisión ganada · $4 pagado a jugadores","$1 акаунтів ($2 гравців) · $3 заробленої комісії · $4 виплачено гравцям"],["^(\\d+) new$","$1 nuevo(s)","$1 нових"],["^🎡 Spin · (.+)$","🎡 Girar · $1","🎡 Крутити · $1"],["^🟢 (.+) bought(.*)$","🟢 $1 compró$2","🟢 $1 купив$2"],["^🔴 (.+) sold back(.*)$","🔴 $1 revendió$2","🔴 $1 продав назад$2"],["^🤝 (.+) traded(.*)$","🤝 $1 intercambió$2","🤝 $1 обмінявся$2"],["^Volume \\((.+)\\)$","Volumen ($1)","Обсяг ($1)"],["^(\\d+) events? · (.+)$","$1 evento(s) · $2","$1 подій · $2"],["^🪙 ([\\d,]+) coins$","🪙 $1 monedas","🪙 $1 монет"],["^Trade value ≈ (.+) · (\\d+)% fee on accept: (.+) \\(paid by (.+)\\)$","Valor del intercambio ≈ $1 · comisión del $2 % al aceptar: $3 (paga $4)","Вартість обміну ≈ $1 · комісія $2% при прийнятті: $3 (платить $4)"],["^No pending offers\\. You can have up to (\\d+) at a time\\.$","No hay ofertas pendientes. Puedes tener hasta $1 a la vez.","Немає активних пропозицій. Можна мати до $1 одночасно."],["^No open orders\\. You can have up to (\\d+) at a time\\.$","No hay órdenes abiertas. Puedes tener hasta $1 a la vez.","Немає відкритих ордерів. Можна мати до $1 одночасно."],["^(\\d+)× (.+) at ≤ (.+) · market now (.+)$","$1× $2 a ≤ $3 · mercado ahora $4","$1× $2 за ≤ $3 · ринок зараз $4"],["^(.+) when market ≥ (.+) · market now (.+)$","$1 cuando el mercado ≥ $2 · mercado ahora $3","$1 коли ринок ≥ $2 · ринок зараз $3"],["^Market now (.+) · sell-back now ≈ (.+) before fee(.*)$","Mercado ahora $1 · recompra ahora ≈ $2 antes de comisión$3","Ринок зараз $1 · продаж назад зараз ≈ $2 до комісії$3"],["^Market now (.+)$","Mercado ahora $1","Ринок зараз $1"],["^🎯 Quest complete: (.+) — \\+([\\d,]+) coins! 🪙$","🎯 Misión completada: $1 — ¡+$2 monedas! 🪙","🎯 Квест виконано: $1 — +$2 монет! 🪙"],["^Version (.+)$","Versión $1","Версія $1"],["^Collected ([\\d,]+) coins 🪙$","Recogiste $1 monedas 🪙","Зібрано $1 монет 🪙"],["^Cashed out (.+) 💵 — you received (.+)$","Retiraste $1 💵: recibiste $2","Виведено $1 💵 — ви отримали $2"],["^Moved (.+) to your profit 👑$","Moviste $1 a tu beneficio 👑","Переміщено $1 у ваш прибуток 👑"],["^Moved (.+) to the payout pool 🏦$","Moviste $1 al fondo de pagos 🏦","Переміщено $1 у платіжний пул 🏦"],["^Moved (.+) to your balance 👑$","Moviste $1 a tu saldo 👑","Переміщено $1 на ваш баланс 👑"],["^Tree sold for (.+) — you received (.+)$","Árbol vendido por $1: recibiste $2","Дерево продано за $1 — ви отримали $2"],["^🎉 You won a (.+)! It\\'s planted in your orchard (.+)$","🎉 ¡Ganaste un $1! Está plantado en tu huerto $2","🎉 Ви виграли $1! Його посаджено у вашому саду $2"],["^🎉 You won ([\\d,]+) free coins! 🪙$","🎉 ¡Ganaste $1 monedas gratis! 🪙","🎉 Ви виграли $1 безкоштовних монет! 🪙"],["^🎉 You won a 2x Booster for (\\d+) hours?! All your trees grow double fruit ⚡$","🎉 ¡Ganaste un potenciador 2x por $1 hora(s)! Todos tus árboles dan fruta doble ⚡","🎉 Ви виграли бустер 2x на $1 год! Усі ваші дерева дають подвійні плоди ⚡"],["^🎉 You won Skip (\\d+) hours?! All your trees just grew (\\d+)h of fruit ⏩$","🎉 ¡Ganaste un salto de $1 hora(s)! Todos tus árboles crecieron $2 h de fruta ⏩","🎉 Ви виграли скіп на $1 год! Усі ваші дерева виросли на $2 год плодів ⏩"],["^🔫💛 UNBOXED: (.+)! (\\d+) coins/hr — the rarest drop in the orchard! 🌳$","🔫💛 DESBLOQUEADO: ¡$1! $2 monedas/h: ¡la caída más rara del huerto! 🌳","🔫💛 ВІДКРИТО: $1! $2 монет/год — найрідкісніший дроп у саду! 🌳"],["^(.+)! You got \\+(\\d+) coins 🪙$","¡$1! Recibiste +$2 monedas 🪙","$1! Ви отримали +$2 монет 🪙"],["^🧹 Uh oh — you\\'ve been assigned to mop the floor! Your (.+) (.+) is frozen for 5 minutes 🧊$","🧹 Oh no: ¡te tocó fregar el suelo! Tu $1 $2 está congelado 5 minutos 🧊","🧹 Ой — вам доручили помити підлогу! Ваше $1 $2 заморожене на 5 хвилин 🧊"],["^🧹 Uh oh — you\\'ve been assigned to mop the floor! But you have no trees to freeze… the floor is already clean\\. \\+5 consolation coins 🪙$","🧹 Oh no: ¡te tocó fregar el suelo! Pero no tienes árboles que congelar… el suelo ya está limpio. +5 monedas de consuelo 🪙","🧹 Ой — вам доручили помити підлогу! Але немає дерев для заморозки… підлога вже чиста. +5 втішних монет 🪙"],["^📢 Martin Special call-out! Your (.+) (.+) just stopped working 🌳💤 \\(you can still sell it back\\)$","📢 ¡Llamada Martin Special! Tu $1 $2 dejó de funcionar 🌳💤 (aún puedes revenderlo)","📢 Виклик Martin Special! Ваше $1 $2 щойно перестало працювати 🌳💤 (ще можна продати назад)"],["^📢 Martin Special call-out! But you have no trees working right now… \\+5 consolation coins 🪙$","📢 ¡Llamada Martin Special! Pero no tienes árboles funcionando ahora… +5 monedas de consuelo 🪙","📢 Виклик Martin Special! Але зараз немає працюючих дерев… +5 втішних монет 🪙"],["^💵 Daily cash-out limit reached \\(\\$([\\d.]+)/day\\)\\. Try again tomorrow\\.$","💵 Límite diario de retiro alcanzado ($$1/día). Inténtalo mañana.","💵 Досягнуто денного ліміту виведення ($$1/день). Спробуйте завтра."],["^💵 Only \\$(.+) of today\\'s cash-out limit left — try again tomorrow\\.$","💵 Solo quedan $$1 del límite de retiro de hoy: inténtalo mañana.","💵 Лишилося лише $$1 денного ліміту виведення — спробуйте завтра."],["^Your next free Instagram skip is in about (\\d+) hours?\\.$","Tu próximo salto gratis de Instagram es en unas $1 hora(s).","Ваш наступний безкоштовний Instagram-скіп приблизно через $1 год."],["^You need \\$([\\d,]+) to spin the (.+)\\.$","Necesitas $$1 para girar la $2.","Потрібно $$1, щоб крутити $2."],["^You need \\$([\\d,]+) to open this case\\.$","Necesitas $$1 para abrir esta caja.","Потрібно $$1, щоб відкрити цей кейс."],["^Message is too long — max (\\d+) characters\\.$","El mensaje es demasiado largo: máx. $1 caracteres.","Повідомлення задовге — макс. $1 символів."],["^You already have (\\d+) pending offers — cancel one first\\.$","Ya tienes $1 ofertas pendientes: cancela una primero.","У вас уже $1 активних пропозицій — спочатку скасуйте одну."],["^🔒 Your (.+) is already locked in another trade or limit order\\.$","🔒 Tu $1 ya está bloqueado en otro intercambio u orden límite.","🔒 Ваше $1 уже заблоковане в іншому обміні чи лімітному ордері."],["^🔒 That (.+) is locked in another trade or limit order\\.$","🔒 Ese $1 está bloqueado en otro intercambio u orden límite.","🔒 Це $1 заблоковане в іншому обміні чи лімітному ордері."],["^🔒 Your (.+) is already locked in a trade or limit order\\.$","🔒 Tu $1 ya está bloqueado en un intercambio u orden límite.","🔒 Ваше $1 уже заблоковане в обміні чи лімітному ордері."],["^🤝 Daily trade limit reached \\((\\d+)/day\\)\\. Try again tomorrow\\.$","🤝 Límite diario de intercambios alcanzado ($1/día). Inténtalo mañana.","🤝 Досягнуто денного ліміту обмінів ($1/день). Спробуйте завтра."],["^🤝 This trade has a (\\d+)% fee of \\$(.+) and you can\\'t cover it right now\\. Earn a bit more, or decline the offer\\.$","🤝 Este intercambio tiene una comisión del $1 % de $$2 y no puedes cubrirla ahora. Gana un poco más o rechaza la oferta.","🤝 Цей обмін має комісію $1% у розмірі $$2, і ви зараз не можете її покрити. Заробіть трохи більше або відхиліть пропозицію."],["^You already have (\\d+) open limit orders — close one first\\.$","Ya tienes $1 órdenes límite abiertas: cierra una primero.","У вас уже $1 відкритих лімітних ордерів — спочатку закрийте один."],["^Quantity must be 1–(\\d+)\\.$","La cantidad debe ser 1–$1.","Кількість має бути 1–$1."],["^Not enough money — escrow needs \\$(.+) \\(limit × qty\\)\\.$","Dinero insuficiente: el depósito necesita $$1 (límite × cantidad).","Недостатньо грошей — ескроу потребує $$1 (ліміт × кількість)."],["^You\\'ve reached the limit of (\\d+) messages per day\\. Try again tomorrow\\.$","Alcanzaste el límite de $1 mensajes por día. Inténtalo mañana.","Ви досягли ліміту $1 повідомлень на день. Спробуйте завтра."],["^ · escrow held (.+)$"," · depósito retenido $1"," · в ескроу $1"],["^ · filled @ (.+) \\((.+) total(.*)\\)$"," · ejecutada @ $1 ($2 total$3)"," · виконано @ $1 ($2 разом$3)"],["^ · filled @ market (.+), paid (.+) \\(half market − fee\\)$"," · ejecutada @ mercado $1, pagado $2 (mitad del mercado − comisión)"," · виконано @ ринок $1, виплачено $2 (половина ринку − комісія)"],["^5% fee on accept \\(paid by (.+)\\)$","Comisión del 5 % al aceptar (paga $1)","Комісія 5% при прийнятті (платить $1)"],["^(.+) coins/hr · base (.+)$","$1 monedas/h · base $2","$1 монет/год · база $2"],["^Open (.+) price chart$","Abrir gráfico de precios de $1","Відкрити графік цін $1"],["^(.+) price chart$","Gráfico de precios de $1","Графік цін $1"],["^🤝 Trade offers — (\\d+) waiting for you!$","🤝 Ofertas de intercambio: ¡$1 esperándote!","🤝 Пропозиції обміну — $1 чекає на вас!"],["^💸 forfeited (.+) to payout fund$","💸 perdido $1 al fondo de pagos","💸 втрачено $1 у фонд виплат"],["^⚠️ Price didn't hit by 9:00 PM PT — (.+) escrow went to the payout fund\\.$","⚠️ El precio no se alcanzó a las 9:00 PM PT: $1 en depósito fue al fondo de pagos.","⚠️ Ціна не досяглась до 9:00 PM PT — $1 з ескроу пішло у фонд виплат."],["^⌛ Market closed — price didn't hit by 9:00 PM PT, tree unlocked\\.$","⌛ Mercado cerrado: el precio no se alcanzó a las 9:00 PM PT, árbol desbloqueado.","⌛ Ринок закрито — ціна не досяглась до 9:00 PM PT, дерево розблоковано."],["^📋 Buy limit open: (.+) at ≤ (.+) — ⚠️ if price doesn't hit by 9:00 PM PT today, escrow coins go to the payout fund\\. Close before then for a full refund\\.$","📋 Compra límite abierta: $1 a ≤ $2 — ⚠️ si el precio no se alcanza hoy a las 9:00 PM PT, las monedas en depósito van al fondo de pagos. Cierra antes para reembolso total.","📋 Купівлю-ліміт відкрито: $1 за ≤ $2 — ⚠️ якщо ціна не досягнеться сьогодні до 9:00 PM PT, монети з ескроу підуть у фонд виплат. Закрийте раніше для повного повернення."],["^📋 Sell limit open: (.+) sells back automatically when market ≥ (.+) \\(pays half market\\)\\. Expires at 9:00 PM PT today — tree unlocks if unfilled\\.$","📋 Venta límite abierta: $1 se revende automáticamente cuando el mercado ≥ $2 (paga mitad del mercado). Caduca hoy a las 9:00 PM PT; el árbol se desbloquea si no se ejecuta.","📋 Продаж-ліміт відкрито: $1 продається назад автоматично, коли ринок ≥ $2 (половина ринку). Завершується сьогодні о 9:00 PM PT — дерево розблокується, якщо не виконається."]];
 I18N_PATTERNS.push(
@@ -2149,10 +2271,66 @@ function ringHex(me, ringId) {
   const r = rings.find(x => x.id === ringId);
   return r ? r.hex : '#a3e635';
 }
-function avatarHtml(me, avatar, small) {
+function avatarHtml(me, avatar, small, supporter) {
   const a = avatar || { icon: '🌳', ring: 'lime' };
   const hex = ringHex(me, a.ring);
-  return `<span class="avatar${small ? ' small' : ''}" style="border-color:${hex};box-shadow:0 0 12px ${hex}66">${a.icon}</span>`;
+  const frame = supporter && supporter.frame ? ' ' + supporter.frame : '';
+  return `<span class="avatar${small ? ' small' : ''}${frame}" style="border-color:${hex};box-shadow:0 0 12px ${hex}66">${a.icon}</span>`;
+}
+function supporterBadgeHtml(supporter) {
+  return supporter && supporter.badge ? ' <span title="Supporter">👑❤️</span>' : '';
+}
+function applySkin(me) {
+  const skin = me && me.supportShop && me.supportShop.equipped
+    ? me.supportShop.equipped.skin : null;
+  if (skin) document.body.dataset.skin = skin;
+  else delete document.body.dataset.skin;
+}
+function renderSupport(me) {
+  const shop = me && me.supportShop;
+  if (!shop) return;
+  const packs = shop.packs.map(pack => `
+    <div class="support-item">
+      <div class="emoji">💎</div>
+      <div class="name">${pack.leaves.toLocaleString()} Golden Leaves</div>
+      <div class="desc">${esc(pack.priceLabel)} USD</div>
+      <button type="button" data-leaf-pack="${pack.id}" ${shop.enabled ? '' : 'disabled'}>${shop.enabled ? esc(pack.priceLabel) : 'Coming soon'}</button>
+    </div>`).join('');
+  const items = shop.items.map(item => {
+    let btn;
+    if (!item.owned) {
+      btn = `<button type="button" data-cosmetic-buy="${item.id}" ${item.affordable ? '' : 'disabled'}>${item.affordable ? '💎 ' + item.priceLeaves.toLocaleString() : 'Not enough Golden Leaves'}</button>`;
+    } else if (item.kind === 'tree') {
+      btn = '<button type="button" class="ghost" disabled>In your orchard 🌳</button>';
+    } else if (item.equipped) {
+      btn = `<button type="button" class="ghost" data-cosmetic-equip="${item.id}">✅ Equipped · Unequip</button>`;
+    } else {
+      btn = `<button type="button" class="ghost" data-cosmetic-equip="${item.id}">Equip</button>`;
+    }
+    return `<div class="support-item">
+      <div class="emoji">${item.emoji}</div>
+      <div class="name">${esc(item.name)}${item.owned ? ' · Owned' : ''}</div>
+      <div class="desc">${esc(item.desc)}</div>${btn}</div>`;
+  }).join('');
+  const history = shop.history && shop.history.length
+    ? '<ul class="support-history">' + shop.history.map(h => `
+      <li>${esc(h.label)} · <b>${h.leavesDelta > 0 ? '+' : ''}${Number(h.leavesDelta).toLocaleString()} 💎</b>
+      <span class="muted">${new Date(h.at).toLocaleString()}</span></li>`).join('') + '</ul>'
+    : '<p class="muted">No purchases yet.</p>';
+  setHtml('support-body', `
+    <h2>❤️ Supporter shop</h2>
+    <p class="muted">Support the game and look great doing it. 💎 Golden Leaves buy cosmetics only — coins stay free and earned, and leaves never convert to coins.</p>
+    <div class="support-balance">💎 ${shop.goldenLeaves.toLocaleString()} Golden Leaves</div>
+    <p class="msg" id="support-msg"></p>
+    <h3 style="margin:16px 0 4px">💎 Get Golden Leaves</h3>
+    ${shop.enabled ? '' : '<p class="muted">💎 Golden Leaves are coming soon — the supporter shop is not open yet.</p>'}
+    ${shop.ownerSetupNote ? `<p class="muted" data-no-i18n>${esc(shop.ownerSetupNote)}</p>` : ''}
+    <div class="support-grid">${packs}</div>
+    <h3 style="margin:16px 0 4px">✨ Cosmetics</h3>
+    <div class="support-grid">${items}</div>
+    <h3 style="margin:16px 0 4px">🧾 Purchase history</h3>
+    ${history}
+    <p class="muted" style="margin-top:14px">Virtual cosmetics only. Golden Leaves and cosmetics have no cash value, cannot be converted to coins or cash, and are not refundable except where required by law. Purchases are for players 18+.</p>`);
 }
 let lbCat = localStorage.getItem('bat-lb-cat') || 'richest';
 // 🔍 Friend name-search state, shared by 👥 Friends and the Ranks empty state.
@@ -2167,6 +2345,7 @@ function renderRetention(me) {
     av.textContent = me.avatar.icon;
     av.style.borderColor = ringHex(me, me.avatar.ring);
     av.style.boxShadow = `0 0 12px ${ringHex(me, me.avatar.ring)}66`;
+    av.className = 'avatar' + (me.supporter && me.supporter.frame ? ' ' + me.supporter.frame : '');
   }
   // account settings: big preview, meta, avatar picker (diff-guarded)
   const sav = $('settings-avatar');
@@ -2174,7 +2353,8 @@ function renderRetention(me) {
     sav.textContent = me.avatar.icon;
     sav.style.borderColor = ringHex(me, me.avatar.ring);
     sav.style.boxShadow = `0 0 22px ${ringHex(me, me.avatar.ring)}88`;
-    $('settings-username').innerHTML = esc(me.username) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
+    sav.className = 'avatar big' + (me.supporter && me.supporter.frame ? ' ' + me.supporter.frame : '');
+    $('settings-username').innerHTML = esc(me.username) + supporterBadgeHtml(me.supporter) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
     const stMeta = me.streak;
     $('settings-meta').textContent =
       'Joined ' + new Date(me.joinedAt).toLocaleDateString() +
@@ -2224,8 +2404,8 @@ function renderRetention(me) {
     setHtml('lb-list', (board.top.length ? board.top.map(p => `
       <div class="lb-row${p.rank <= 3 ? ' top' + p.rank : ''}${p.isMe ? ' me' : ''}">
         <span class="lb-rank">${medals[p.rank] || '#' + p.rank}</span>
-        ${avatarHtml(me, p.avatar, true)}
-        <span class="lb-name">${esc(p.username)}${p.isMe ? ' (you)' : ''}</span>
+        ${avatarHtml(me, p.avatar, true, p.supporter)}
+        <span class="lb-name">${esc(p.username)}${supporterBadgeHtml(p.supporter)}${p.isMe ? ' (you)' : ''}</span>
         <span class="lb-value">${esc(p.valueLabel)}</span>
         ${lb.viewerIsOwner && !p.isMe ? friendBtnHtml(me, p.username) : ''}
       </div>`).join('')
@@ -2266,9 +2446,9 @@ function render() {
   const me = state.me;
   $('auth').classList.toggle('hidden', !!me);
   $('game').classList.toggle('hidden', !me);
-  if (!me) { updateOwnerModeBar(null); $('app-balance').classList.remove('show'); return; }
+  if (!me) { updateOwnerModeBar(null); $('app-balance').classList.remove('show'); $('app-leaves').classList.remove('show'); applySkin(null); return; }
 
-  $('hello').innerHTML = '👋 ' + esc(me.username) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
+  $('hello').innerHTML = '👋 ' + esc(me.username) + supporterBadgeHtml(me.supporter) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
   updateOwnerModeBar(me);
   renderRetention(me);
   renderMarketHours();
@@ -2278,12 +2458,17 @@ function render() {
   else updateTradeBadges(me);
   updateFriendBadges(me);
   if (!$('menu-overlay').classList.contains('hidden')) renderFriends(me);
+  applySkin(me);
+  renderSupport(me);
   const ab = $('app-balance');
   ab.textContent = money(me.balanceCents);
   ab.classList.add('show');
+  const al = $('app-leaves');
+  al.textContent = '💎 ' + Number(me.goldenLeaves || 0).toLocaleString();
+  al.classList.add('show');
   fillRulesInfo();
   $('balance').textContent = money(me.balanceCents);
-  $('tree-count').textContent = me.trees.length.toLocaleString();
+  $('tree-count').textContent = me.trees.filter(t => !t.cosmetic).length.toLocaleString();
   $('rate').textContent = fmtYield(me.trees.filter(t => !t.expired && !t.frozen).reduce((a, t) => a + t.coinsPerHour, 0)) + '/hr';
   if (activeTab === 'roulettes') {
     renderThankYou(me);
@@ -2344,6 +2529,13 @@ function render() {
 
   $('orchard-empty').classList.toggle('hidden', me.trees.length > 0);
   setHtml('orchard', me.trees.map(t => {
+    if (t.cosmetic) return `
+    <div class="tree cosmetic">
+      <div class="emoji">${t.emoji}</div>
+      <div class="name">${esc(t.name)}</div>
+      <div class="meta">🌸 Decorative supporter tree — bound to your orchard, no fruit.</div>
+      <button class="small ghost" type="button" disabled>Decorative — no fruit</button>
+    </div>`;
     const sellNet = t.sellCents - Math.round(t.sellCents * feeRate / 100);
     const lifeLeft = t.expired ? '🌳💤 Expired — sell back or buy new'
       : '⏳ ' + (t.msLeft >= 86400000
@@ -2415,8 +2607,8 @@ function render() {
     $('owner-stats').textContent =
       `${owner.players.length} accounts (${playerCount} players) · payout fund ${money(vault.payoutPoolCents)} · ${money(vault.totalPaidOutCents)} paid out to players`;
     setHtml('players', owner.players.map(p => `<tr>
-      <td>${avatarHtml(me, p.avatar, true)} ${esc(p.username)}${p.isOwner ? ' <span class="badge">OWNER</span>' : ''}</td>
-      <td>${money(p.balanceCents)}</td>
+      <td>${avatarHtml(me, p.avatar, true, p.supporter)} ${esc(p.username)}${supporterBadgeHtml(p.supporter)}${p.isOwner ? ' <span class="badge">OWNER</span>' : ''}</td>
+      <td>${money(p.balanceCents)} · 💎 ${Number(p.goldenLeaves || 0).toLocaleString()}</td>
       <td>${p.treeCount}</td><td>${new Date(p.joinedAt).toLocaleDateString()}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
     const typeLabel = { purchase: '🌳 Tree purchase', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Payout fund', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', 'cs2-paid-roulette': '🔫 CS2 Knife & Agents', grant: '🎁 Owner grant', trade: '🤝 Trade', 'trade-fee': '🤝 Trade fee', 'limit-order': '📋 Limit order', 'thank-you-roulette': '🎁 Statkevych Special' };
@@ -3617,6 +3809,7 @@ function tradeCardHtml(me, t) {
   const incoming = t.direction === 'incoming';
   const other = incoming ? t.from : t.to;
   const otherAvatar = incoming ? t.fromAvatar : t.toAvatar;
+  const otherSupporter = incoming ? t.fromSupporter : t.toSupporter;
   const statusLabel = {
     completed: '✅ Completed', declined: '🚫 Declined', cancelled: '↩️ Cancelled',
     expired: '⌛ Expired', failed: '❌ Failed', pending: '⏳ Pending',
@@ -3634,8 +3827,8 @@ function tradeCardHtml(me, t) {
            <button type="button" class="ghost" data-trade-cancel="${t.id}">↩️ Cancel offer (full refund)</button>
          </div>`;
   return `<div class="trade-card${incoming && t.status === 'pending' ? ' incoming' : ''}">
-    <div class="trade-head">${avatarHtml(me, otherAvatar, true)}
-      <b>${incoming ? 'From ' + esc(other) : 'To ' + esc(other)}</b>
+    <div class="trade-head">${avatarHtml(me, otherAvatar, true, otherSupporter)}
+      <b>${incoming ? 'From ' + esc(other) : 'To ' + esc(other)}${supporterBadgeHtml(otherSupporter)}</b>
       <span class="muted">${statusLabel} · ${when}</span></div>
     ${t.message ? `<p class="trade-msg">“${esc(t.message)}”</p>` : ''}
     <div class="trade-swap">
@@ -4133,8 +4326,8 @@ function searchResultsHtml(me) {
   return st.results.map(p => {
     const rel = relOf(me, p.username);
     return `
-    <div class="friend-row">${avatarHtml(me, p.avatar, true)}
-      <div class="friend-main"><div class="friend-name">${p.online ? '<span class="online-dot"></span>' : ''}${esc(p.username)}${p.isOwner ? ' 👑' : ''}</div>
+    <div class="friend-row">${avatarHtml(me, p.avatar, true, p.supporter)}
+      <div class="friend-main"><div class="friend-name">${p.online ? '<span class="online-dot"></span>' : ''}${esc(p.username)}${supporterBadgeHtml(p.supporter)}${p.isOwner ? ' 👑' : ''}</div>
       <div class="friend-sub">${esc(lastSeenText(p))} · 🌳 ${p.treeCount}</div></div>
       <div class="friend-actions">${rel === 'outgoing'
         ? `<span class="muted">⏳ Pending</span> <button type="button" class="ghost small" data-friend-cancel="${esc(p.username)}">Cancel request</button>`
@@ -4202,8 +4395,8 @@ function renderFriends(me) {
   // Incoming requests (diff-guarded)
   setHtml('friend-requests', f.incomingRequests.length
     ? '<h3 style="margin:14px 0 4px">Friend requests</h3>' + f.incomingRequests.map(r => `
-      <div class="friend-row">${avatarHtml(me, r.avatar, true)}
-        <div class="friend-main"><div class="friend-name">${esc(r.username)}${r.isOwner ? ' 👑' : ''}</div>
+      <div class="friend-row">${avatarHtml(me, r.avatar, true, r.supporter)}
+        <div class="friend-main"><div class="friend-name">${esc(r.username)}${supporterBadgeHtml(r.supporter)}${r.isOwner ? ' 👑' : ''}</div>
         <div class="friend-sub">wants to be your friend · 🌳 ${r.treeCount}</div></div>
         <div class="friend-actions">
           <button type="button" data-friend-accept="${esc(r.username)}">Accept</button>
@@ -4213,8 +4406,8 @@ function renderFriends(me) {
   // Friend list (tap = chat)
   setHtml('friend-list', f.friends.length ? f.friends.map(fr => `
     <button type="button" class="friend-row" data-chat-open="${esc(fr.username)}">
-      ${avatarHtml(me, fr.avatar, true)}
-      <span class="friend-main"><span class="friend-name">${fr.online ? '<span class="online-dot"></span>' : ''}${esc(fr.username)}${fr.isOwner ? ' 👑' : ''}</span>
+      ${avatarHtml(me, fr.avatar, true, fr.supporter)}
+      <span class="friend-main"><span class="friend-name">${fr.online ? '<span class="online-dot"></span>' : ''}${esc(fr.username)}${supporterBadgeHtml(fr.supporter)}${fr.isOwner ? ' 👑' : ''}</span>
       <span class="friend-sub" style="display:block">${fr.lastMessage
         ? esc((fr.lastMessage.mine ? 'You: ' : '') + fr.lastMessage.text)
         : esc(lastSeenText(fr)) + ' · 🌳 ' + fr.treeCount}</span></span>
@@ -4240,6 +4433,48 @@ function renderFriends(me) {
     }
   } else if (openChatWith) openChatWith = '';
 }
+document.addEventListener('click', async e => {
+  const packBtn = e.target.closest('[data-leaf-pack]');
+  const buyBtn = e.target.closest('[data-cosmetic-buy]');
+  const equipBtn = e.target.closest('[data-cosmetic-equip]');
+  if (!packBtn && !buyBtn && !equipBtn) return;
+  const msg = $('support-msg');
+  try {
+    if (packBtn) {
+      packBtn.disabled = true;
+      packBtn.textContent = 'Opening secure checkout…';
+      const data = await api('/api/support/checkout', { packId: packBtn.dataset.leafPack });
+      if (data.url) { window.location.href = data.url; return; }
+      throw new Error('Checkout did not return a link.');
+    }
+    if (equipBtn) {
+      equipBtn.disabled = true;
+      applyState(await api('/api/support/equip', { itemId: equipBtn.dataset.cosmeticEquip }));
+      return;
+    }
+    const itemId = buyBtn.dataset.cosmeticBuy;
+    const shop = state && state.me && state.me.supportShop;
+    const item = shop && shop.items.find(i => i.id === itemId);
+    if (!item) return;
+    await confirmAndRun({
+      title: 'Confirm cosmetic?',
+      rows: [
+        ['Cosmetic', item.emoji + ' ' + item.name],
+        ['Price', '💎 ' + item.priceLeaves.toLocaleString() + ' Golden Leaves'],
+        ['Leaves after', '💎 ' + (shop.goldenLeaves - item.priceLeaves).toLocaleString()],
+      ],
+      note: 'Virtual cosmetic only — no cash value, no conversion to coins.',
+      confirmText: '💎 Buy',
+      run: async () => {
+        const s = await api('/api/support/buy-cosmetic', { itemId });
+        applyState(s, s.supportMessage || '');
+      },
+    });
+  } catch (err) {
+    if (msg) msg.textContent = err.message;
+    if (state && state.me) renderSupport(state.me);
+  }
+});
 async function friendAction(path, body, btn) {
   if (btn) btn.disabled = true;
   try {
@@ -4318,11 +4553,11 @@ function fillRulesInfo() {
   }
 }
 let activeMenuTab = localStorage.getItem('bat-menu-tab') || 'rules';
-if (!['friends', 'rules', 'info', 'settings', 'questions'].includes(activeMenuTab)) activeMenuTab = 'rules';
+if (!['support', 'friends', 'rules', 'info', 'settings', 'questions'].includes(activeMenuTab)) activeMenuTab = 'rules';
 function showMenuTab(name) {
   activeMenuTab = name;
   localStorage.setItem('bat-menu-tab', name);
-  for (const t of ['friends', 'rules', 'info', 'settings', 'questions']) {
+  for (const t of ['support', 'friends', 'rules', 'info', 'settings', 'questions']) {
     $('menu-panel-' + t).classList.toggle('hidden', t !== name);
   }
   document.querySelectorAll('#menu-subtabs [data-menu-tab]').forEach(b => {
@@ -4342,7 +4577,9 @@ function openMenu(section) {
   $('menu-msg-login').classList.toggle('hidden', loggedIn);
   $('friends-body').classList.toggle('hidden', !loggedIn);
   $('friends-login').classList.toggle('hidden', loggedIn);
-  if (loggedIn && state && state.me) renderFriends(state.me);
+  $('support-body').classList.toggle('hidden', !loggedIn);
+  $('support-login').classList.toggle('hidden', loggedIn);
+  if (loggedIn && state && state.me) { renderFriends(state.me); renderSupport(state.me); }
   showMenuTab(section || activeMenuTab);
   $('menu-overlay').classList.remove('hidden');
 }
@@ -4367,8 +4604,16 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.21-2';
+const APP_VERSION = '2026.12.21-3';
 const CHANGELOG = [
+  {
+    version: '2026.12.21-3',
+    title: 'Supporter shop update',
+    items: [
+      '❤️ <b>Supporter shop is here</b> — 💎 Golden Leaves buy cosmetics only: badge, avatar frames, orchard skins and decorative trees. Find it in ☰ Menu → ❤️ Support.',
+      '🪙 <b>Coins stay free</b> — leaves never convert to coins, and roulettes only take free earned coins.',
+    ],
+  },
   {
     version: '2026.12.21-2',
     title: 'Friends scoreboard update',
@@ -4579,6 +4824,23 @@ $('menu-whatsnew').addEventListener('click', () => {
   closeMenu();
   openWhatsNew();
 });
+(function handleSupportReturn() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const support = params.get('support');
+    if (!support) return;
+    params.delete('support');
+    const qs = params.toString();
+    window.history.replaceState({}, '', window.location.pathname + (qs ? '?' + qs : ''));
+    setTimeout(() => {
+      const el = $('game-msg');
+      if (el) el.textContent = support === 'success'
+        ? '💎 Thank you for supporting Buy a Tree! Your Golden Leaves will appear in a few seconds ❤️'
+        : 'Checkout cancelled — no charge made.';
+      if (support === 'success') setTimeout(() => pollState().catch(() => {}), 2500);
+    }, 600);
+  } catch {}
+})();
 (function maybeShowWhatsNew() {
   let seen = null;
   try { seen = localStorage.getItem(WHATSNEW_KEY); } catch {}
@@ -4862,11 +5124,13 @@ $('give-send').onclick = async () => {
     const s = await api('/api/owner/grant', {
       username: $('give-player').value || undefined,
       coins: Number($('give-coins').value) || 0,
+      leaves: Number($('give-leaves').value) || 0,
       species: $('give-species').value || undefined,
     });
     applyState(s);
     $('give-msg').textContent = s.ownerGrantMessage || '✅ Done!';
     $('give-coins').value = '';
+    $('give-leaves').value = '';
   } catch (err) { $('give-msg').textContent = err.message; }
 };
 $('vault-lifespan-save').onclick = async () => {
