@@ -1201,6 +1201,10 @@
     body.play-mode #owner-mode-bar{top:calc(60px + var(--sat))}
     #auth{margin-top:4dvh}
   }
+  body.play-mode:has(#owner-mode-bar:not(.hidden)) .event-banner{top:calc(134px + var(--sat))}
+  @media (orientation:landscape) and (max-height:520px){
+    body.play-mode:has(#owner-mode-bar:not(.hidden)) .event-banner{top:calc(114px + var(--sat))}
+  }
   .land-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
   .land-item{border:2px solid rgba(163,230,53,.45);border-radius:16px;padding:12px;text-align:center}
   .land-item .emoji{font-size:2rem}
@@ -1487,7 +1491,7 @@
         <summary>📈 Market <span class="acc-sum">7 AM–9 PM PT · live charts</span></summary>
         <div class="acc-body">
           <p>🕐 Open <b>7:00 AM–9:00 PM PT</b> daily; prices freeze overnight. Player trades, collecting and roulettes work any time.</p>
-          <p>Each species has a live price like a crypto coin: buys up, sell-backs down, trades toward traded value — max ±8% per event, 50%–150% of base, drifting back to base. Fruit pay (coins/hr) follows the price. Charts are in the 🤝 Trades tab — tap a tree to open one.</p>
+          <p>Each species has a live price like a crypto coin: buys up, sell-backs down, trades toward traded value — max ±8% per event, 50%–150% of base, drifting back to base. Fruit pay (coins/hr) follows the price. Charts are at the 📈 Market stalls — tap a tree to open one.</p>
         </div>
       </details>
       <details class="acc">
@@ -1502,7 +1506,7 @@
       <details class="acc">
         <summary>🤝 Trading <span class="acc-sum">Escrow · 5% fee · limit orders</span></summary>
         <div class="acc-body">
-          <p>Trade coins and trees with friends in the 🤝 Trades tab any time, even while the market is closed. Chat with friends in ☰ Menu → 👥 Friends. Escrow keeps both sides safe; 5% fee on completion.</p>
+          <p>Trade coins and trees with friends at the 📈 Market stalls (🤝 Offers) any time, even while the market is closed. Chat with friends in ☰ Menu → 👥 Friends. Escrow keeps both sides safe; 5% fee on completion.</p>
           <p>📋 Limit orders trade for you at your target price and expire at <b>9:00 PM PT</b> the same day. ⚠️ Unfilled buy escrow goes to the payout fund at close; unfilled sell orders unlock the tree. Close before 9 PM for a full refund/unlock.</p>
           <p>🛡️ <b>Anti-cheat active</b> — trades are monitored.</p>
         </div>
@@ -1827,7 +1831,7 @@
       <h2 id="promo-title">📸 Follow @den4.pt on Instagram</h2>
       <p id="promo-text" style="margin-bottom:14px">Get a <b>FREE 1-hour skip</b> for any tree! ⏩ One time only — just for you.</p>
       <a id="promo-visit" class="promo-btn" href="https://www.instagram.com/den4.pt" target="_blank" rel="noopener">📸 Visit Instagram</a>
-      <p class="muted hidden" id="promo-booster" style="margin-top:10px">⏩ Booster unlocked! Tap <b>Skip 1h</b> on any tree in the 🌳 Orchard tab to make 1 hour of fruit ripe instantly.</p>
+      <p class="muted hidden" id="promo-booster" style="margin-top:10px">⏩ Booster unlocked! Tap <b>Skip 1h</b> on any tree in the barn list (tap the barn) to make 1 hour of fruit ripe instantly.</p>
     </section>
 
     <!-- Instagram follow reward for everyone: free 5-min skip, once per 24h -->
@@ -4728,7 +4732,7 @@ function render() {
       ? '⏩ Your FREE 1-hour skip is ready!'
       : `📸 Follow ${promo.instagramHandle} on Instagram`;
     $('promo-text').innerHTML = promo.boosterAvailable
-      ? 'Thanks for visiting! Pick any tree in the 🌳 Orchard tab and skip <b>1 hour</b> of waiting. One time only.'
+      ? 'Thanks for visiting! Pick any tree in the barn list (tap the barn) and skip <b>1 hour</b> of waiting. One time only.'
       : 'Get a <b>FREE 1-hour skip</b> for any tree! ⏩ One time only — just for you.';
     $('promo-visit').href = promo.instagramUrl;
     $('promo-visit').classList.toggle('hidden', promo.boosterAvailable);
@@ -4837,7 +4841,6 @@ function render() {
   viewerIsOwner = !!me.isOwner;
   updateOwnerModeBar(me);
   $('owner').classList.toggle('hidden', !viewerIsOwner);
-  $('tab-btn-owner').classList.toggle('hidden', !viewerIsOwner || ownerMode !== 'owner');
   $('panel-owner').classList.toggle('hidden', !viewerIsOwner || ownerMode !== 'owner' || activeTab !== 'owner');
   if ((!viewerIsOwner || ownerMode !== 'owner') && activeTab === 'owner') showTab('farm');
   if (owner) {
@@ -6912,8 +6915,17 @@ let refreshingApp = false;
 // update screen with these highlights (version marked seen at once, so
 // it never repeats); normal returns keep the quick welcome loading.
 // Reopen the full notes anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.21-8';
+const APP_VERSION = '2026.12.21-9';
 const CHANGELOG = [
+  {
+    version: '2026.12.21-9',
+    title: 'Farm fixes update',
+    items: [
+      '👑 <b>Owner view fixed</b> — the Player / Owner switch and owner dashboard work again in the new farm.',
+      '🎄 <b>Cleaner top of the farm</b> — the Christmas countdown no longer hides under the owner switch.',
+      '🏪 <b>Directions updated</b> — help text now points to the Market stalls and barn instead of the old tabs.',
+    ],
+  },
   {
     version: '2026.12.21-8',
     title: 'Land & landscape update',
