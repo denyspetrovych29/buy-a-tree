@@ -737,6 +737,35 @@
   .tree.premium,.support-item.premium{border-color:rgba(251,191,36,.65);
     background:linear-gradient(170deg,rgba(251,191,36,.14),rgba(0,0,0,.38))}
   .premium-payout{font-weight:900;color:#fde68a}
+  /* 🌳 Garden farm scene */
+  .orchard-view-toggle{display:flex;gap:8px;margin:4px 0 12px}
+  .orchard-view-toggle button{flex:1;min-height:44px;background:rgba(255,255,255,.07);
+    color:#d7e8cf;box-shadow:none;border:1px solid rgba(163,230,53,.25)}
+  .orchard-view-toggle button.active{background:linear-gradient(135deg,#d9f99d,var(--lime) 50%,var(--lime2));
+    color:#0a1a05;box-shadow:var(--glow);font-weight:800}
+  #garden-wrap{position:relative;border-radius:18px;overflow:hidden;
+    border:1px solid rgba(163,230,53,.4);box-shadow:0 12px 34px rgba(0,0,0,.45)}
+  #garden-wrap.hidden{display:none}
+  #garden-canvas{display:block;width:100%;height:min(70vh,620px);min-height:440px;
+    touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent}
+  #garden-canvas:active{cursor:grabbing}
+  .garden-hint{position:absolute;top:10px;left:10px;pointer-events:none;
+    background:rgba(7,18,10,.72);color:#e9ffd2;border:1px solid rgba(163,230,53,.4);
+    border-radius:999px;padding:6px 12px;font-size:.78rem;font-weight:700}
+  #garden-center{position:absolute;top:10px;right:10px;min-width:44px;min-height:44px;
+    border-radius:50%;padding:0;font-size:1.15rem;background:rgba(7,18,10,.8);
+    color:#e9ffd2;border:1px solid rgba(163,230,53,.5);box-shadow:0 6px 18px rgba(0,0,0,.4)}
+  #garden-sheet{position:absolute;left:10px;right:10px;bottom:10px;z-index:5;
+    background:rgba(7,18,10,.94);border:1px solid rgba(163,230,53,.55);
+    border-radius:16px;padding:14px;box-shadow:0 14px 34px rgba(0,0,0,.55);
+    animation:popIn .25s cubic-bezier(.2,1.3,.4,1) both}
+  #garden-sheet.hidden{display:none}
+  #garden-sheet-title{font-weight:900;font-size:1.1rem;padding-right:40px}
+  #garden-sheet-meta{color:var(--muted);font-size:.9rem;margin:4px 0 10px}
+  #garden-sheet .row button{flex:1;min-height:44px}
+  #garden-sheet-close{position:absolute;top:6px;right:6px;min-width:44px;min-height:44px;
+    background:none;border:none;box-shadow:none;color:#d7e8cf;font-size:1.05rem;padding:0}
   /* 📁 Orchard species folders/stacks */
   .tree.folder{border-color:rgba(163,230,53,.45)}
   .tree.folder .folder-toggle{width:100%;margin-top:2px}
@@ -945,12 +974,25 @@
   @keyframes splashFall{0%{opacity:0;transform:translate3d(0,-6vh,0) rotate(0deg)}
     12%{opacity:1}82%{opacity:1}
     100%{opacity:0;transform:translate3d(var(--drift,0px),112vh,0) rotate(340deg)}}
+
+  #splash .splash-version{margin-top:10px;font-size:.85rem;font-weight:800;
+    color:var(--lime);letter-spacing:.04em}
+  #splash .splash-highlights{margin:16px auto 0;max-width:min(420px,88vw);
+    text-align:left;background:rgba(163,230,53,.08);
+    border:1px solid rgba(163,230,53,.35);border-radius:16px;padding:14px 18px}
+  #splash .splash-highlights h2{font-size:1rem;margin:0 0 8px;color:#e7f6dc}
+  #splash .splash-highlights ul{margin:0;padding-left:18px;color:#d7e8cf;
+    font-size:.92rem;line-height:1.5}
+  #splash .splash-tip{margin-top:16px;font-size:.9rem;color:#b9d6a4;min-height:1.4em}
+  #splash .splash-pct{margin-top:8px;font-size:.8rem;font-weight:800;color:#b9d6a4}
+  #splash .splash-bar i{width:0%;background:linear-gradient(90deg,var(--lime2),var(--lime));
+    animation:none;transition:width .25s ease}
   @media (prefers-reduced-motion: reduce){
     #splash{transition:none}
     #splash .splash-inner,#splash .splash-welcome{animation:none}
     #splash .splash-trees span{animation:none}
     #splash .splash-coin{display:none}
-    #splash .splash-bar i{animation:none;width:100%}
+    #splash .splash-bar i{transition:none}
   }
 
   /* ---- 📱 App feel: fixed bottom tab bar, compact sticky header ---- */
@@ -1039,11 +1081,16 @@
 <!-- 🌳 Loading splash: plays on every load/return, fades out on its own -->
 <div id="splash" role="status" aria-label="Buy a Tree is loading">
   <span class="splash-coin" aria-hidden="true" style="left:6%;font-size:1.3rem;animation-duration:2.6s;animation-delay:0s;--drift:-24px">🪙</span><span class="splash-coin" aria-hidden="true" style="left:16%;font-size:1.8rem;animation-duration:3.1s;animation-delay:0.5s;--drift:30px">🪙</span><span class="splash-coin" aria-hidden="true" style="left:27%;font-size:1.1rem;animation-duration:2.4s;animation-delay:0.9s;--drift:-14px">🪙</span><span class="splash-coin" aria-hidden="true" style="left:38%;font-size:1.6rem;animation-duration:2.9s;animation-delay:0.25s;--drift:22px">🪙</span><span class="splash-coin" aria-hidden="true" style="left:49%;font-size:1.2rem;animation-duration:2.5s;animation-delay:1.1s;--drift:-30px">🪙</span><span class="splash-coin" aria-hidden="true" style="left:60%;font-size:1.9rem;animation-duration:3.2s;animation-delay:0.65s;--drift:16px">🪙</span><span class="splash-coin" aria-hidden="true" style="left:70%;font-size:1.15rem;animation-duration:2.45s;animation-delay:0.15s;--drift:-20px">🪙</span><span class="splash-coin" aria-hidden="true" style="left:80%;font-size:1.6rem;animation-duration:2.85s;animation-delay:0.85s;--drift:28px">🪙</span><span class="splash-coin" aria-hidden="true" style="left:90%;font-size:1.3rem;animation-duration:2.6s;animation-delay:0.4s;--drift:-16px">🪙</span><span class="splash-coin" aria-hidden="true" style="left:95%;font-size:1.0rem;animation-duration:2.35s;animation-delay:1.25s;--drift:12px">🪙</span>
+  <span class="splash-coin" aria-hidden="true" style="left:11%;font-size:1.2rem;animation-duration:3.4s;animation-delay:.3s;--drift:36px">🍃</span><span class="splash-coin" aria-hidden="true" style="left:44%;font-size:1.4rem;animation-duration:3.8s;animation-delay:1s;--drift:-40px">🍂</span><span class="splash-coin" aria-hidden="true" style="left:76%;font-size:1.15rem;animation-duration:3.5s;animation-delay:.6s;--drift:28px">🍃</span><span class="splash-coin" aria-hidden="true" style="left:93%;font-size:1.3rem;animation-duration:3.9s;animation-delay:1.3s;--drift:-30px">🍂</span>
   <div class="splash-inner">
     <div class="splash-trees" aria-hidden="true"><span>🌲</span><span>🌳</span><span>🌴</span></div>
     <h1>🌳 Buy a Tree</h1>
     <div class="splash-welcome" id="splash-welcome"></div>
-    <div class="splash-bar" aria-hidden="true"><i></i></div>
+    <div class="splash-version hidden" id="splash-version"></div>
+    <div class="splash-highlights hidden" id="splash-highlights"></div>
+    <div class="splash-bar" aria-hidden="true"><i id="splash-bar-fill"></i></div>
+    <div class="splash-pct hidden" id="splash-pct">0%</div>
+    <div class="splash-tip hidden" id="splash-tip"></div>
   </div>
 </div>
 <div class="wrap">
@@ -1431,11 +1478,29 @@
 
     <section class="card">
       <h2>🌱 My orchard</h2>
+      <div class="orchard-view-toggle" role="group" aria-label="Orchard view">
+        <button type="button" data-orchard-view="garden" aria-pressed="true">🌳 Garden</button>
+        <button type="button" data-orchard-view="list" aria-pressed="false">📋 List</button>
+      </div>
+      <div id="garden-wrap" class="hidden">
+        <canvas id="garden-canvas" aria-label="Garden scene — drag to explore, pinch to zoom, tap a tree"></canvas>
+        <div class="garden-hint">🌳 Drag to explore · Pinch to zoom · Tap a grove</div>
+        <button id="garden-center" type="button" title="Center garden" aria-label="Center garden">🎯</button>
+        <div id="garden-sheet" class="hidden">
+          <button id="garden-sheet-close" type="button" aria-label="Close">✕</button>
+          <div id="garden-sheet-title"></div>
+          <div id="garden-sheet-meta"></div>
+          <div class="row">
+            <button id="garden-sheet-collect" type="button">🧺 Collect grove</button>
+            <button id="garden-sheet-expand" type="button" class="ghost">📋 Expand in list</button>
+          </div>
+        </div>
+      </div>
       <div id="orchard" class="grid"></div>
       <p class="muted hidden" id="orchard-empty">No trees yet — buy your first one below. An apple tree is 🪙 200 coins and pays 2 coins every hour — it pays back over its 7-day life.</p>
     </section>
 
-    <section class="card">
+    <section class="card" id="tree-shop-card">
       <h2>🛒 Tree shop</h2>
       <div class="market-hours" id="market-hours-shop" role="status"></div>
       <div id="shop" class="grid"></div>
@@ -2071,6 +2136,53 @@ I18N_PATTERNS.push(
   ["^(\\d+) expired$","$1 caducados","$1 прострочених"],
   ["^(\\d+) locked$","$1 bloqueados","$1 заблокованих"]
 );
+
+Object.assign(I18N_DICT, {
+  "🌳 Garden": ["🌳 Jardín", "🌳 Сад"],
+  "📋 List": ["📋 Lista", "📋 Список"],
+  "🌳 Drag to explore · Pinch to zoom · Tap a grove": [
+    "🌳 Arrastra para explorar · Pellizca para zoom · Toca una arboleda",
+    "🌳 Тягніть, щоб оглядати · Щипок для масштабу · Торкніться гаю"],
+  "Garden scene — drag to explore, pinch to zoom, tap a tree": [
+    "Escena del jardín: arrastra para explorar, pellizca para zoom, toca un árbol",
+    "Сцена саду — тягніть, щоб оглядати, щипок для масштабу, торкніться дерева"],
+  "Center garden": ["Centrar jardín", "Центрувати сад"],
+  "🧺 Collect grove": ["🧺 Recoger arboleda", "🧺 Зібрати гай"],
+  "📋 Expand in list": ["📋 Expandir en la lista", "📋 Розгорнути у списку"],
+  "+ Plant": ["+ Plantar", "+ Посадити"],
+  "Plant": ["Plantar", "Посадити"],
+  "MARKET": ["MERCADO", "РИНОК"],
+  "Orchard view": ["Vista del huerto", "Вигляд саду"],
+  "🆕 What's new": ["🆕 Novedades", "🆕 Що нового"],
+  "💡 Tip: tap a grove in your garden to collect its fruit 🧺": [
+    "💡 Consejo: toca una arboleda en tu jardín para recoger su fruta 🧺",
+    "💡 Порада: торкніться гаю у саду, щоб зібрати плоди 🧺"],
+  "💡 Tip: tap the 🛒 market stall in your garden to open the Tree Market 📈": [
+    "💡 Consejo: toca el puesto 🛒 en tu jardín para abrir el Mercado de Árboles 📈",
+    "💡 Порада: торкніться кіоску 🛒 у саду, щоб відкрити Ринок дерев 📈"],
+  "💡 Tip: trades with friends work 24/7, even when the market is closed 🤝": [
+    "💡 Consejo: los intercambios con amigos funcionan 24/7, incluso con el mercado cerrado 🤝",
+    "💡 Порада: обміни з друзями працюють 24/7, навіть коли ринок закритий 🤝"],
+  "💡 Tip: close a limit order before 9 PM PT for a full refund 📋": [
+    "💡 Consejo: cierra una orden límite antes de las 9 PM PT para un reembolso completo 📋",
+    "💡 Порада: закрийте лімітний ордер до 9 PM PT для повного повернення 📋"],
+  "Farm garden update": ["Actualización del jardín granja", "Оновлення фермерського саду"],
+  "🌳 <b>Your orchard is a farm now</b> — swipe around your land with a farmhouse, barn, pond and animals. Your trees grow in groves; tap one to collect.": [
+    "🌳 <b>Tu huerto ahora es una granja</b>: desliza por tu terreno con casa, granero, estanque y animales. Tus árboles crecen en arboledas; toca una para recoger.",
+    "🌳 <b>Ваш сад тепер ферма</b> — гортайте ділянку з будинком, коморою, ставком і тваринами. Дерева ростуть гаями; торкніться, щоб зібрати."],
+  "🐄 <b>Alive farm</b> — cows and sheep graze, a cat and dog run around, leaves fall, and the sky follows Pacific day and night.": [
+    "🐄 <b>Granja viva</b>: vacas y ovejas pastan, un gato y un perro corretean, caen hojas y el cielo sigue el día y la noche del Pacífico.",
+    "🐄 <b>Жива ферма</b> — корови й вівці пасуться, кіт і собака бігають, падає листя, а небо йде за тихоокеанським днем і ніччю."],
+  "🛒 <b>Market stall</b> — tap the stall in your garden to jump straight to the Tree Market. Prefer the old view? Switch to 📋 List anytime.": [
+    "🛒 <b>Puesto del mercado</b>: toca el puesto en tu jardín para ir directo al Mercado de Árboles. ¿Prefieres la vista anterior? Cambia a 📋 Lista cuando quieras.",
+    "🛒 <b>Ринковий кіоск</b> — торкніться кіоску в саду, щоб одразу перейти до Ринку дерев. Подобається старий вигляд? Перемкніться на 📋 Список будь-коли."]
+});
+I18N_PATTERNS.push(
+  ["^🧺 Collect grove · ([\\d,]+) coins$","🧺 Recoger arboleda · $1 monedas","🧺 Зібрати гай · $1 монет"],
+  ["^🧺 ([\\d,]+) coins ripe total · ([\\d,\\.]+) coins/hr total$",
+   "🧺 $1 monedas maduras en total · $2 monedas/h en total",
+   "🧺 $1 стиглих монет разом · $2 монет/год разом"]
+);
 const I18N_LANGS = ['en', 'es', 'uk'];
 let currentLang = 'en';
 try {
@@ -2182,12 +2294,28 @@ i18nTranslateAll();
 
 
 // ---------- 🌳 Loading splash ----------
-// Plays on every load/return (~1.5s), then fades out on its own — no
-// skip/tap. Fades when state has loaded AND the minimum play time has
-// passed, hard-capped so it can never block the game or login form.
+// Normal returns: quick welcome (~1.4s). First open after a NEW
+// version: one update screen with what's-new highlights + progress,
+// shown exactly once per version (tracked via bat-last-seen-version,
+// set by splashShowUpdate below). No skip button (owner rule).
 const SPLASH_MIN_MS = 1400, SPLASH_MAX_MS = 2500;
+const SPLASH_UPDATE_MIN_MS = 2800, SPLASH_UPDATE_MAX_MS = 6000;
 const splashStartedAt = Date.now();
-let splashStateReady = false, splashHidden = false;
+let splashStateReady = false, splashHidden = false, splashUpdateMode = false;
+let splashCapTimer = null, splashProgressTimer = null, splashProgress = 0;
+const SPLASH_TIPS = [
+  '💡 Tip: tap a grove in your garden to collect its fruit 🧺',
+  '💡 Tip: tap the 🛒 market stall in your garden to open the Tree Market 📈',
+  '💡 Tip: trades with friends work 24/7, even when the market is closed 🤝',
+  '💡 Tip: close a limit order before 9 PM PT for a full refund 📋',
+];
+function splashSetProgress(pct) {
+  splashProgress = Math.max(splashProgress, Math.min(100, pct));
+  const fill = document.getElementById('splash-bar-fill');
+  const label = document.getElementById('splash-pct');
+  if (fill) fill.style.width = splashProgress + '%';
+  if (label) label.textContent = Math.round(splashProgress) + '%';
+}
 (function splashWelcome() {
   const el = document.getElementById('splash-welcome');
   if (!el) return;
@@ -2199,22 +2327,65 @@ let splashStateReady = false, splashHidden = false;
 function hideSplash() {
   if (splashHidden) return;
   splashHidden = true;
+  if (splashProgressTimer) clearInterval(splashProgressTimer);
+  splashSetProgress(100);
   const el = document.getElementById('splash');
   if (!el) return;
-  el.classList.add('splash-hide');
-  setTimeout(() => { el.remove(); }, 500);
+  setTimeout(() => {
+    el.classList.add('splash-hide');
+    setTimeout(() => { el.remove(); }, 500);
+  }, splashUpdateMode ? 250 : 0);
 }
 function splashMaybeHide() {
+  const minMs = splashUpdateMode ? SPLASH_UPDATE_MIN_MS : SPLASH_MIN_MS;
   const waited = Date.now() - splashStartedAt;
-  if (splashStateReady && waited >= SPLASH_MIN_MS) hideSplash();
-  else if (splashStateReady) setTimeout(hideSplash, SPLASH_MIN_MS - waited);
+  if (splashStateReady && waited >= minMs) hideSplash();
+  else if (splashStateReady) setTimeout(hideSplash, minMs - waited);
 }
-setTimeout(hideSplash, SPLASH_MAX_MS); // hard cap, whatever happens
-function splashStateLoaded() {
-  splashStateReady = true;
+function splashArmCap() {
+  if (splashCapTimer) clearTimeout(splashCapTimer);
+  const maxMs = splashUpdateMode ? SPLASH_UPDATE_MAX_MS : SPLASH_MAX_MS;
+  splashCapTimer = setTimeout(hideSplash,
+    Math.max(0, maxMs - (Date.now() - splashStartedAt))); // hard cap
+}
+splashArmCap();
+// Called once from the What's-new section when the stored version
+// differs from APP_VERSION. Marks the version seen immediately so the
+// update screen never repeats for this version.
+function splashShowUpdate(version, title, itemsHtml) {
+  if (splashHidden || splashUpdateMode) return;
+  splashUpdateMode = true;
+  const ver = document.getElementById('splash-version');
+  if (ver) {
+    ver.textContent = '✨ Update ' + version + (title ? ' · ' + title : '');
+    ver.classList.remove('hidden');
+  }
+  const box = document.getElementById('splash-highlights');
+  if (box && itemsHtml) {
+    box.innerHTML = '<h2>' + translateText("🆕 What's new") + '</h2><ul>' + itemsHtml + '</ul>';
+    box.classList.remove('hidden');
+  }
+  const tip = document.getElementById('splash-tip');
+  if (tip) {
+    tip.textContent = translateText(
+      SPLASH_TIPS[Math.floor(Math.random() * SPLASH_TIPS.length)]);
+    tip.classList.remove('hidden');
+  }
+  const pct = document.getElementById('splash-pct');
+  if (pct) pct.classList.remove('hidden');
+  splashSetProgress(8);
+  splashProgressTimer = setInterval(() => {
+    // Creep toward 90% while loading; state-ready jumps it to 100%.
+    splashSetProgress(splashProgress + (90 - splashProgress) * 0.08 + 0.6);
+  }, 120);
+  splashArmCap();
   splashMaybeHide();
 }
-
+function splashStateLoaded() {
+  splashStateReady = true;
+  splashSetProgress(100);
+  splashMaybeHide();
+}
 let state = null;
 let authMode = 'login';
 let clockSkew = 0; // serverNow - Date.now()
@@ -2464,6 +2635,1374 @@ try {
   const saved = JSON.parse(localStorage.getItem('bat-orchard-expanded') || '[]');
   if (Array.isArray(saved)) expandedOrchardSpecies = new Set(saved.filter(x => typeof x === 'string'));
 } catch {}
+// ---------- 🌳 Garden farm scene ----------
+// Hay Day-style isometric farm: swipe/pan + pinch zoom around the
+// player's real groves. Garden is the DEFAULT orchard view; 📋 List
+// stays as a toggle. Choice persists per device.
+let orchardView = 'garden';
+try {
+  const savedView = localStorage.getItem('bat-orchard-view');
+  if (savedView === 'garden' || savedView === 'list') orchardView = savedView;
+} catch {}
+const GARDEN_STYLES = {
+  'apple':            { canopy: '#3f9e2c', light: '#6fce4a', fruit: '#ef4444' },
+  'peach':            { canopy: '#57a83a', light: '#8fd45e', fruit: '#ffb08a' },
+  'grape':            { canopy: '#4c9a45', light: '#77c46a', fruit: '#8b5cf6', vine: true },
+  'orange':           { canopy: '#2f8f3a', light: '#55b84f', fruit: '#f97316' },
+  'pistachio':        { canopy: '#6a9a4f', light: '#97bd74', fruit: '#d6c48a' },
+  'avocado':          { canopy: '#256b35', light: '#3f9e57', fruit: '#84cc16' },
+  'golden-mango':     { canopy: '#7fae2e', light: '#c4d93d', fruit: '#fbbf24', glow: '#fbbf24' },
+  'christmas-tree':   { canopy: '#166534', light: '#22c55e', fruit: '#ef4444', pine: true, lights: true },
+  'golden-christmas-tree': { canopy: '#3f7d2c', light: '#a3c93d', fruit: '#fde68a', pine: true, lights: true, glow: '#fbbf24' },
+  'pine-tree':        { canopy: '#14532d', light: '#2f7d4f', fruit: '#a16207', pine: true },
+  'frost-pine':       { canopy: '#3d7a72', light: '#a5d8d0', fruit: '#e0f2fe', pine: true, snow: true },
+  'diamond-pine':     { canopy: '#1e6f7a', light: '#67e8f9', fruit: '#a5f3fc', pine: true, glow: '#67e8f9' },
+  'galil-gun-tree':   { canopy: '#4d7c0f', light: '#84cc16', fruit: '#facc15', badge: true },
+  'knife-tree':       { canopy: '#3f6212', light: '#65a30d', fruit: '#e5e7eb', badge: true },
+  'agents-tree':      { canopy: '#365314', light: '#4d7c0f', fruit: '#fbbf24', badge: true },
+  'awp-tree':         { canopy: '#166534', light: '#4ade80', fruit: '#ef4444', badge: true },
+  'ak47-tree':        { canopy: '#7c2d12', light: '#c2410c', fruit: '#f97316', badge: true },
+  'gym-tree':         { canopy: '#15803d', light: '#4ade80', fruit: '#f8fafc', badge: true },
+  'dumbbell-oak':     { canopy: '#3f7d2c', light: '#65b84f', fruit: '#94a3b8', badge: true },
+  'protein-pine':     { canopy: '#2f7d5f', light: '#5fbfa0', fruit: '#f9a8d4', pine: true, badge: true },
+  'cosmetic-sakura':  { canopy: '#f9a8d4', light: '#fbcfe8', fruit: '#fff1f2', blossom: true },
+  'cosmetic-palm':    { canopy: '#22a06b', light: '#4ade80', fruit: '#a16207', palm: true },
+  'cosmetic-bamboo':  { canopy: '#4ade80', light: '#bbf7d0', fruit: '#22c55e', bamboo: true },
+  'premium-starfruit':{ canopy: '#65a30d', light: '#d9f99d', fruit: '#fde047', glow: '#fde047', star: true },
+  'premium-crystal':  { canopy: '#7c3aed', light: '#c4b5fd', fruit: '#67e8f9', glow: '#a78bfa', crystal: true },
+  'premium-galaxy':   { canopy: '#312e81', light: '#818cf8', fruit: '#f0abfc', glow: '#818cf8', galaxy: true },
+};
+const gardenStyle = sp => GARDEN_STYLES[sp] ||
+  { canopy: '#3f9e2c', light: '#6fce4a', fruit: '#fbbf24' };
+// Farm world is fixed-width (1680) like the approved preview; extra
+// species get grove rows further south and the world grows taller.
+const FARM_W = 1680, FARM_BASE_H = 1240;
+const FARM_SLOTS = [
+  [360, 560], [760, 500], [1160, 540],
+  [360, 900], [760, 860], [1160, 900],
+  [1500, 820],
+];
+const FARM_EMPTY_PLOTS = [
+  [170, 730], [560, 700], [960, 700], [1360, 730], [560, 1060], [960, 1060],
+];
+const FARM_TREE_OFFSETS = {
+  1: [[0, 0]],
+  2: [[-58, 12], [58, -8]],
+  3: [[-80, 18], [0, -26], [80, 18]],
+  4: [[-88, 24], [-30, -22], [34, 24], [92, -18]],
+  5: [[-98, 28], [-50, -26], [0, 22], [52, -26], [100, 28]],
+  6: [[-104, 30], [-58, -28], [-8, 26], [44, -28], [96, 24], [0, -52]],
+  7: [[-110, 32], [-66, -30], [-16, 28], [36, -30], [88, 26], [-42, -58], [58, -56]],
+};
+function farmShade(hex, amt) { // amt -1..1, hex -> rgb()
+  const n = parseInt(String(hex).slice(1), 16);
+  if (Number.isNaN(n)) return hex;
+  const f = v => Math.max(0, Math.min(255,
+    Math.round(amt > 0 ? v + (255 - v) * amt : v * (1 + amt))));
+  return `rgb(${f(n >> 16 & 255)},${f(n >> 8 & 255)},${f(n & 255)})`;
+}
+function farmKindOf(st) {
+  if (st.galaxy) return 'galaxy';
+  if (st.pine) return 'pine';
+  if (st.vine) return 'trellis';
+  return 'round';
+}
+// Pure layout: one grove per species on farm slots, visual trees capped
+// at 7 per grove (sign shows the real count). Testable without the DOM.
+function gardenLayout(groups, emptyCount = 6) {
+  const groves = [], items = [];
+  (groups || []).forEach((g, gi) => {
+    let slot = FARM_SLOTS[gi];
+    if (!slot) { // extra rows south of the base farm
+      const extra = gi - FARM_SLOTS.length;
+      slot = [[360, 760, 1160, 1500][extra % 4], 1260 + Math.floor(extra / 4) * 360];
+    }
+    const [x, y] = slot;
+    const st = gardenStyle(g.species);
+    const shown = Math.max(1, Math.min(7, g.count));
+    const grove = {
+      group: g, species: g.species, x, y, cx: x, cy: y,
+      signX: x, signY: y + 58, bubbleX: x, bubbleY: y - 212,
+      kind: farmKindOf(st), style: st,
+      canopy: g.expiredCount === g.count
+        ? ['#6f7461', '#8a8f7a', '#a8ad97', '#c2c6b2']
+        : [farmShade(st.canopy, -0.32), st.canopy, st.light, farmShade(st.light, 0.35)],
+      fruit: st.fruit, premium: !!g.premium, decorative: !!g.cosmetic,
+      trees: [],
+    };
+    FARM_TREE_OFFSETS[shown].forEach((o, i) => {
+      const item = {
+        kind: 'tree', grove, group: g, tree: g.trees[Math.min(i, g.trees.length - 1)],
+        x: x + o[0], y: y + o[1],
+        s: (shown === 1 ? 1.06 : 0.94) + ((i * 37) % 18) / 100,
+        phase: i * 1.37 + x * 0.01,
+      };
+      grove.trees.push(item); items.push(item);
+    });
+    groves.push(grove);
+  });
+  const empties = FARM_EMPTY_PLOTS.slice(0, emptyCount)
+    .map(([x, y]) => ({ kind: 'empty', x, y }));
+  const lastY = groves.length ? Math.max(...groves.map(g => g.y)) : 0;
+  const worldH = Math.max(FARM_BASE_H, lastY + 340);
+  return {
+    items, groves, empties, worldH,
+    market: { x: 840, y: 400 },
+    bounds: { minX: 0, maxX: FARM_W, minY: 120, maxY: worldH },
+  };
+}
+// Pure hit-test in world coords: ripe bubble / signpost first, then the
+// market stall, nearest tree, then empty plots.
+function gardenHitTest(layout, wx, wy) {
+  if (!layout) return null;
+  for (const grove of layout.groves) {
+    if (grove.group.ripeCollectable > 0 &&
+        Math.abs(wx - grove.bubbleX) < 78 && Math.abs(wy - grove.bubbleY) < 34)
+      return { kind: 'grove', grove };
+    if (Math.abs(wx - grove.signX) < 92 && Math.abs(wy - (grove.signY - 14)) < 34)
+      return { kind: 'grove', grove };
+  }
+  const m = layout.market;
+  if (m && Math.abs(wx - m.x) < 132 && wy > m.y - 200 && wy < m.y + 30)
+    return { kind: 'market' };
+  let best = null, bestD = 104;
+  for (const item of layout.items) {
+    const d = Math.hypot(wx - item.x, wy - (item.y - 92));
+    if (d < bestD) { bestD = d; best = item; }
+  }
+  if (best) return { kind: 'tree', item: best, grove: best.grove };
+  for (const e of layout.empties) {
+    if (Math.hypot(wx - e.x, (wy - e.y) * 1.9) < 68)
+      return { kind: 'empty', item: e };
+  }
+  return null;
+}
+function gardenSkyPhase(hourPT) {
+  if (hourPT >= 7 && hourPT < 17) return 'day';
+  if ((hourPT >= 5 && hourPT < 7) || (hourPT >= 17 && hourPT < 20)) return 'sunset';
+  return 'night';
+}
+function gardenClampCamera(cam, bounds, vw, vh) {
+  cam.zoom = Math.max(0.25, Math.min(2.6, cam.zoom));
+  const halfW = vw / (2 * cam.zoom), halfH = vh / (2 * cam.zoom);
+  const bw = bounds.maxX - bounds.minX, bh = bounds.maxY - bounds.minY;
+  cam.x = bw <= halfW * 2 ? (bounds.minX + bounds.maxX) / 2
+    : Math.max(bounds.minX + halfW - 160, Math.min(bounds.maxX - halfW + 160, cam.x));
+  cam.y = bh <= halfH * 2 ? (bounds.minY + bounds.maxY) / 2
+    : Math.max(bounds.minY + halfH - 120, Math.min(bounds.maxY - halfH + 120, cam.y));
+  return cam;
+}
+function gardenRand(seed) { // deterministic 0..1 for decor placement
+  const n = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+// Deterministic farm decor (flowers / tufts / clouds / rocks).
+const FARM_DECOR = (() => {
+  let seed = 20261221;
+  const rand = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  const flowers = [], tufts = [], clouds = [], rocks = [];
+  for (let i = 0; i < 170; i++) flowers.push({
+    x: 40 + rand() * (FARM_W - 80), y: 250 + rand() * 940,
+    c: ['#ffffff', '#ffd166', '#ff8fab', '#c77dff'][i % 4], r: 2 + rand() * 2.4 });
+  for (let i = 0; i < 300; i++) tufts.push({
+    x: 30 + rand() * (FARM_W - 60), y: 240 + rand() * 960, h: 6 + rand() * 9 });
+  for (let i = 0; i < 7; i++) clouds.push({
+    x: rand() * 1600, y: 22 + rand() * 95, s: 0.7 + rand() * 0.9, v: 4 + rand() * 7 });
+  for (let i = 0; i < 26; i++) rocks.push({
+    x: 50 + rand() * (FARM_W - 100), y: 280 + rand() * 900, s: 0.6 + rand() });
+  return { flowers, tufts, clouds, rocks };
+})();
+const FARM_LEAF_COLORS = ['#7ed957', '#57b84a', '#a8d94e', '#f2c94c', '#f4a7c3', '#ffb26b'];
+function farmMakeWalker(x, y, home, speed) {
+  return { x, y, tx: x, ty: y, home, speed, face: 1,
+    phase: Math.random() * 9, state: 'idle', timer: 1 + Math.random() * 3, moving: false };
+}
+function farmInitAnimals() {
+  const cows = [], sheep = [], chickens = [], butterflies = [], birds = [];
+  for (let i = 0; i < 3; i++) {
+    const c = farmMakeWalker(1330 + i * 105, 430 + (i % 2) * 90, { x: 1435, y: 470, r: 150 }, 26);
+    c.spot = i; cows.push(c);
+  }
+  for (let i = 0; i < 4; i++) {
+    const s = farmMakeWalker(1300 + i * 82, 560 + (i % 2) * 70, { x: 1435, y: 590, r: 155 }, 30);
+    s.wool = i; sheep.push(s);
+  }
+  for (let i = 0; i < 5; i++)
+    chickens.push(farmMakeWalker(250 + i * 46, 430 + (i % 2) * 38, { x: 340, y: 450, r: 150 }, 52));
+  for (let i = 0; i < 6; i++) butterflies.push({
+    x: 200 + Math.random() * 1200, y: 400 + Math.random() * 600,
+    ph: Math.random() * 9, c: ['#ff8fab', '#c77dff', '#4cc9f0', '#ffd166'][i % 4] });
+  for (let i = 0; i < 5; i++) birds.push({
+    x: Math.random() * 1800, y: 60 + Math.random() * 130,
+    v: 55 + Math.random() * 45, ph: Math.random() * 9, s: 0.7 + Math.random() * 0.6 });
+  return {
+    cat: farmMakeWalker(640, 760, { x: 640, y: 760, r: 330 }, 95),
+    dog: farmMakeWalker(1020, 760, { x: 1020, y: 760, r: 360 }, 125),
+    cows, sheep, chickens, butterflies, birds,
+  };
+}
+const garden = {
+  layout: null, sig: '', cam: { x: 1020, y: 690, zoom: 0.4 }, vel: { x: 0, y: 0 },
+  pointers: new Map(), raf: 0, lastTs: 0, particles: [], floaters: [],
+  farmLeaves: [], leafTimer: 0, farm: farmInitAnimals(),
+  selected: null, fitted: false, pinchDist: 0, pinchMid: null,
+  downAt: 0, downPos: null, moved: 0, collecting: false,
+};
+// Canvas helpers used by the ported farm drawing code (gctx/gview are
+// set at the start of every gardenDraw).
+let gctx = null;
+const gview = { w: 360, h: 420 };
+function farmEllipse(x, y, rx, ry) {
+  gctx.beginPath(); gctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+}
+function farmCircle(x, y, r) {
+  gctx.beginPath(); gctx.arc(x, y, r, 0, Math.PI * 2);
+}
+function farmPoly(pts, fill, stroke, lw) {
+  gctx.beginPath(); gctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) gctx.lineTo(pts[i][0], pts[i][1]);
+  gctx.closePath();
+  if (fill) { gctx.fillStyle = fill; gctx.fill(); }
+  if (stroke) { gctx.strokeStyle = stroke; gctx.lineWidth = lw || 2; gctx.stroke(); }
+}
+function farmIsoTile(x, y, w, fill) {
+  farmPoly([[x, y - w / 4], [x + w / 2, y], [x, y + w / 4], [x - w / 2, y]], fill);
+}
+function farmVisible(x, y, pad = 180) {
+  const hw = gview.w / 2 / garden.cam.zoom + pad;
+  const hh = gview.h / 2 / garden.cam.zoom + pad;
+  return x > garden.cam.x - hw && x < garden.cam.x + hw &&
+    y > garden.cam.y - hh && y < garden.cam.y + hh;
+}
+const gardenCanvas = () => $('garden-canvas');
+function gardenVisible() {
+  return orchardView === 'garden' && activeTab === 'orchard' && !document.hidden &&
+    !!(state && state.me) && !$('garden-wrap').classList.contains('hidden');
+}
+function gardenResize() {
+  const c = gardenCanvas(), wrap = $('garden-wrap');
+  if (!c || !wrap || wrap.clientWidth === 0) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = wrap.clientWidth, h = c.clientHeight || 460;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  }
+  c.dataset.cssW = w; c.dataset.cssH = h; c.dataset.dpr = dpr;
+}
+function gardenFit() {
+  const c = gardenCanvas();
+  if (!c || !garden.layout) return;
+  gardenResize();
+  const vw = Number(c.dataset.cssW) || 360, vh = Number(c.dataset.cssH) || 460;
+  // Owner-approved framing: ~1.7x closer than fit-whole-farm, centered
+  // on the market / barn / peach area.
+  const base = Math.max(0.25, Math.min(vw / FARM_W, vh / FARM_BASE_H) * 1.04);
+  garden.cam.zoom = Math.min(2.6, base * 1.7);
+  garden.cam.x = 1020; garden.cam.y = 690;
+  garden.vel = { x: 0, y: 0 };
+  gardenClampCamera(garden.cam, garden.layout.bounds, vw, vh);
+  garden.fitted = true;
+}
+function gardenScreenToWorld(sx, sy) {
+  const c = gardenCanvas();
+  const vw = Number(c.dataset.cssW) || 360, vh = Number(c.dataset.cssH) || 460;
+  return {
+    x: garden.cam.x + (sx - vw / 2) / garden.cam.zoom,
+    y: garden.cam.y + (sy - vh / 2) / garden.cam.zoom,
+  };
+}
+function setOrchardView(view) {
+  orchardView = view === 'garden' ? 'garden' : 'list';
+  try { localStorage.setItem('bat-orchard-view', orchardView); } catch {}
+  document.querySelectorAll('[data-orchard-view]').forEach(b => {
+    const on = b.dataset.orchardView === orchardView;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  if (state && state.me) syncGardenView(state.me);
+  else syncGardenView(null);
+}
+function syncGardenView(me) {
+  const wrap = $('garden-wrap'), list = $('orchard');
+  if (!wrap || !list) return;
+  const showGarden = orchardView === 'garden' && !!me;
+  wrap.classList.toggle('hidden', !showGarden);
+  list.classList.toggle('hidden', showGarden);
+  if (!me) { gardenStop(); return; }
+  const sig = me.trees.map(t =>
+    [t.id, t.species, t.ripeCoins, t.expired ? 1 : 0, t.locked ? 1 : 0, t.frozen ? 1 : 0].join(':')
+  ).join('|');
+  if (sig !== garden.sig) {
+    garden.sig = sig;
+    garden.layout = gardenLayout(groupOrchardTrees(me.trees));
+    if (garden.selected) {
+      const g = garden.layout.groves.find(x => x.species === garden.selected);
+      if (g) openGardenSheet(g); else closeGardenSheet();
+    }
+  }
+  if (showGarden) {
+    gardenResize();
+    if (!garden.fitted) gardenFit();
+    gardenStart();
+  } else gardenStop();
+}
+function gardenStart() {
+  if (garden.raf || !gardenVisible()) return;
+  garden.lastTs = 0;
+  garden.raf = requestAnimationFrame(gardenFrame);
+}
+function gardenStop() {
+  if (garden.raf) cancelAnimationFrame(garden.raf);
+  garden.raf = 0;
+}
+function gardenFrame(ts) {
+  garden.raf = 0;
+  if (!gardenVisible()) return;
+  const dt = garden.lastTs ? Math.min(0.05, (ts - garden.lastTs) / 1000) : 0.016;
+  garden.lastTs = ts;
+  if (garden.pointers.size === 0 &&
+      (Math.abs(garden.vel.x) > 4 || Math.abs(garden.vel.y) > 4)) {
+    garden.cam.x += garden.vel.x * dt;
+    garden.cam.y += garden.vel.y * dt;
+    const decay = Math.pow(0.06, dt); // smooth momentum stop
+    garden.vel.x *= decay; garden.vel.y *= decay;
+    const c = gardenCanvas();
+    gardenClampCamera(garden.cam, garden.layout.bounds,
+      Number(c.dataset.cssW) || 360, Number(c.dataset.cssH) || 460);
+  }
+  const f = garden.farm;
+  [f.cat, f.dog, ...f.cows, ...f.sheep, ...f.chickens]
+    .forEach(a => farmUpdateWalker(a, dt));
+  gardenDraw(ts, dt);
+  garden.raf = requestAnimationFrame(gardenFrame);
+}
+function gardenHourPT() {
+  try {
+    return Number(new Intl.DateTimeFormat('en-US',
+      { timeZone: 'America/Los_Angeles', hour: 'numeric', hour12: false })
+      .format(new Date(Date.now() + clockSkew))) % 24;
+  } catch { return 12; }
+}
+// ---- Farm drawing (ported from the owner-approved preview) ----
+function farmDrawSky(t, phase){
+  var stops = phase==="night" ? ["#020617","#0f2440","#1e3a5f"]
+    : phase==="sunset" ? ["#312e81","#c2410c","#fbbf24"] : ["#4fb3f2","#9fdcff","#dff6ff"];
+  var g=gctx.createLinearGradient(0,0,0,gview.h);
+  g.addColorStop(0,stops[0]); g.addColorStop(.45,stops[1]); g.addColorStop(1,stops[2]);
+  gctx.fillStyle=g; gctx.fillRect(0,0,gview.w,gview.h);
+  var sx=gview.w-86, sy=phase==="sunset"?gview.h*.34:74;
+  var glow=gctx.createRadialGradient(sx,sy,8,sx,sy,95);
+  glow.addColorStop(0,phase==="night"?"rgba(226,232,240,.8)":"rgba(255,236,160,.95)"); glow.addColorStop(1,"rgba(255,236,160,0)");
+  gctx.fillStyle=glow; farmCircle(sx,sy,95); gctx.fill();
+  gctx.fillStyle=phase==="night"?"#e2e8f0":"#ffe98a"; farmCircle(sx,sy,phase==="night"?22:30); gctx.fill();
+  if(phase!=="night"){ gctx.fillStyle="#fff3b0"; farmCircle(sx,sy,24); gctx.fill(); }
+  if(phase==="night"){ gctx.fillStyle="rgba(255,255,255,.9)"; for(var si=0;si<70;si++){ gctx.globalAlpha=.3+.7*Math.abs(Math.sin(t*.0015+si)); gctx.fillRect(gardenRand(si*3+1)*gview.w, gardenRand(si*3+2)*gview.h*.5, 2, 2);} gctx.globalAlpha=1; }
+  gctx.fillStyle=phase==="night"?"rgba(148,163,184,.22)":phase==="sunset"?"rgba(255,214,190,.9)":"rgba(255,255,255,.92)";
+  FARM_DECOR.clouds.forEach(function(c){
+    var cx=((c.x+t*.001*c.v)%(gview.w+340))-170;
+    gctx.save(); gctx.translate(cx,c.y); gctx.scale(c.s,c.s*.82);
+    farmEllipse(0,10,54,18); gctx.fill(); farmEllipse(-34,15,34,14); gctx.fill();
+    farmEllipse(36,15,38,15); gctx.fill(); farmEllipse(2,-4,34,20); gctx.fill();
+    gctx.fillStyle="rgba(190,220,245,.5)"; farmEllipse(0,20,50,10); gctx.fill();
+    gctx.restore(); gctx.fillStyle=phase==="night"?"rgba(148,163,184,.22)":"rgba(255,255,255,.92)";
+  });
+}
+function farmDrawGround(t){
+  /* hills */
+  gctx.fillStyle="#8fd07a"; farmEllipse(220,255,520,135); gctx.fill();
+  farmEllipse(1460,245,540,145); gctx.fill();
+  gctx.fillStyle="#79c465"; farmEllipse(840,285,760,140); gctx.fill();
+  /* distant pine silhouettes */
+  for(var i=0;i<22;i++){
+    var px=40+i*76+((i*53)%30), py=238+((i*37)%36), ph=52+((i*29)%34);
+    if(!farmVisible(px,py,120)) continue;
+    gctx.fillStyle=i%2?"#3e8a4e":"#357a43";
+    farmPoly([[px-20,py],[px+20,py],[px,py-ph]]);
+    gctx.fillStyle="#6b4423"; gctx.fillRect(px-3,py-2,6,10);
+  }
+  /* lawn base */
+  var g=gctx.createLinearGradient(0,220,0,garden.layout.worldH);
+  g.addColorStop(0,"#6fbf52"); g.addColorStop(1,"#4a963c");
+  gctx.fillStyle=g;
+  gctx.beginPath(); gctx.roundRect(16,226,1680-32,garden.layout.worldH-238,48); gctx.fill();
+  /* isometric checker tiles */
+  gctx.save();
+  gctx.beginPath(); gctx.roundRect(16,226,1680-32,garden.layout.worldH-238,48); gctx.clip();
+  var tw=118;
+  for(var row=0;row<18;row++) for(var col=-1;col<16;col++){
+    var tx=col*tw+(row%2?tw/2:0)+40, ty=252+row*tw/2;
+    if(!farmVisible(tx,ty,140)) continue;
+    farmIsoTile(tx,ty,tw,(row+col)%2?"rgba(255,255,255,.055)":"rgba(0,60,0,.045)");
+  }
+  /* pasture tint (right-top) + crop soil (left-bottom) */
+  gctx.fillStyle="rgba(255,240,170,.16)";
+  gctx.beginPath(); gctx.roundRect(1240,300,390,330,36); gctx.fill();
+  gctx.restore();
+
+  farmDrawRiver(t);
+  farmDrawRoad();
+  farmDrawCropField(t);
+}
+function farmDrawRiver(t){
+  /* pond bottom-right with animated sparkle + bridge */
+  var cx=1420, cy=1010;
+  gctx.fillStyle="rgba(0,0,0,.15)"; farmEllipse(cx,cy+14,205,82); gctx.fill();
+  var g=gctx.createRadialGradient(cx-50,cy-30,20,cx,cy,220);
+  g.addColorStop(0,"#8fe3ff"); g.addColorStop(.6,"#3fb6e8"); g.addColorStop(1,"#1d86c4");
+  gctx.fillStyle=g; farmEllipse(cx,cy,200,78); gctx.fill();
+  gctx.strokeStyle="#e8d9a8"; gctx.lineWidth=10; farmEllipse(cx,cy,200,78); gctx.stroke();
+  gctx.strokeStyle="rgba(255,255,255,.55)"; gctx.lineWidth=3; gctx.lineCap="round";
+  for(var i=0;i<7;i++){
+    var wx=cx-130+((i*61+t*.02*(1+i*.13))%260), wy=cy-38+((i*29)%72);
+    gctx.beginPath(); gctx.moveTo(wx,wy); gctx.quadraticCurveTo(wx+16,wy-6,wx+34,wy); gctx.stroke();
+  }
+  /* lily pads */
+  [[-90,18],[70,-26],[118,26]].forEach(function(p){
+    gctx.fillStyle="#3fae5a"; farmEllipse(cx+p[0],cy+p[1],20,9); gctx.fill();
+    gctx.fillStyle="#ff9ec6"; farmCircle(cx+p[0]+4,cy+p[1]-5,5); gctx.fill();
+  });
+  /* arched wooden bridge */
+  gctx.save(); gctx.translate(cx-150,cy-58); gctx.rotate(-.32);
+  gctx.fillStyle="rgba(0,0,0,.18)"; farmEllipse(60,34,95,16); gctx.fill();
+  for(var b=0;b<7;b++){
+    var bx=b*19, by=-Math.sin(b/6*Math.PI)*20;
+    gctx.fillStyle=b%2?"#a9743f":"#bd854a";
+    gctx.fillRect(bx,by,17,44);
+    gctx.strokeStyle="#7c5227"; gctx.lineWidth=1.5; gctx.strokeRect(bx,by,17,44);
+  }
+  gctx.strokeStyle="#7c5227"; gctx.lineWidth=6; gctx.lineCap="round";
+  gctx.beginPath(); gctx.moveTo(-4,-16); gctx.quadraticCurveTo(60,-48,128,-16); gctx.stroke();
+  gctx.beginPath(); gctx.moveTo(-4,50); gctx.quadraticCurveTo(60,18,128,50); gctx.stroke();
+  gctx.restore();
+}
+function farmDrawRoad(){
+  gctx.lineCap="round";
+  gctx.strokeStyle="#c9a86a"; gctx.lineWidth=64;
+  gctx.beginPath(); gctx.moveTo(840,garden.layout.worldH+16);
+  gctx.bezierCurveTo(770,980,920,860,840,700);
+  gctx.bezierCurveTo(760,540,920,430,840,240); gctx.stroke();
+  gctx.strokeStyle="#dcbf87"; gctx.lineWidth=52;
+  gctx.beginPath(); gctx.moveTo(840,garden.layout.worldH+16);
+  gctx.bezierCurveTo(770,980,920,860,840,700);
+  gctx.bezierCurveTo(760,540,920,430,840,240); gctx.stroke();
+  /* wheel ruts + stones */
+  gctx.strokeStyle="rgba(150,115,65,.4)"; gctx.lineWidth=4; gctx.setLineDash([3,30]);
+  [-15,15].forEach(function(off){
+    gctx.beginPath(); gctx.moveTo(840+off,garden.layout.worldH+16);
+    gctx.bezierCurveTo(770+off,980,920+off,860,840+off,700);
+    gctx.bezierCurveTo(760+off,540,920+off,430,840+off,240); gctx.stroke();
+  });
+  gctx.setLineDash([]);
+  /* branch paths to groves */
+  gctx.strokeStyle="rgba(220,191,135,.75)"; gctx.lineWidth=30;
+  [[840,640,420,600],[840,640,1100,590],[840,900,430,930],[840,900,1100,930]].forEach(function(p){
+    gctx.beginPath(); gctx.moveTo(p[0],p[1]);
+    gctx.quadraticCurveTo((p[0]+p[2])/2,p[1]+36,p[2],p[3]); gctx.stroke();
+  });
+}
+function farmDrawCropField(t){
+  var x=90,y=960,w=430,h=210;
+  gctx.fillStyle="rgba(0,0,0,.16)"; gctx.beginPath(); gctx.roundRect(x+6,y+12,w,h,26); gctx.fill();
+  gctx.fillStyle="#7a4e28"; gctx.beginPath(); gctx.roundRect(x,y,w,h,26); gctx.fill();
+  gctx.save(); gctx.beginPath(); gctx.roundRect(x,y,w,h,26); gctx.clip();
+  for(var rI=0;rI<7;rI++){
+    var ry=y+22+rI*28;
+    gctx.fillStyle=rI%2?"#8a5a30":"#6e4522"; gctx.fillRect(x,ry-11,w,22);
+    for(var cI=0;cI<13;cI++){
+      var cx2=x+26+cI*32+((rI*13)%9), sway=Math.sin(t*.0016+cI+rI)*2;
+      gctx.strokeStyle="#57b84a"; gctx.lineWidth=3.4; gctx.lineCap="round";
+      gctx.beginPath(); gctx.moveTo(cx2,ry+4); gctx.quadraticCurveTo(cx2+sway,ry-10,cx2+sway*1.6,ry-18); gctx.stroke();
+      gctx.beginPath(); gctx.moveTo(cx2,ry-4); gctx.quadraticCurveTo(cx2-8+sway,ry-12,cx2-12+sway,ry-8); gctx.stroke();
+      gctx.beginPath(); gctx.moveTo(cx2,ry-4); gctx.quadraticCurveTo(cx2+8+sway,ry-12,cx2+12+sway,ry-8); gctx.stroke();
+      if((cI+rI)%4===0){ gctx.fillStyle="#ffb26b"; farmCircle(cx2+sway,ry-16,4.4); gctx.fill(); }
+    }
+  }
+  gctx.restore();
+  gctx.strokeStyle="#5d3a1a"; gctx.lineWidth=4;
+  gctx.beginPath(); gctx.roundRect(x,y,w,h,26); gctx.stroke();
+}
+function farmIsoBox(x,y,w,d,h,wallL,wallR){
+  /* y = ground center; w half-width, d depth skew */
+  farmPoly([[x-w,y-d],[x,y],[x,y-h],[x-w,y-d-h]],wallL);           /* left wall */
+  farmPoly([[x,y],[x+w,y-d],[x+w,y-d-h],[x,y-h]],wallR);           /* right wall */
+  farmPoly([[x-w,y-d-h],[x,y-h],[x+w,y-d-h],[x,y-2*d-h]],farmShade(wallR,.18)); /* top */
+}
+function farmIsoRoof(x,y,w,d,h,rh,color){
+  var topY=y-h, ridgeY=topY-rh;
+  farmPoly([[x-w-14,topY-d],[x,topY+8],[x,ridgeY],[x-w-14,topY-d-rh+14]],farmShade(color,-.16));
+  farmPoly([[x,topY+8],[x+w+14,topY-d],[x+w+14,topY-d-rh+14],[x,ridgeY]],color);
+  farmPoly([[x-w-14,topY-d-rh+14],[x,ridgeY],[x+w+14,topY-d-rh+14],[x,topY-2*d-rh+8]],farmShade(color,.14));
+  gctx.strokeStyle=farmShade(color,-.3); gctx.lineWidth=3; gctx.lineCap="round";
+  gctx.beginPath(); gctx.moveTo(x,ridgeY); gctx.lineTo(x,topY-2*d-rh+8); gctx.stroke();
+}
+function farmDrawFarmhouse(x,y,t){
+  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+16,150,38); gctx.fill();
+  farmIsoBox(x,y,104,52,104,"#f3e2c2","#e8d0a8");
+  /* door + windows on right wall */
+  farmPoly([[x+18,y-12],[x+52,y-29],[x+52,y-82],[x+18,y-65]],"#7a4a26");
+  farmCircle(x+45,y-50,3.4); gctx.fillStyle="#ffd94d"; gctx.fill();
+  [[-72,-58],[-38,-75]].forEach(function(p){
+    farmPoly([[x+p[0],y+p[1]],[x+p[0]+26,y+p[1]+13],[x+p[0]+26,y+p[1]-17],[x+p[0],y+p[1]-30]],"#bfe8ff","#8a5a2e",3);
+  });
+  [[30,-96],[66,-78]].forEach(function(p){
+    farmPoly([[x+p[0],y+p[1]],[x+p[0]+24,y+p[1]-12],[x+p[0]+24,y+p[1]-40],[x+p[0],y+p[1]-28]],"#bfe8ff","#8a5a2e",3);
+  });
+  farmIsoRoof(x,y,104,52,104,66,"#c8503c");
+  /* chimney + smoke */
+  gctx.fillStyle="#9a9a9a"; gctx.fillRect(x-58,y-216,26,52);
+  gctx.fillStyle="#7d7d7d"; gctx.fillRect(x-62,y-222,34,10);
+  for(var i=0;i<4;i++){
+    var pr=((t*.00022+i*.25)%1);
+    gctx.globalAlpha=.5*(1-pr); gctx.fillStyle="#ffffff";
+    farmCircle(x-45+pr*36+Math.sin(t*.002+i)*5, y-232-pr*72, 9+pr*17); gctx.fill();
+  }
+  gctx.globalAlpha=1;
+  /* flower boxes */
+  gctx.fillStyle="#e63946";
+  [-66,-32].forEach(function(off){ farmCircle(x+off,y-52,5); gctx.fill(); farmCircle(x+off+12,y-47,5); gctx.fill(); });
+}
+function farmDrawBarn(x,y){
+  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+16,165,42); gctx.fill();
+  farmIsoBox(x,y,118,58,112,"#b03a30","#c44438");
+  /* white trim + big X door (right wall) */
+  farmPoly([[x+8,y-6],[x+78,y-41],[x+78,y-104],[x+8,y-69]],"#8f2d24","#ffffff",4);
+  gctx.strokeStyle="#ffffff"; gctx.lineWidth=5;
+  gctx.beginPath(); gctx.moveTo(x+8,y-69); gctx.lineTo(x+78,y-41); gctx.stroke();
+  gctx.beginPath(); gctx.moveTo(x+8,y-6); gctx.lineTo(x+78,y-104); gctx.stroke();
+  /* hay loft window (left) */
+  farmPoly([[x-84,y-92],[x-48,y-74],[x-48,y-112],[x-84,y-130]],"#5d3a1a","#ffffff",4);
+  gctx.fillStyle="#f2d06b"; farmEllipse(x-66,y-100,15,9); gctx.fill();
+  farmIsoRoof(x,y,118,58,112,58,"#7a4a3a");
+  /* silo */
+  var sx=x-158, sy=y-6;
+  gctx.fillStyle="rgba(0,0,0,.18)"; farmEllipse(sx,sy+10,44,14); gctx.fill();
+  gctx.fillStyle="#c9d4dc"; gctx.fillRect(sx-34,sy-168,68,168);
+  gctx.fillStyle="#aebfca"; gctx.fillRect(sx+8,sy-168,26,168);
+  gctx.fillStyle="#e6eef3"; farmEllipse(sx,sy-168,34,12); gctx.fill();
+  gctx.fillStyle="#8fa5b3";
+  gctx.beginPath(); gctx.moveTo(sx-38,sy-168); gctx.quadraticCurveTo(sx,sy-216,sx+38,sy-168); gctx.closePath(); gctx.fill();
+  gctx.strokeStyle="rgba(90,110,125,.5)"; gctx.lineWidth=2;
+  [-130,-92,-54].forEach(function(off){ gctx.beginPath(); gctx.moveTo(sx-34,sy+off); gctx.lineTo(sx+34,sy+off); gctx.stroke(); });
+}
+function farmDrawMarketStall(x,y,t){
+  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+14,128,34); gctx.fill();
+  farmIsoBox(x,y,92,44,58,"#a9743f","#bd854a");
+  /* crates of produce on counter */
+  [["#e63946",-58],["#ffb26b",-18],["#7ed957",24],["#c77dff",62]].forEach(function(c){
+    var cx=x+c[1], cy=y-62-Math.abs(c[1])*.22;
+    gctx.fillStyle="#8a5a2e"; gctx.fillRect(cx-17,cy,34,20);
+    gctx.strokeStyle="#6e4522"; gctx.lineWidth=2; gctx.strokeRect(cx-17,cy,34,20);
+    gctx.fillStyle=c[0];
+    farmCircle(cx-8,cy-3,7); gctx.fill(); farmCircle(cx+3,cy-7,7.5); gctx.fill(); farmCircle(cx+11,cy-2,6.5); gctx.fill();
+  });
+  /* posts + striped awning */
+  gctx.strokeStyle="#7a4a26"; gctx.lineWidth=8; gctx.lineCap="round";
+  [[-96,-20],[96,-20],[-96,-66],[96,-66]].forEach(function(p){
+    gctx.beginPath(); gctx.moveTo(x+p[0],y+p[1]+44); gctx.lineTo(x+p[0],y+p[1]-66); gctx.stroke();
+  });
+  var sway=Math.sin(t*.0018)*2;
+  for(var i=0;i<8;i++){
+    var ax=x-112+i*28;
+    farmPoly([[ax,y-92+sway],[ax+28,y-92+sway],[ax+14,y-140],[ax-14,y-140]],
+      i%2?"#ffffff":"#e63946");
+  }
+  gctx.fillStyle="#c22f3d";
+  for(var s=0;s<8;s++){ farmEllipse(x-98+s*28,y-90+sway,14,7); gctx.fill(); }
+  /* sign */
+  gctx.font="800 19px -apple-system,Segoe UI,Roboto,sans-serif";
+  var label="🛒 "+translateText("MARKET"), w=gctx.measureText(label).width+26;
+  gctx.fillStyle="#7c5227"; gctx.beginPath(); gctx.roundRect(x-w/2,y-186,w,34,9); gctx.fill();
+  gctx.strokeStyle="#f2c94c"; gctx.lineWidth=2.5; gctx.stroke();
+  gctx.fillStyle="#fff8ea"; gctx.textAlign="center"; gctx.textBaseline="middle";
+  gctx.fillText(label,x,y-168); gctx.textBaseline="alphabetic";
+}
+function farmDrawHayBale(x,y,s){
+  gctx.save(); gctx.translate(x,y); gctx.scale(s,s);
+  gctx.fillStyle="rgba(0,0,0,.18)"; farmEllipse(4,10,42,13); gctx.fill();
+  var g=gctx.createRadialGradient(-12,-16,6,0,0,46);
+  g.addColorStop(0,"#f7dc8a"); g.addColorStop(1,"#d9a83f");
+  gctx.fillStyle=g; farmCircle(0,-16,40); gctx.fill();
+  gctx.strokeStyle="rgba(160,110,30,.65)"; gctx.lineWidth=3;
+  [30,20,11].forEach(function(r){ farmCircle(0,-16,r); gctx.stroke(); });
+  gctx.beginPath(); gctx.arc(0,-16,5,0,Math.PI*1.6); gctx.stroke();
+  gctx.restore();
+}
+function farmDrawCrate(x,y,s,fill){
+  gctx.save(); gctx.translate(x,y); gctx.scale(s,s);
+  gctx.fillStyle="rgba(0,0,0,.18)"; farmEllipse(2,8,38,11); gctx.fill();
+  farmIsoBox(0,0,34,17,36,"#a9743f","#bd854a");
+  gctx.strokeStyle="#7c5227"; gctx.lineWidth=2.4;
+  gctx.beginPath(); gctx.moveTo(-34,-17); gctx.lineTo(0,0); gctx.lineTo(34,-17); gctx.stroke();
+  if(fill){ gctx.fillStyle=fill;
+    farmCircle(-13,-44,9); gctx.fill(); farmCircle(2,-50,10); gctx.fill(); farmCircle(16,-43,8.5); gctx.fill(); }
+  gctx.restore();
+}
+function farmDrawBarrel(x,y,s){
+  gctx.save(); gctx.translate(x,y); gctx.scale(s,s);
+  gctx.fillStyle="rgba(0,0,0,.18)"; farmEllipse(2,8,30,10); gctx.fill();
+  var g=gctx.createLinearGradient(-24,0,24,0);
+  g.addColorStop(0,"#7c5227"); g.addColorStop(.45,"#b07c44"); g.addColorStop(1,"#6e4522");
+  gctx.fillStyle=g;
+  gctx.beginPath(); gctx.moveTo(-23,-52); gctx.quadraticCurveTo(-29,-24,-23,2);
+  gctx.lineTo(23,2); gctx.quadraticCurveTo(29,-24,23,-52); gctx.closePath(); gctx.fill();
+  gctx.fillStyle="#c99a5e"; farmEllipse(0,-52,23,8); gctx.fill();
+  gctx.strokeStyle="#4a4a4a"; gctx.lineWidth=4;
+  [-40,-14].forEach(function(off){ gctx.beginPath(); gctx.moveTo(-26,off); gctx.quadraticCurveTo(0,off+7,26,off); gctx.stroke(); });
+  gctx.restore();
+}
+function farmFenceRun(x1,y1,x2,y2){
+  var len=Math.hypot(x2-x1,y2-y1), n=Math.max(2,Math.round(len/52));
+  gctx.strokeStyle="#8a5a2e"; gctx.lineWidth=6; gctx.lineCap="round";
+  [.32,.62].forEach(function(f){
+    gctx.beginPath();
+    gctx.moveTo(x1,y1-44*f); gctx.lineTo(x2,y2-44*f); gctx.stroke();
+  });
+  for(var i=0;i<=n;i++){
+    var px=x1+(x2-x1)*i/n, py=y1+(y2-y1)*i/n;
+    gctx.fillStyle="#bd854a"; gctx.strokeStyle="#8a5a2e"; gctx.lineWidth=1.6;
+    farmPoly([[px-6,py],[px-6,py-42],[px,py-50],[px+6,py-42],[px+6,py]],"#bd854a","#8a5a2e",1.6);
+  }
+}
+function farmDrawDecor(){
+  gctx.strokeStyle="rgba(34,110,40,.5)"; gctx.lineWidth=2; gctx.lineCap="round";
+  FARM_DECOR.tufts.forEach(function(t){
+    if(!farmVisible(t.x,t.y,60)) return;
+    gctx.beginPath();
+    gctx.moveTo(t.x,t.y); gctx.lineTo(t.x-4,t.y-t.h);
+    gctx.moveTo(t.x,t.y); gctx.lineTo(t.x,t.y-t.h-3);
+    gctx.moveTo(t.x,t.y); gctx.lineTo(t.x+4,t.y-t.h);
+    gctx.stroke();
+  });
+  FARM_DECOR.flowers.forEach(function(f){
+    if(!farmVisible(f.x,f.y,60)) return;
+    gctx.fillStyle=f.c;
+    for(var p=0;p<5;p++){ var a=p/5*Math.PI*2;
+      farmCircle(f.x+Math.cos(a)*f.r*1.5,f.y+Math.sin(a)*f.r*1.5,f.r); gctx.fill(); }
+    gctx.fillStyle="#ffcf3f"; farmCircle(f.x,f.y,f.r*.9); gctx.fill();
+  });
+  FARM_DECOR.rocks.forEach(function(rk){
+    if(!farmVisible(rk.x,rk.y,80)) return;
+    gctx.fillStyle="rgba(0,0,0,.14)"; farmEllipse(rk.x+3,rk.y+5,20*rk.s,7*rk.s); gctx.fill();
+    gctx.fillStyle="#b9c2c9";
+    farmPoly([[rk.x-18*rk.s,rk.y+4],[rk.x-8*rk.s,rk.y-13*rk.s],[rk.x+9*rk.s,rk.y-15*rk.s],
+          [rk.x+19*rk.s,rk.y+4]],"#b9c2c9");
+    farmPoly([[rk.x-8*rk.s,rk.y-13*rk.s],[rk.x+9*rk.s,rk.y-15*rk.s],[rk.x+2*rk.s,rk.y+2]],"#d5dde2");
+  });
+}
+function farmDrawGrovePlot(x,y,premium){
+  gctx.fillStyle="rgba(0,0,0,.18)"; farmEllipse(x,y+9,86,27); gctx.fill();
+  gctx.fillStyle=premium?"#4a3577":"#8a5a33"; farmEllipse(x,y,84,26); gctx.fill();
+  gctx.fillStyle=premium?"#5d4394":"#a06a3c"; farmEllipse(x,y-4,72,21); gctx.fill();
+  gctx.strokeStyle="rgba(60,35,15,.45)"; gctx.lineWidth=3;
+  [-40,0,40].forEach(function(off){
+    gctx.beginPath(); gctx.moveTo(x+off-26,y+2); gctx.quadraticCurveTo(x+off,y-7,x+off+26,y+2); gctx.stroke();
+  });
+}
+function farmCanopyBlob(x,y,r,colors,seed){
+  /* shadow base, mid, lit top-left — pseudo-3D volume */
+  gctx.fillStyle=colors[0]; farmCircle(x+5,y+7,r); gctx.fill();
+  gctx.fillStyle=colors[1]; farmCircle(x,y,r); gctx.fill();
+  gctx.fillStyle=colors[2]; farmCircle(x-r*.24,y-r*.28,r*.74); gctx.fill();
+  gctx.fillStyle=colors[3]; farmCircle(x-r*.36,y-r*.42,r*.44); gctx.fill();
+  gctx.fillStyle="rgba(255,255,255,.20)"; farmCircle(x-r*.44,y-r*.52,r*.2); gctx.fill();
+  /* leaf speckle */
+  gctx.fillStyle="rgba(0,0,0,.13)";
+  for(var i=0;i<5;i++){
+    var a=seed+i*2.4, rr=r*(.35+((i*29)%40)/100);
+    farmCircle(x+Math.cos(a)*rr,y+Math.sin(a)*rr*.8,r*.13); gctx.fill();
+  }
+}
+function farmDrawTree(g,tr,t){
+  var sway=Math.sin(t*.0011+tr.phase)*2.4;
+  gctx.save(); gctx.translate(tr.x,tr.y); gctx.scale(tr.s,tr.s);
+  gctx.fillStyle="rgba(0,0,0,.22)"; farmEllipse(8,8,48,15); gctx.fill();
+  if(g.premium){
+    var pulse=.55+Math.sin(t*.003)*.2;
+    var glow=gctx.createRadialGradient(0,-80,6,0,-80,110);
+    glow.addColorStop(0,"rgba(190,140,255,"+(.55*pulse+.25)+")");
+    glow.addColorStop(1,"rgba(190,140,255,0)");
+    gctx.fillStyle=glow; farmCircle(0,-80,110); gctx.fill();
+  }
+  /* trunk with lit/shadow sides + roots */
+  var tg=gctx.createLinearGradient(-10,0,12,0);
+  if(g.kind==="galaxy"){ tg.addColorStop(0,"#241a52"); tg.addColorStop(.5,"#4a3577"); tg.addColorStop(1,"#1a123d"); }
+  else { tg.addColorStop(0,"#5d3a1a"); tg.addColorStop(.45,"#96683a"); tg.addColorStop(1,"#4e2f14"); }
+  gctx.fillStyle=tg;
+  gctx.beginPath(); gctx.moveTo(-11,6); gctx.quadraticCurveTo(-7,-40,-4,-62);
+  gctx.lineTo(6,-62); gctx.quadraticCurveTo(9,-36,12,6); gctx.closePath(); gctx.fill();
+  gctx.strokeStyle="rgba(60,35,15,.55)"; gctx.lineWidth=2;
+  gctx.beginPath(); gctx.moveTo(-3,2); gctx.quadraticCurveTo(-1,-30,0,-56); gctx.stroke();
+  gctx.strokeStyle=g.kind==="galaxy"?"#3a2a5e":"#7a4a26"; gctx.lineWidth=8; gctx.lineCap="round";
+  gctx.beginPath(); gctx.moveTo(0,-50); gctx.quadraticCurveTo(-22,-62,-34,-80); gctx.stroke();
+  gctx.beginPath(); gctx.moveTo(1,-54); gctx.quadraticCurveTo(22,-64,34,-82); gctx.stroke();
+  gctx.translate(sway,0);
+
+  if(g.kind==="pine"){
+    var layers=[[64,-54],[53,-90],[40,-122],[25,-150]];
+    layers.forEach(function(L,i){
+      gctx.fillStyle=g.canopy[0];
+      farmPoly([[-L[0]+6,L[1]+7],[L[0]+6,L[1]+7],[6,L[1]-40]]);
+      gctx.fillStyle=g.canopy[Math.min(3,i+1)];
+      gctx.beginPath(); gctx.moveTo(-L[0],L[1]);
+      gctx.quadraticCurveTo(0,L[1]+22,L[0],L[1]); gctx.lineTo(0,L[1]-46);
+      gctx.closePath(); gctx.fill();
+      gctx.fillStyle="rgba(255,255,255,.16)";
+      farmPoly([[-L[0]*.55,L[1]-6],[0,L[1]-46],[0,L[1]+8]]);
+    });
+    var cols=["#ff5d5d","#ffd166","#6bf178","#4cc9f0","#ff8fab"];
+    if(g.style && g.style.lights) for(var i2=0;i2<18;i2++){
+      var ly=-60-(i2*29)%116, spread=54-(-60-ly)*.32;
+      var lx=Math.sin(i2*2.7)*spread*.8;
+      gctx.globalAlpha=.55+.45*Math.sin(t*.006+i2*1.9);
+      gctx.fillStyle=cols[i2%5]; farmCircle(lx,ly,4.4); gctx.fill();
+      gctx.fillStyle="rgba(255,255,255,.8)"; farmCircle(lx-1.4,ly-1.4,1.5); gctx.fill();
+    }
+    gctx.globalAlpha=1;
+    if(g.style && g.style.lights){ gctx.font="24px serif"; gctx.textAlign="center"; gctx.fillText("⭐",0,-182); }
+  } else if(g.kind==="trellis"){
+    gctx.strokeStyle="#6e4522"; gctx.lineWidth=7;
+    gctx.beginPath(); gctx.moveTo(-64,4); gctx.lineTo(-64,-104); gctx.stroke();
+    gctx.beginPath(); gctx.moveTo(64,4); gctx.lineTo(64,-104); gctx.stroke();
+    gctx.strokeStyle="#8a5a2e"; gctx.lineWidth=6;
+    gctx.beginPath(); gctx.moveTo(-72,-100); gctx.lineTo(72,-100); gctx.stroke();
+    gctx.beginPath(); gctx.moveTo(-72,-62); gctx.lineTo(72,-62); gctx.stroke();
+    [[-44,-100],[0,-114],[44,-100],[-24,-72],[26,-72],[0,-88]].forEach(function(p,i){
+      farmCanopyBlob(p[0],p[1],29,g.canopy,i*1.7+tr.phase);
+    });
+    if(g.group.ripeCollectable>0) for(var v=0;v<7;v++){
+      var vx=-50+v*16, vy=-80+((v*23)%22);
+      gctx.fillStyle=farmShade(g.fruit,-.2);
+      farmCircle(vx+2,vy+2,6.4); gctx.fill(); farmCircle(vx+8,vy+9,6.4); gctx.fill();
+      gctx.fillStyle=g.fruit;
+      farmCircle(vx,vy,6.4); gctx.fill(); farmCircle(vx+6,vy+7,6.4); gctx.fill(); farmCircle(vx+3,vy+15,5.8); gctx.fill();
+      gctx.fillStyle="rgba(255,255,255,.6)"; farmCircle(vx-2,vy-2,2); gctx.fill();
+    }
+  } else {
+    var blobs=[[0,-116,56],[-46,-88,41],[46,-88,41],[-22,-136,39],[26,-138,37],[0,-84,43]];
+    /* back-to-front: shadow blobs first */
+    blobs.forEach(function(b,i){ farmCanopyBlob(b[0],b[1],b[2],g.canopy,i*2.1+tr.phase); });
+    if(g.kind==="galaxy"){
+      for(var s2=0;s2<24;s2++){
+        var a2=s2*2.399, r2=15+((s2*31)%62);
+        var sx2=Math.cos(a2)*r2, sy2=-112+Math.sin(a2)*r2*.78;
+        gctx.globalAlpha=.4+.6*Math.abs(Math.sin(t*.004+s2*1.7));
+        gctx.fillStyle=s2%3?"#ffffff":"#ffe66d"; farmCircle(sx2,sy2,2.8); gctx.fill();
+      }
+      gctx.globalAlpha=1;
+      gctx.font="32px serif"; gctx.textAlign="center"; gctx.fillText("🌌",0,-110);
+    } else if(g.group.ripeCollectable>0||g.decorative){
+      var spots=[[-38,-104],[8,-142],[42,-94],[-9,-84],[29,-124],[-52,-82],[53,-120],[0,-112]];
+      spots.forEach(function(p){
+        gctx.fillStyle="rgba(0,0,0,.22)"; farmCircle(p[0]+2,p[1]+3,7.6); gctx.fill();
+        var fg=gctx.createRadialGradient(p[0]-3,p[1]-3,1,p[0],p[1],8);
+        fg.addColorStop(0,"#ffffff"); fg.addColorStop(.35,g.fruit); fg.addColorStop(1,farmShade(g.fruit,-.28));
+        gctx.fillStyle=fg; farmCircle(p[0],p[1],7.6); gctx.fill();
+      });
+    }
+  }
+  gctx.restore();
+}
+function farmDrawSign(g){
+  var label=g.group.emoji+" "+translateText(g.group.name)+" ×"+g.group.count;
+  gctx.font="700 18px -apple-system,Segoe UI,Roboto,sans-serif";
+  var w=gctx.measureText(label).width+32, x=g.x, y=g.y+58;
+  gctx.fillStyle="rgba(0,0,0,.18)"; farmEllipse(x,y+30,w*.42,9); gctx.fill();
+  gctx.fillStyle="#6e4522"; gctx.fillRect(x-5,y,10,30);
+  gctx.fillStyle=g.premium?"#3d2a6e":"#a9743f";
+  gctx.strokeStyle=g.premium?"#b388ff":"#7c5227"; gctx.lineWidth=2.5;
+  gctx.beginPath(); gctx.roundRect(x-w/2,y-32,w,38,10); gctx.fill(); gctx.stroke();
+  gctx.fillStyle="rgba(255,255,255,.14)";
+  gctx.beginPath(); gctx.roundRect(x-w/2+3,y-29,w-6,15,7); gctx.fill();
+  gctx.fillStyle="#fff8ea"; gctx.textAlign="center"; gctx.textBaseline="middle";
+  gctx.fillText(label,x,y-12); gctx.textBaseline="alphabetic";
+}
+function farmDrawBubble(g,t){
+  if(g.group.ripeCollectable<=0) return;
+  var bob=Math.sin(t*.003+g.x)*4;
+  var label="🪙 "+g.group.ripeCollectable.toLocaleString();
+  gctx.font="800 19px -apple-system,Segoe UI,Roboto,sans-serif";
+  var w=gctx.measureText(label).width+30, x=g.x, y=g.y-212+bob;
+  gctx.fillStyle="rgba(0,0,0,.18)";
+  gctx.beginPath(); gctx.roundRect(x-w/2+2,y-20+3,w,40,20); gctx.fill();
+  gctx.fillStyle="#fffbe8"; gctx.strokeStyle="#f2c94c"; gctx.lineWidth=2.5;
+  gctx.beginPath(); gctx.roundRect(x-w/2,y-20,w,40,20); gctx.fill(); gctx.stroke();
+  gctx.beginPath(); gctx.moveTo(x-8,y+18); gctx.lineTo(x+8,y+18); gctx.lineTo(x,y+32); gctx.closePath();
+  gctx.fillStyle="#fffbe8"; gctx.fill();
+  gctx.fillStyle="#7a5410"; gctx.textAlign="center"; gctx.textBaseline="middle";
+  gctx.fillText(label,x,y+1); gctx.textBaseline="alphabetic";
+  
+}
+function farmDrawEmptyPlot(p,t){
+  gctx.save();
+  gctx.fillStyle="rgba(90,60,30,.35)"; farmEllipse(p.x,p.y,60,30); gctx.fill();
+  gctx.strokeStyle="rgba(255,255,255,.85)"; gctx.lineWidth=3; gctx.setLineDash([9,8]);
+  farmEllipse(p.x,p.y,62,32); gctx.stroke(); gctx.setLineDash([]);
+  var pulse=1+Math.sin(t*.004)*.06;
+  gctx.translate(p.x,p.y-18); gctx.scale(pulse,pulse);
+  gctx.fillStyle="rgba(18,60,30,.88)"; farmCircle(0,0,22); gctx.fill();
+  gctx.strokeStyle="#b6f09c"; gctx.lineWidth=2.5; farmCircle(0,0,22); gctx.stroke();
+  gctx.fillStyle="#fff"; gctx.font="800 27px sans-serif";
+  gctx.textAlign="center"; gctx.textBaseline="middle"; gctx.fillText("+",0,1);
+  gctx.font="700 15px sans-serif"; gctx.fillStyle="rgba(255,255,255,.95)";
+  gctx.fillText(translateText("Plant"),0,40);
+  gctx.restore(); gctx.textBaseline="alphabetic";
+}
+function farmUpdateWalker(a,dt){
+  a.timer-=dt;
+  if(a.state==="idle"||a.state==="graze"){
+    a.moving=false;
+    if(a.timer<=0){
+      var ang=Math.random()*Math.PI*2, rr=Math.random()*a.home.r;
+      a.tx=a.home.x+Math.cos(ang)*rr; a.ty=a.home.y+Math.sin(ang)*rr*.55;
+      a.state="walk";
+    }
+  } else {
+    var dx=a.tx-a.x, dy=a.ty-a.y, d=Math.hypot(dx,dy);
+    if(d<8){ a.state=Math.random()<.65?"graze":"idle"; a.timer=1.6+Math.random()*3.4; a.moving=false; }
+    else{
+      a.moving=true; a.face=dx>=0?1:-1;
+      a.x+=dx/d*a.speed*dt; a.y+=dy/d*a.speed*dt;
+      a.phase+=dt*(a.speed>70?11:7);
+    }
+  }
+}
+function farmLegs(x,y,phase,moving,spread,len,color,lw){
+  gctx.strokeStyle=color; gctx.lineWidth=lw; gctx.lineCap="round";
+  [-spread,spread].forEach(function(off,i){
+    var sw=moving?Math.sin(phase+(i?Math.PI:0))*9:0;
+    gctx.beginPath(); gctx.moveTo(x+off,y);
+    gctx.lineTo(x+off+sw,y+len); gctx.stroke();
+  });
+}
+function farmDrawCat(a,t){
+  gctx.save(); gctx.translate(a.x,a.y); gctx.scale(a.face,1);
+  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(0,16,30,8); gctx.fill();
+  farmLegs(-14,4,a.phase,a.moving,7,13,"#e8913a",5);
+  farmLegs(15,4,a.phase+Math.PI,a.moving,7,13,"#d97f2c",5);
+  /* tail */
+  gctx.strokeStyle="#e8913a"; gctx.lineWidth=6; gctx.lineCap="round";
+  var tw=Math.sin(t*.006+a.phase)*8;
+  gctx.beginPath(); gctx.moveTo(-24,-6);
+  gctx.quadraticCurveTo(-42,-16+tw,-38,-36+tw); gctx.stroke();
+  gctx.strokeStyle="#fff3e0"; gctx.lineWidth=6;
+  gctx.beginPath(); gctx.moveTo(-39,-30+tw); gctx.quadraticCurveTo(-38,-36+tw,-38,-36+tw); gctx.stroke();
+  /* body */
+  var g=gctx.createLinearGradient(0,-26,0,8);
+  g.addColorStop(0,"#f5a54a"); g.addColorStop(1,"#dd8430");
+  gctx.fillStyle=g; farmEllipse(0,-8,27,16); gctx.fill();
+  gctx.strokeStyle="rgba(160,90,20,.6)"; gctx.lineWidth=3;
+  [-12,0,12].forEach(function(off){
+    gctx.beginPath(); gctx.moveTo(off,-22); gctx.quadraticCurveTo(off+3,-12,off,-4); gctx.stroke();
+  });
+  gctx.fillStyle="#fff3e0"; farmEllipse(8,1,15,8); gctx.fill();
+  /* head */
+  gctx.fillStyle="#f5a54a"; farmCircle(28,-20,15); gctx.fill();
+  farmPoly([[17,-30],[20,-44],[28,-33]],"#f5a54a");
+  farmPoly([[30,-33],[39,-44],[41,-29]],"#f5a54a");
+  farmPoly([[20,-33],[22,-40],[26,-34]],"#ffb3c1");
+  farmPoly([[33,-34],[38,-40],[39,-32]],"#ffb3c1");
+  gctx.fillStyle="#fff3e0"; farmEllipse(33,-14,9,7); gctx.fill();
+  gctx.fillStyle="#222"; farmCircle(33,-23,2.6); gctx.fill();
+  gctx.fillStyle="#ff8fab"; farmPoly([[40,-18],[45,-16],[40,-13]],"#ff8fab");
+  gctx.strokeStyle="rgba(90,60,30,.7)"; gctx.lineWidth=1.4;
+  gctx.beginPath(); gctx.moveTo(42,-14); gctx.lineTo(54,-16); gctx.stroke();
+  gctx.beginPath(); gctx.moveTo(42,-12); gctx.lineTo(54,-9); gctx.stroke();
+  gctx.restore();
+}
+function farmDrawDog(a,t){
+  gctx.save(); gctx.translate(a.x,a.y); gctx.scale(a.face,1);
+  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(0,19,36,9); gctx.fill();
+  farmLegs(-17,6,a.phase,a.moving,8,15,"#8a5a33",6);
+  farmLegs(18,6,a.phase+Math.PI,a.moving,8,15,"#7a4e2a",6);
+  /* wagging tail */
+  gctx.strokeStyle="#8a5a33"; gctx.lineWidth=7; gctx.lineCap="round";
+  var wag=Math.sin(t*.02)*10;
+  gctx.beginPath(); gctx.moveTo(-30,-10);
+  gctx.quadraticCurveTo(-48,-22+wag,-44,-38+wag); gctx.stroke();
+  var g=gctx.createLinearGradient(0,-30,0,10);
+  g.addColorStop(0,"#b07c44"); g.addColorStop(1,"#8a5a33");
+  gctx.fillStyle=g; farmEllipse(0,-10,33,19); gctx.fill();
+  gctx.fillStyle="#f3e2c2"; farmEllipse(6,2,19,10); gctx.fill();
+  gctx.fillStyle="#6e4522"; farmEllipse(-14,-18,13,10); gctx.fill(); /* spot */
+  /* head + floppy ear */
+  gctx.fillStyle="#b07c44"; farmCircle(34,-26,17); gctx.fill();
+  gctx.fillStyle="#f3e2c2"; farmEllipse(44,-19,12,9); gctx.fill();
+  gctx.fillStyle="#222"; farmCircle(53,-22,4); gctx.fill(); farmCircle(38,-30,2.8); gctx.fill();
+  var flop=Math.sin(a.phase*1.4)* (a.moving?5:1.5);
+  gctx.fillStyle="#6e4522";
+  gctx.save(); gctx.translate(26,-38); gctx.rotate(.5+flop*.02);
+  farmEllipse(0,12,8,17); gctx.fill(); gctx.restore();
+  /* red collar */
+  gctx.strokeStyle="#e63946"; gctx.lineWidth=6;
+  gctx.beginPath(); gctx.arc(27,-22,15,.4,2.2); gctx.stroke();
+  gctx.fillStyle="#ffd94d"; farmCircle(24,-8,4); gctx.fill();
+  gctx.restore();
+}
+function farmGrazeHead(a,t){
+  /* 0 = head up, 1 = head down grazing; smooth cycle while grazing */
+  if(a.state!=="graze") return 0;
+  var c=(t*.00045+a.phase)%1;
+  return c<.25?c/.25 : c<.75?1 : 1-(c-.75)/.25;
+}
+function farmDrawCow(a,t){
+  var head=farmGrazeHead(a,t);
+  gctx.save(); gctx.translate(a.x,a.y); gctx.scale(a.face,1);
+  gctx.fillStyle="rgba(0,0,0,.22)"; farmEllipse(0,30,58,14); gctx.fill();
+  farmLegs(-34,12,a.phase,a.moving,10,20,"#e8e2d8",9);
+  farmLegs(36,12,a.phase+Math.PI,a.moving,10,20,"#ddd5c8",9);
+  /* tail swish */
+  gctx.strokeStyle="#ddd5c8"; gctx.lineWidth=6; gctx.lineCap="round";
+  var sw=Math.sin(t*.004+a.phase*3)*12;
+  gctx.beginPath(); gctx.moveTo(-56,-28);
+  gctx.quadraticCurveTo(-68,-2+sw*.4,-62,26+sw); gctx.stroke();
+  gctx.fillStyle="#5a4632"; farmEllipse(-62,32+sw,7,11); gctx.fill();
+  /* body */
+  var g=gctx.createLinearGradient(0,-52,0,18);
+  g.addColorStop(0,"#ffffff"); g.addColorStop(1,"#e3dccf");
+  gctx.fillStyle=g; farmEllipse(0,-18,58,34); gctx.fill();
+  gctx.fillStyle="#4a3a2c";
+  var spots=[[[-26,-34,22,15],[14,-12,26,17],[34,-38,15,11]],
+             [[-8,-40,26,16],[-38,-14,17,12],[28,-20,19,13]],
+             [[-34,-24,19,14],[6,-36,21,14],[38,-14,14,10]]][a.spot%3];
+  spots.forEach(function(s){ farmEllipse(s[0],s[1],s[2],s[3]); gctx.fill(); });
+  gctx.fillStyle="#f2c9c9"; farmEllipse(-6,14,17,10); gctx.fill(); /* udder */
+  /* neck + head lowers to graze */
+  var hx=62+head*16, hy=-34+head*52;
+  gctx.strokeStyle="#f4efe4"; gctx.lineWidth=24; gctx.lineCap="round";
+  gctx.beginPath(); gctx.moveTo(42,-32); gctx.lineTo(hx-8,hy+4); gctx.stroke();
+  gctx.fillStyle="#ffffff"; farmEllipse(hx,hy,24,18); gctx.fill();
+  gctx.fillStyle="#4a3a2c"; farmEllipse(hx-8,hy-9,11,8); gctx.fill();
+  /* ears + horns */
+  gctx.fillStyle="#f2c9c9"; farmEllipse(hx-20,hy-8,10,6); gctx.fill(); farmEllipse(hx+8,hy-17,10,6); gctx.fill();
+  gctx.strokeStyle="#e8dcc0"; gctx.lineWidth=5;
+  gctx.beginPath(); gctx.moveTo(hx-14,hy-14); gctx.quadraticCurveTo(hx-24,hy-26,hx-16,hy-30); gctx.stroke();
+  gctx.beginPath(); gctx.moveTo(hx+4,hy-17); gctx.quadraticCurveTo(hx+2,hy-30,hx+10,hy-32); gctx.stroke();
+  /* muzzle */
+  gctx.fillStyle="#f6b8c1"; farmEllipse(hx+16,hy+7,14,11); gctx.fill();
+  gctx.fillStyle="#c96a7a"; farmCircle(hx+11,hy+7,2.6); gctx.fill(); farmCircle(hx+21,hy+7,2.6); gctx.fill();
+  gctx.fillStyle="#222"; farmCircle(hx+2,hy-5,3); gctx.fill();
+  if(head>.7){ /* grass tuft in mouth */
+    gctx.strokeStyle="#57b84a"; gctx.lineWidth=2.6;
+    gctx.beginPath(); gctx.moveTo(hx+22,hy+14); gctx.lineTo(hx+30,hy+24); gctx.stroke();
+    gctx.beginPath(); gctx.moveTo(hx+18,hy+15); gctx.lineTo(hx+20,hy+27); gctx.stroke();
+  }
+  gctx.restore();
+}
+function farmDrawSheep(a,t){
+  var head=farmGrazeHead(a,t);
+  gctx.save(); gctx.translate(a.x,a.y); gctx.scale(a.face,1);
+  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(0,22,42,11); gctx.fill();
+  farmLegs(-22,8,a.phase,a.moving,7,15,"#5a4632",6);
+  farmLegs(24,8,a.phase+Math.PI,a.moving,7,15,"#4e3d2a",6);
+  /* woolly body: clustered puffs */
+  var puffs=[[-26,-14,20],[-8,-26,24],[12,-24,23],[28,-12,18],[0,-8,26],[-18,-4,19],[20,-2,19]];
+  puffs.forEach(function(p,i){
+    gctx.fillStyle=i%2?"#f7f3ea":"#ece4d4"; farmCircle(p[0],p[1],p[2]); gctx.fill();
+  });
+  gctx.fillStyle="rgba(255,255,255,.75)";
+  puffs.forEach(function(p){ farmCircle(p[0]-6,p[1]-7,p[2]*.45); gctx.fill(); });
+  /* tail puff */
+  gctx.fillStyle="#f7f3ea"; farmCircle(-42,-16+Math.sin(t*.005+a.phase)*3,11); gctx.fill();
+  /* face lowers to graze */
+  var hx=44+head*12, hy=-18+head*36;
+  gctx.fillStyle="#5a4632"; farmEllipse(hx,hy,15,12); gctx.fill();
+  gctx.fillStyle="#f7f3ea"; farmCircle(hx-6,hy-11,10); gctx.fill(); farmCircle(hx+4,hy-13,9); gctx.fill();
+  gctx.fillStyle="#5a4632"; farmEllipse(hx-14,hy-3,8,5); gctx.fill();
+  gctx.fillStyle="#fff"; farmCircle(hx+5,hy-3,3.4); gctx.fill();
+  gctx.fillStyle="#222"; farmCircle(hx+6,hy-3,1.9); gctx.fill();
+  gctx.fillStyle="#3d2f20"; farmEllipse(hx+12,hy+5,6,4.6); gctx.fill();
+  gctx.restore();
+}
+function farmDrawChicken(a,t){
+  var peck=a.state==="graze" ? Math.max(0,Math.sin(t*.012+a.phase*4)) : 0;
+  gctx.save(); gctx.translate(a.x,a.y); gctx.scale(a.face,1);
+  gctx.fillStyle="rgba(0,0,0,.18)"; farmEllipse(0,12,20,6); gctx.fill();
+  gctx.strokeStyle="#e8a13a"; gctx.lineWidth=3; gctx.lineCap="round";
+  var step=a.moving?Math.sin(a.phase*1.6)*6:0;
+  gctx.beginPath(); gctx.moveTo(-4,4); gctx.lineTo(-4+step,13); gctx.stroke();
+  gctx.beginPath(); gctx.moveTo(5,4); gctx.lineTo(5-step,13); gctx.stroke();
+  /* tail feathers */
+  gctx.fillStyle="#e8e2d8";
+  farmPoly([[-14,-8],[-30,-26],[-20,-4]]);
+  farmPoly([[-12,-12],[-24,-32],[-14,-8]]);
+  var g=gctx.createLinearGradient(0,-24,0,8);
+  g.addColorStop(0,"#ffffff"); g.addColorStop(1,"#e8e2d8");
+  gctx.fillStyle=g; farmEllipse(0,-8,19,14); gctx.fill();
+  gctx.fillStyle="#ddd5c8"; farmEllipse(-3,-8,11,8); gctx.fill(); /* wing */
+  var hx=17+peck*7, hy=-20+peck*17;
+  gctx.strokeStyle="#f4efe4"; gctx.lineWidth=9;
+  gctx.beginPath(); gctx.moveTo(11,-14); gctx.lineTo(hx-3,hy+4); gctx.stroke();
+  gctx.fillStyle="#ffffff"; farmCircle(hx,hy,9.5); gctx.fill();
+  gctx.fillStyle="#e63946";
+  farmCircle(hx-4,hy-9,4.4); gctx.fill(); farmCircle(hx+1,hy-11,5); gctx.fill(); farmCircle(hx+6,hy-9,4.2); gctx.fill();
+  farmEllipse(hx+3,hy+8,4,6); gctx.fill(); /* wattle */
+  gctx.fillStyle="#f2a93b"; farmPoly([[hx+8,hy-2],[hx+17,hy+1],[hx+8,hy+5]]);
+  gctx.fillStyle="#222"; farmCircle(hx+3,hy-2,2); gctx.fill();
+  gctx.restore();
+}
+function farmDrawButterflies(t,dt){
+  garden.farm.butterflies.forEach(function(b){
+    b.x+=Math.sin(t*.0007+b.ph)*34*dt+Math.cos(t*.0013+b.ph)*16*dt;
+    b.y+=Math.cos(t*.0009+b.ph*2)*26*dt;
+    if(!farmVisible(b.x,b.y,80)) return;
+    var flap=Math.abs(Math.sin(t*.02+b.ph));
+    gctx.save(); gctx.translate(b.x,b.y+Math.sin(t*.006+b.ph)*5);
+    gctx.fillStyle=b.c;
+    farmEllipse(-7*flap-2,-3,8*flap+2,6); gctx.fill();
+    farmEllipse(7*flap+2,-3,8*flap+2,6); gctx.fill();
+    farmEllipse(-6*flap-1,4,6*flap+2,5); gctx.fill();
+    farmEllipse(6*flap+1,4,6*flap+2,5); gctx.fill();
+    gctx.fillStyle="#333"; farmEllipse(0,0,2.4,7); gctx.fill();
+    gctx.restore();
+  });
+}
+function farmDrawBirds(t,dt){
+  garden.farm.birds.forEach(function(b){
+    b.x+=b.v*dt;
+    if(b.x>1680+260){ b.x=-260; b.y=50+Math.random()*140; }
+    var sx=(b.x-garden.cam.x)*garden.cam.zoom+gview.w/2, sy=b.y+Math.sin(t*.002+b.ph)*8;
+    if(sx<-60||sx>gview.w+60) return;
+    var flap=Math.sin(t*.014+b.ph)*9*b.s;
+    gctx.strokeStyle="rgba(40,60,90,.85)"; gctx.lineWidth=3*b.s; gctx.lineCap="round";
+    gctx.beginPath(); gctx.moveTo(sx-16*b.s,sy-flap);
+    gctx.quadraticCurveTo(sx-6*b.s,sy+3,sx,sy);
+    gctx.quadraticCurveTo(sx+6*b.s,sy+3,sx+16*b.s,sy-flap); gctx.stroke();
+    gctx.fillStyle="rgba(40,60,90,.9)"; farmEllipse(sx,sy+1,7*b.s,3.6*b.s); gctx.fill();
+  });
+}
+function farmSpawnLeaf(){
+  var hw=gview.w/2/garden.cam.zoom;
+  garden.farmLeaves.push({
+    x:garden.cam.x-hw+Math.random()*hw*2, y:garden.cam.y-gview.h/2/garden.cam.zoom-30,
+    vy:26+Math.random()*38, sway:20+Math.random()*46, ph:Math.random()*9,
+    rot:Math.random()*Math.PI, vr:(Math.random()-.5)*3.4,
+    s:5+Math.random()*6, c:FARM_LEAF_COLORS[(Math.random()*FARM_LEAF_COLORS.length)|0], life:1
+  });
+}
+function farmDrawLeaves(dt,t){
+  garden.leafTimer-=dt;
+  if(garden.leafTimer<=0 && garden.farmLeaves.length<70){ farmSpawnLeaf(); farmSpawnLeaf(); garden.leafTimer=.14; }
+  var floorY=garden.cam.y+gview.h/2/garden.cam.zoom+40;
+  garden.farmLeaves=garden.farmLeaves.filter(function(l){ return l.y<floorY && l.life>0; });
+  garden.farmLeaves.forEach(function(l){
+    l.y+=l.vy*dt;
+    l.x+=Math.sin(t*.0016+l.ph)*l.sway*dt+14*dt;
+    l.rot+=l.vr*dt;
+    gctx.save(); gctx.translate(l.x,l.y); gctx.rotate(l.rot);
+    gctx.globalAlpha=.92;
+    gctx.fillStyle=l.c;
+    gctx.beginPath(); gctx.moveTo(0,-l.s);
+    gctx.quadraticCurveTo(l.s,l.s*.2,0,l.s);
+    gctx.quadraticCurveTo(-l.s,l.s*.2,0,-l.s); gctx.fill();
+    gctx.strokeStyle="rgba(70,90,30,.55)"; gctx.lineWidth=1.2;
+    gctx.beginPath(); gctx.moveTo(0,-l.s); gctx.lineTo(0,l.s+2); gctx.stroke();
+    gctx.restore();
+  });
+  gctx.globalAlpha=1;
+}
+function gardenDraw(t, dt) {
+  const c = gardenCanvas(), layout = garden.layout;
+  if (!c || !layout) return;
+  gardenResize();
+  gctx = c.getContext('2d');
+  const ctx = gctx;
+  gview.w = Number(c.dataset.cssW) || 360;
+  gview.h = Number(c.dataset.cssH) || 460;
+  const dpr = Number(c.dataset.dpr) || 1;
+  const phase = gardenSkyPhase(gardenHourPT());
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  farmDrawSky(t, phase);
+  farmDrawBirds(t, dt);
+  // --- world space ---
+  const { cam } = garden;
+  ctx.translate(gview.w / 2, gview.h / 2);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.x, -cam.y);
+  farmDrawGround(t);
+  farmDrawDecor();
+  // pasture fence (cows/sheep) + chicken yard fence
+  farmFenceRun(1240, 640, 1640, 640);
+  farmFenceRun(1240, 640, 1240, 330);
+  farmFenceRun(1640, 640, 1640, 330);
+  farmFenceRun(120, 540, 560, 540);
+  farmFenceRun(120, 540, 120, 380);
+  for (const e of layout.empties)
+    if (farmVisible(e.x, e.y)) farmDrawEmptyPlot(e, t);
+  // depth-sorted drawables: buildings, groves, props, animals
+  const f = garden.farm;
+  const items = [
+    { y: 430, fn: () => farmDrawFarmhouse(330, 430, t) },
+    { y: 420, fn: () => farmDrawBarn(1330, 420) },
+    { y: 400, fn: () => farmDrawMarketStall(840, 400, t) },
+    { y: 520, fn: () => farmDrawHayBale(1120, 520, 1) },
+    { y: 560, fn: () => farmDrawHayBale(1196, 562, 0.82) },
+    { y: 470, fn: () => farmDrawCrate(640, 470, 1, '#e63946') },
+    { y: 486, fn: () => farmDrawCrate(712, 488, 0.9, '#ffb26b') },
+    { y: 462, fn: () => farmDrawBarrel(972, 462, 1) },
+    { y: 492, fn: () => farmDrawBarrel(1030, 494, 0.88) },
+    { y: 1010, fn: () => farmDrawHayBale(620, 1010, 0.95) },
+  ];
+  for (const grove of layout.groves) {
+    items.push({ y: grove.y + 18, fn: () => farmDrawGrovePlot(grove.x, grove.y + 18, grove.premium) });
+    for (const item of grove.trees) {
+      items.push({ y: item.y, fn: () => {
+        if (!farmVisible(item.x, item.y, 260)) return;
+        farmDrawTree(grove, item, t);
+        gardenDrawTreeOverlay(item, t);
+      } });
+    }
+  }
+  for (const a of f.cows) items.push({ y: a.y + 26, fn: () => { if (farmVisible(a.x, a.y, 220)) farmDrawCow(a, t); } });
+  for (const a of f.sheep) items.push({ y: a.y + 18, fn: () => { if (farmVisible(a.x, a.y, 180)) farmDrawSheep(a, t); } });
+  for (const a of f.chickens) items.push({ y: a.y + 10, fn: () => { if (farmVisible(a.x, a.y, 120)) farmDrawChicken(a, t); } });
+  items.push({ y: f.cat.y + 12, fn: () => { if (farmVisible(f.cat.x, f.cat.y, 160)) farmDrawCat(f.cat, t); } });
+  items.push({ y: f.dog.y + 14, fn: () => { if (farmVisible(f.dog.x, f.dog.y, 160)) farmDrawDog(f.dog, t); } });
+  items.sort((a, b) => a.y - b.y);
+  for (const it of items) it.fn();
+  // sunset / night tint over the land (signs + bubbles stay bright)
+  if (phase !== 'day') {
+    ctx.fillStyle = phase === 'night' ? 'rgba(8,18,52,.36)' : 'rgba(255,110,40,.13)';
+    ctx.fillRect(cam.x - gview.w / cam.zoom, cam.y - gview.h / cam.zoom,
+      gview.w / cam.zoom * 2, gview.h / cam.zoom * 2);
+  }
+  farmDrawButterflies(t, dt);
+  for (const grove of layout.groves) {
+    if (!farmVisible(grove.x, grove.y, 300)) continue;
+    farmDrawSign(grove);
+    farmDrawBubble(grove, t);
+  }
+  farmDrawLeaves(dt, t);
+  // coin burst particles + floaters
+  garden.particles = garden.particles.filter(p => (p.life -= dt) > 0);
+  for (const p of garden.particles) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 620 * dt; p.rot += dt * 9;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.6));
+    ctx.fillStyle = '#ffd94d';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.r, p.r * Math.abs(Math.cos(p.rot)) + 1.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#d9a514'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  garden.floaters = garden.floaters.filter(fl => (fl.life -= dt) > 0);
+  ctx.font = '900 34px system-ui, sans-serif'; ctx.textAlign = 'center';
+  for (const fl of garden.floaters) {
+    fl.y -= 58 * dt;
+    ctx.globalAlpha = Math.max(0, Math.min(1, fl.life * 1.4));
+    ctx.strokeStyle = 'rgba(90,55,0,.75)'; ctx.lineWidth = 6;
+    ctx.strokeText(fl.text, fl.x, fl.y);
+    ctx.fillStyle = '#ffe66d'; ctx.fillText(fl.text, fl.x, fl.y);
+  }
+  ctx.globalAlpha = 1;
+}
+// Species extras the generic farm tree doesn't draw: CS2/gym badges,
+// crystal shards, palm fronds, bamboo, snow caps, status markers.
+function gardenDrawTreeOverlay(item, t) {
+  const ctx = gctx, tree = item.tree, st = item.grove.style;
+  const x = item.x, y = item.y;
+  ctx.textAlign = 'center';
+  if (st.badge && !tree.expired) {
+    ctx.font = '34px system-ui';
+    ctx.fillText(tree.emoji, x, y - 104);
+  } else if (st.crystal && !tree.expired) {
+    ctx.font = '30px system-ui';
+    ctx.fillText('💎', x, y - 108);
+  } else if (st.star && !tree.expired) {
+    ctx.font = '26px system-ui';
+    ctx.fillText('⭐', x, y - 150);
+  }
+  if (st.snow) {
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.beginPath(); ctx.ellipse(x, y - 168, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  if (tree.frozen) { ctx.font = '30px system-ui'; ctx.fillText('🧊', x + 44, y - 130); }
+  if (tree.locked) { ctx.font = '24px system-ui'; ctx.fillText('🔒', x + 52, y - 16); }
+  if (tree.expired) { ctx.font = '28px system-ui'; ctx.fillText('💤', x + 42, y - 142); }
+}
+function gardenCoinBurst(x, y, amount) {
+  for (let i = 0; i < 34; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 90 + Math.random() * 260;
+    garden.particles.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 190,
+      r: 5 + Math.random() * 6, life: 0.9 + Math.random() * 0.5,
+      rot: Math.random() * Math.PI,
+    });
+  }
+  if (amount > 0) garden.floaters.push(
+    { x, y: y - 60, text: `+${amount.toLocaleString()} 🪙`, life: 1.6 });
+}
+function openGardenSheet(grove) {
+  garden.selected = grove.species;
+  const g = grove.group;
+  $('garden-sheet-title').textContent = `${g.emoji} ${g.name} ×${g.count}`;
+  $('garden-sheet-meta').textContent = g.cosmetic
+    ? '🌸 Decorative supporter tree — bound to your orchard, no fruit.'
+    : `🧺 ${g.ripeTotal.toLocaleString()} coins ripe total · ${fmtYield(g.rateTotal)} coins/hr total`;
+  const btn = $('garden-sheet-collect');
+  btn.textContent = g.cosmetic ? 'Decorative — no fruit'
+    : `🧺 Collect grove · ${g.ripeCollectable.toLocaleString()} coins`;
+  btn.disabled = g.cosmetic || g.ripeCollectable <= 0 || garden.collecting;
+  $('garden-sheet').classList.remove('hidden');
+}
+function closeGardenSheet() {
+  garden.selected = null;
+  $('garden-sheet').classList.add('hidden');
+}
+function gardenTap(sx, sy) {
+  const w = gardenScreenToWorld(sx, sy);
+  const hit = gardenHitTest(garden.layout, w.x, w.y);
+  if (!hit) { closeGardenSheet(); return; }
+  if (hit.kind === 'market') {
+    closeGardenSheet();
+    showTab('trades');
+    if (typeof showTradesTab === 'function') showTradesTab('market');
+    return;
+  }
+  if (hit.kind === 'empty') {
+    closeGardenSheet();
+    const shop = $('tree-shop-card');
+    if (shop) shop.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  openGardenSheet(hit.grove);
+}
+function initGarden() {
+  const c = gardenCanvas();
+  if (!c || c.dataset.gardenInit) return;
+  c.dataset.gardenInit = '1';
+  document.querySelectorAll('[data-orchard-view]').forEach(b =>
+    b.addEventListener('click', () => setOrchardView(b.dataset.orchardView)));
+  $('garden-center').addEventListener('click', () => { gardenFit(); gardenStart(); });
+  $('garden-sheet-close').addEventListener('click', closeGardenSheet);
+  $('garden-sheet-expand').addEventListener('click', () => {
+    if (garden.selected) {
+      expandedOrchardSpecies.add(garden.selected);
+      try { localStorage.setItem('bat-orchard-expanded',
+        JSON.stringify([...expandedOrchardSpecies])); } catch {}
+    }
+    closeGardenSheet();
+    setOrchardView('list');
+    if (state && state.me) render();
+    const list = $('orchard');
+    if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('garden-sheet-collect').addEventListener('click', async () => {
+    if (!garden.selected || garden.collecting || !state || !state.me) return;
+    const grove = garden.layout &&
+      garden.layout.groves.find(x => x.species === garden.selected);
+    if (!grove) return;
+    const ids = state.me.trees
+      .filter(tr => tr.species === garden.selected && !tr.locked).map(tr => tr.id);
+    garden.collecting = true;
+    $('garden-sheet-collect').disabled = true;
+    try {
+      const s = await api('/api/collect', { treeIds: ids });
+      if (s.collectedCoins) gardenCoinBurst(grove.x, grove.y - 118, s.collectedCoins);
+      garden.collecting = false;
+      applyState(s, s.collectedCoins
+        ? `Collected ${s.collectedCoins.toLocaleString()} coins 🪙`
+        : 'No ripe fruit yet — trees pay out every hour.');
+    } catch (err) {
+      garden.collecting = false;
+      $('game-msg').textContent = err.message;
+      if (state && state.me) syncGardenView(state.me);
+    }
+  });
+  const posOf = e => {
+    const r = c.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  c.addEventListener('pointerdown', e => {
+    c.setPointerCapture(e.pointerId);
+    garden.pointers.set(e.pointerId, posOf(e));
+    if (garden.pointers.size === 1) {
+      garden.downAt = performance.now();
+      garden.downPos = posOf(e);
+      garden.moved = 0;
+      garden.vel = { x: 0, y: 0 };
+    } else if (garden.pointers.size === 2) {
+      const [a, b] = [...garden.pointers.values()];
+      garden.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+      garden.pinchMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      garden.moved = 999; // pinch is never a tap
+    }
+  });
+  c.addEventListener('pointermove', e => {
+    if (!garden.pointers.has(e.pointerId) || !garden.layout) return;
+    const prev = garden.pointers.get(e.pointerId);
+    const pos = posOf(e);
+    garden.pointers.set(e.pointerId, pos);
+    const vw = Number(c.dataset.cssW) || 360, vh = Number(c.dataset.cssH) || 460;
+    if (garden.pointers.size === 1) {
+      const dx = pos.x - prev.x, dy = pos.y - prev.y;
+      garden.moved += Math.abs(dx) + Math.abs(dy);
+      garden.cam.x -= dx / garden.cam.zoom;
+      garden.cam.y -= dy / garden.cam.zoom;
+      garden.vel.x = garden.vel.x * 0.7 + (-dx / garden.cam.zoom) * 60 * 0.3;
+      garden.vel.y = garden.vel.y * 0.7 + (-dy / garden.cam.zoom) * 60 * 0.3;
+      gardenClampCamera(garden.cam, garden.layout.bounds, vw, vh);
+    } else if (garden.pointers.size === 2) {
+      const [a, b] = [...garden.pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      if (garden.pinchDist > 0) {
+        const before = gardenScreenToWorld(mid.x, mid.y);
+        garden.cam.zoom *= dist / garden.pinchDist;
+        gardenClampCamera(garden.cam, garden.layout.bounds, vw, vh);
+        const after = gardenScreenToWorld(mid.x, mid.y);
+        garden.cam.x += before.x - after.x;
+        garden.cam.y += before.y - after.y;
+      }
+      if (garden.pinchMid) {
+        garden.cam.x -= (mid.x - garden.pinchMid.x) / garden.cam.zoom;
+        garden.cam.y -= (mid.y - garden.pinchMid.y) / garden.cam.zoom;
+      }
+      garden.pinchDist = dist; garden.pinchMid = mid;
+      gardenClampCamera(garden.cam, garden.layout.bounds, vw, vh);
+    }
+  });
+  const endPointer = e => {
+    const wasTap = garden.pointers.size === 1 && garden.downPos &&
+      performance.now() - garden.downAt < 350 && garden.moved < 9;
+    const pos = posOf(e);
+    garden.pointers.delete(e.pointerId);
+    if (garden.pointers.size < 2) { garden.pinchDist = 0; garden.pinchMid = null; }
+    if (wasTap && e.type === 'pointerup') {
+      garden.vel = { x: 0, y: 0 };
+      gardenTap(pos.x, pos.y);
+    }
+  };
+  c.addEventListener('pointerup', endPointer);
+  c.addEventListener('pointercancel', endPointer);
+  c.addEventListener('wheel', e => {
+    e.preventDefault();
+    if (!garden.layout) return;
+    const pos = posOf(e);
+    const before = gardenScreenToWorld(pos.x, pos.y);
+    garden.cam.zoom *= Math.exp(-e.deltaY * 0.0012);
+    const vw = Number(c.dataset.cssW) || 360, vh = Number(c.dataset.cssH) || 460;
+    gardenClampCamera(garden.cam, garden.layout.bounds, vw, vh);
+    const after = gardenScreenToWorld(pos.x, pos.y);
+    garden.cam.x += before.x - after.x;
+    garden.cam.y += before.y - after.y;
+    gardenClampCamera(garden.cam, garden.layout.bounds, vw, vh);
+  }, { passive: false });
+  c.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) gardenStop(); else gardenStart();
+  });
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => { gardenResize(); }).observe($('garden-wrap'));
+  }
+  setOrchardView(orchardView);
+}
+initGarden();
+
 function renderSupport(me) {
   const shop = me && me.supportShop;
   if (!shop) return;
@@ -2767,6 +4306,8 @@ function render() {
     </div>`;
     return folder + (expanded ? g.trees.map(t => orchardTreeCard(t, true)).join('') : '');
   }).join(''));
+
+  syncGardenView(me);
 
   setHtml('premium-shop', ((me.supportShop && me.supportShop.premiumTrees) || []).map(item => `
     <div class="tree premium">
@@ -4843,13 +6384,22 @@ document.addEventListener('keydown', e => {
 // and keeps their settings.
 let refreshingApp = false;
 // ---------- 🆕 What's new (versioned changelog) ----------
-// Bump APP_VERSION + add a CHANGELOG entry on every release. On load, if
-// the stored last-seen version differs, the modal shows once; dismissing
-// stores the version so it never reappears until the next bump. Shown to
-// everyone once per version (new players get it as a welcome). Reopen
-// anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.21-4';
+// Bump APP_VERSION + add a CHANGELOG entry on every release. On the
+// first open after a new version, the loading screen becomes a one-time
+// update screen with these highlights (version marked seen at once, so
+// it never repeats); normal returns keep the quick welcome loading.
+// Reopen the full notes anytime from ☰ Menu → 🆕 What's new.
+const APP_VERSION = '2026.12.21-6';
 const CHANGELOG = [
+  {
+    version: '2026.12.21-6',
+    title: 'Farm garden update',
+    items: [
+      '🌳 <b>Your orchard is a farm now</b> — swipe around your land with a farmhouse, barn, pond and animals. Your trees grow in groves; tap one to collect.',
+      '🐄 <b>Alive farm</b> — cows and sheep graze, a cat and dog run around, leaves fall, and the sky follows Pacific day and night.',
+      '🛒 <b>Market stall</b> — tap the stall in your garden to jump straight to the Tree Market. Prefer the old view? Switch to 📋 List anytime.',
+    ],
+  },
   {
     version: '2026.12.21-4',
     title: 'Golden Leaves trees update',
@@ -5097,7 +6647,12 @@ $('menu-whatsnew').addEventListener('click', () => {
 (function maybeShowWhatsNew() {
   let seen = null;
   try { seen = localStorage.getItem(WHATSNEW_KEY); } catch {}
-  if (seen !== APP_VERSION) setTimeout(openWhatsNew, 1900);
+  if (seen !== APP_VERSION) {
+    try { localStorage.setItem(WHATSNEW_KEY, APP_VERSION); } catch {}
+    const entry = CHANGELOG.find(e => e.version === APP_VERSION) || CHANGELOG[0];
+    splashShowUpdate(APP_VERSION, entry && entry.title,
+      entry ? entry.items.map(i => '<li>' + i + '</li>').join('') : '');
+  }
 })();
 
 async function refreshApp() {
