@@ -1173,17 +1173,34 @@
     border:1px solid rgba(163,230,53,.5)}
   body.play-mode #hud-land{display:inline-block}
   #hud-land.full{color:#fecaca;border-color:rgba(248,113,113,.7)}
-  #rotate-overlay{position:fixed;inset:0;z-index:200;display:none;
-    align-items:center;justify-content:center;text-align:center;
-    background:linear-gradient(180deg,#14532d,#052e16);color:#ecfccb;padding:28px}
-  #rotate-overlay .phone{font-size:4.2rem;display:inline-block;
-    animation:rotatePhone 1.6s ease-in-out infinite}
-  @keyframes rotatePhone{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(90deg)}}
-  #rotate-overlay h2{margin:14px 0 6px;font-size:1.5rem}
-  #rotate-overlay p{margin:0;color:#bbf7d0;font-weight:700}
-  @media (orientation:portrait) and (max-width:900px){
-    body.play-mode #rotate-overlay{display:flex}
-  }
+  /* ==== 🔄 AUTO-SIDEWAYS (v10): no rotate screen. In portrait play
+     mode the whole stage is rendered rotated 90deg (swapped w/h), so
+     the farm is already sideways — player just turns the phone.
+     Fixed descendants become stage-relative under the transform. ==== */
+  #stage{position:fixed;inset:0;overflow:hidden}
+  body.rotated{
+    --sat:env(safe-area-inset-right,0px); --sar:env(safe-area-inset-bottom,0px);
+    --sab:env(safe-area-inset-left,0px); --sal:env(safe-area-inset-top,0px);}
+  body.rotated #stage{inset:auto;top:0;left:0;width:100dvh;height:100vw;
+    transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}
+  body.rotated .wrap{height:100%}
+  body.rotated #farm-stage #garden-canvas{height:100%}
+  body.rotated .tab-panel.game-sheet{top:calc(62px + var(--sat));
+    left:calc((100% - min(980px,94%))/2);right:calc((100% - min(980px,94%))/2)}
+  body.rotated #garden-sheet{left:calc((100% - min(720px,92%))/2);
+    right:calc((100% - min(720px,92%))/2)}
+  body.rotated .menu-panel{max-width:min(980px,94%)}
+  body.rotated header{top:calc(6px + var(--sat));padding:3px 8px}
+  body.rotated #hud-avatar{width:34px;height:34px;font-size:1.2rem}
+  body.rotated #hud-name{max-width:26%}
+  body.rotated .garden-hint{display:none}
+  body.rotated #garden-center{top:calc(64px + var(--sat))}
+  body.rotated .event-banner{top:calc(60px + var(--sat));max-width:92%}
+  body.rotated #owner-mode-bar{top:calc(60px + var(--sat))}
+  body.rotated:has(#owner-mode-bar:not(.hidden)) .event-banner{top:calc(114px + var(--sat))}
+  body.rotated #chat-messages{max-height:280px}
+  body.rotated .md-panel,body.rotated .whatsnew-panel,
+  body.rotated .confirm-panel{max-height:100%}
   @media (orientation:landscape){
     .tab-panel.game-sheet{left:calc((100vw - min(980px,94vw))/2);
       right:calc((100vw - min(980px,94vw))/2)}
@@ -1231,12 +1248,8 @@
     <div class="splash-tip hidden" id="splash-tip"></div>
   </div>
 </div>
+<div id="stage">
 <div id="game-frame" aria-hidden="true"></div>
-<div id="rotate-overlay" role="status" aria-label="Rotate your device">
-  <div><span class="phone">📱</span>
-  <h2>Turn your phone sideways 🔄</h2>
-  <p>Buy a Tree plays in landscape now — rotate to keep farming 🌳</p></div>
-</div>
 <div class="wrap">
   <header>
     <h1>🌳 Buy a Tree</h1>
@@ -1414,7 +1427,7 @@
       </details>
       <details class="acc">
         <summary>🌱 Land <span class="acc-sum">12 plots to start · buy more to plant more</span></summary>
-        <div class="acc-body"><p>Every tree needs a plot. New players start with <b>12 plots</b>; expand in the Shop building or by tapping the 🔒 locked land: <b>+6 plots 🪙 5,000 · +12 plots 🪙 12,000 · +24 plots 🪙 30,000</b> (price +25% each land purchase). When your land is full you must buy more land before planting. Play in <b>landscape</b> and tap buildings — Shop, Market stalls, Roulette pavilion, Ranks signpost, mailbox for Friends.</p></div>
+        <div class="acc-body"><p>Every tree needs a plot. New players start with <b>12 plots</b>; expand in the Shop building or by tapping the 🔒 locked land: <b>+6 plots 🪙 5,000 · +12 plots 🪙 12,000 · +24 plots 🪙 30,000</b> (price +25% each land purchase). When your land is full you must buy more land before planting. The farm turns <b>sideways automatically</b> — just turn your phone. Tap buildings — Shop, Market stalls, Roulette pavilion, Ranks signpost, mailbox for Friends.</p></div>
       </details>
       <details class="acc">
         <summary>📈 Market <span class="acc-sum">Open 7 AM–9 PM PT · prices move like crypto</span></summary>
@@ -1949,6 +1962,7 @@
     </div>
   </main>
 </div>
+</div>
 
 <script>
 'use strict';
@@ -2395,6 +2409,20 @@ Object.assign(I18N_DICT, {
   "🎁 Give coins / trees / leaves / land": ["🎁 Dar monedas / árboles / hojas / tierra", "🎁 Дати монети / дерева / листя / землю"],
   "Land plots 🌱": ["Parcelas 🌱", "Ділянки землі 🌱"],
   "🌱 Land": ["🌱 Tierra", "🌱 Земля"],
+});
+Object.assign(I18N_DICT, {
+  "Spread-out farm update": ["Actualización de granja espaciosa", "Оновлення просторової ферми"],
+  "The farm turns ": ["La granja se pone ", "Ферма повертається "],
+  "sideways automatically": ["horizontal automáticamente", "боком автоматично"],
+  " — just turn your phone. Tap buildings — Shop, Market stalls, Roulette pavilion, Ranks signpost, mailbox for Friends.":
+    [" — gira tu teléfono. Toca los edificios: Tienda, puestos del Mercado, pabellón de Ruleta, letrero de Rangos, buzón para Amigos.",
+     " — просто поверніть телефон. Торкайтеся будівель — Крамниця, ринкові кіоски, павільйон Рулетки, знак Рейтингу, поштова скринька для Друзів."],
+  "🏞️ <b>Room to breathe</b> — the farm is spread out wide now: buildings, groves, pasture and pond each have their own space, nothing overlaps.":
+    ["🏞️ <b>Espacio para respirar</b>: la granja ahora está bien extendida: edificios, arboledas, pasto y estanque tienen su propio espacio, nada se superpone.",
+     "🏞️ <b>Простір для дихання</b> — ферма тепер широко розкинута: будівлі, гаї, пасовище й ставок мають власний простір, нічого не перекривається."],
+  "🔄 <b>Sideways automatically</b> — no more rotate screen. The game turns sideways by itself; just turn your phone and play.":
+    ["🔄 <b>Horizontal automáticamente</b>: no más pantalla de girar. El juego se pone horizontal solo; gira tu teléfono y juega.",
+     "🔄 <b>Боком автоматично</b> — більше жодного екрана повороту. Гра сама повертається боком; просто поверніть телефон і грайте."],
 });
 I18N_PATTERNS.push(
   ["^🌱 (\\d+) / (\\d+) plots used — land full! Buy more land to plant new trees\\.$",
@@ -2913,17 +2941,23 @@ const GARDEN_STYLES = {
 };
 const gardenStyle = sp => GARDEN_STYLES[sp] ||
   { canopy: '#3f9e2c', light: '#6fce4a', fruit: '#fbbf24' };
-// Farm world is fixed-width (1680) like the approved preview; extra
-// species get grove rows further south and the world grows taller.
-const FARM_W = 1680, FARM_BASE_H = 1240;
+// Farm world is wide and spread out (3000) so buildings, groves,
+// pasture and pond never overlap; extra species get grove rows
+// further south and the world grows taller.
+const FARM_W = 3000, FARM_BASE_H = 1900;
 const FARM_SLOTS = [
-  [360, 560], [760, 500], [1160, 540],
-  [360, 900], [760, 860], [1160, 900],
-  [1500, 820],
+  [620, 980], [1150, 980], [1680, 980],
+  [620, 1450], [1150, 1450], [1680, 1450],
 ];
 const FARM_EMPTY_PLOTS = [
-  [170, 730], [560, 700], [960, 700], [1360, 730], [560, 1060], [960, 1060],
+  [885, 1215], [1415, 1215], [1945, 1215],
+  [885, 1640], [1415, 1640], [1945, 1640],
 ];
+// Fixed scenery rects (x0,y0,x1,y1) — kept disjoint from buildings
+// and groves; the layout test asserts no overlaps.
+const FARM_PASTURE = { x0: 2280, y0: 1020, x1: 2920, y1: 1420 };
+const FARM_POND = { x: 2620, y: 1620, rx: 200, ry: 78 };
+const FARM_CROP = { x: 80, y: 1560, w: 340, h: 180 };
 const FARM_TREE_OFFSETS = {
   1: [[0, 0]],
   2: [[-58, 12], [58, -8]],
@@ -2954,7 +2988,7 @@ function gardenLayout(groups, emptyCount = 6, land = null) {
     let slot = FARM_SLOTS[gi];
     if (!slot) { // extra rows south of the base farm
       const extra = gi - FARM_SLOTS.length;
-      slot = [[360, 760, 1160, 1500][extra % 4], 1260 + Math.floor(extra / 4) * 360];
+      slot = [[620, 1150, 1680, 2150][extra % 4], 1920 + Math.floor(extra / 4) * 470];
     }
     const [x, y] = slot;
     const st = gardenStyle(g.species);
@@ -2986,9 +3020,9 @@ function gardenLayout(groups, emptyCount = 6, land = null) {
   const lastY = groves.length ? Math.max(...groves.map(g => g.y)) : 0;
   // 🔒 Locked expansion land south of the groves: greyed fenced plots
   // with a price sign — tap to buy more land.
-  const lockedY = Math.max(1180, lastY + 320);
+  const lockedY = Math.max(1870, lastY + 420);
   const cheapest = land && land.expansions && land.expansions[0];
-  const lockedPlots = [360, 840, 1320].map(x => ({
+  const lockedPlots = [700, 1400, 2100].map(x => ({
     kind: 'land', x, y: lockedY,
     priceCoins: cheapest ? cheapest.priceCoins : 5000,
     plots: cheapest ? cheapest.plots : 6,
@@ -2996,19 +3030,19 @@ function gardenLayout(groups, emptyCount = 6, land = null) {
   const worldH = Math.max(FARM_BASE_H, lockedY + 240);
   return {
     items, groves, empties, lockedPlots, worldH, land,
-    market: { x: 840, y: 400 },
+    market: { x: 1620, y: 470 },
     buildings: [
-      { kind: 'farmhouse', x: 205, y: 410, hw: 104, top: 235 },
-      { kind: 'mailbox', x: 375, y: 470, hw: 52, top: 120 },
-      { kind: 'shop', x: 520, y: 400, hw: 104, top: 220 },
-      { kind: 'roulette', x: 1085, y: 385, hw: 96, top: 215 },
-      { kind: 'ranks', x: 1245, y: 330, hw: 72, top: 165 },
-      { kind: 'barn', x: 1440, y: 420, hw: 150, top: 235 },
-      { kind: 'support', x: 130, y: 800, hw: 76, top: 210 },
+      { kind: 'farmhouse', x: 380, y: 470, hw: 104, top: 235 },
+      { kind: 'mailbox', x: 760, y: 520, hw: 52, top: 160 },
+      { kind: 'shop', x: 1120, y: 470, hw: 104, top: 220 },
+      { kind: 'roulette', x: 2280, y: 455, hw: 96, top: 215 },
+      { kind: 'ranks', x: 2620, y: 430, hw: 72, top: 165 },
+      { kind: 'barn', x: 2620, y: 820, hw: 150, top: 235 },
+      { kind: 'support', x: 300, y: 1300, hw: 76, top: 210 },
     ],
     // Camera may roam past the farm core — terrain fills everywhere,
     // so there is never a cut-off edge.
-    bounds: { minX: -700, maxX: FARM_W + 700, minY: -260, maxY: worldH + 500 },
+    bounds: { minX: -800, maxX: FARM_W + 800, minY: -300, maxY: worldH + 600 },
   };
 }
 // Pure hit-test in world coords: ripe bubble / signpost first, then the
@@ -3072,15 +3106,15 @@ const FARM_DECOR = (() => {
     return seed / 2147483648;
   };
   const flowers = [], tufts = [], clouds = [], rocks = [];
-  for (let i = 0; i < 170; i++) flowers.push({
-    x: 40 + rand() * (FARM_W - 80), y: 250 + rand() * 940,
+  for (let i = 0; i < 260; i++) flowers.push({
+    x: 40 + rand() * (FARM_W - 80), y: 250 + rand() * 1600,
     c: ['#ffffff', '#ffd166', '#ff8fab', '#c77dff'][i % 4], r: 2 + rand() * 2.4 });
-  for (let i = 0; i < 300; i++) tufts.push({
-    x: 30 + rand() * (FARM_W - 60), y: 240 + rand() * 960, h: 6 + rand() * 9 });
+  for (let i = 0; i < 460; i++) tufts.push({
+    x: 30 + rand() * (FARM_W - 60), y: 240 + rand() * 1620, h: 6 + rand() * 9 });
   for (let i = 0; i < 7; i++) clouds.push({
     x: rand() * 1600, y: 22 + rand() * 95, s: 0.7 + rand() * 0.9, v: 4 + rand() * 7 });
   for (let i = 0; i < 26; i++) rocks.push({
-    x: 50 + rand() * (FARM_W - 100), y: 280 + rand() * 900, s: 0.6 + rand() });
+    x: 50 + rand() * (FARM_W - 100), y: 280 + rand() * 1560, s: 0.6 + rand() });
   return { flowers, tufts, clouds, rocks };
 })();
 const FARM_LEAF_COLORS = ['#7ed957', '#57b84a', '#a8d94e', '#f2c94c', '#f4a7c3', '#ffb26b'];
@@ -3091,29 +3125,29 @@ function farmMakeWalker(x, y, home, speed) {
 function farmInitAnimals() {
   const cows = [], sheep = [], chickens = [], butterflies = [], birds = [];
   for (let i = 0; i < 3; i++) {
-    const c = farmMakeWalker(1330 + i * 105, 430 + (i % 2) * 90, { x: 1435, y: 470, r: 150 }, 26);
+    const c = farmMakeWalker(2440 + i * 150, 1120 + (i % 2) * 80, { x: 2600, y: 1150, r: 170 }, 26);
     c.spot = i; cows.push(c);
   }
   for (let i = 0; i < 4; i++) {
-    const s = farmMakeWalker(1300 + i * 82, 560 + (i % 2) * 70, { x: 1435, y: 590, r: 155 }, 30);
+    const s = farmMakeWalker(2420 + i * 120, 1300 + (i % 2) * 70, { x: 2600, y: 1320, r: 175 }, 30);
     s.wool = i; sheep.push(s);
   }
   for (let i = 0; i < 5; i++)
-    chickens.push(farmMakeWalker(250 + i * 46, 430 + (i % 2) * 38, { x: 340, y: 450, r: 150 }, 52));
+    chickens.push(farmMakeWalker(280 + i * 52, 800 + (i % 2) * 44, { x: 380, y: 820, r: 140 }, 52));
   for (let i = 0; i < 6; i++) butterflies.push({
-    x: 200 + Math.random() * 1200, y: 400 + Math.random() * 600,
+    x: 200 + Math.random() * 2500, y: 400 + Math.random() * 1200,
     ph: Math.random() * 9, c: ['#ff8fab', '#c77dff', '#4cc9f0', '#ffd166'][i % 4] });
   for (let i = 0; i < 5; i++) birds.push({
     x: Math.random() * 1800, y: 60 + Math.random() * 130,
     v: 55 + Math.random() * 45, ph: Math.random() * 9, s: 0.7 + Math.random() * 0.6 });
   return {
-    cat: farmMakeWalker(640, 760, { x: 640, y: 760, r: 330 }, 95),
-    dog: farmMakeWalker(1020, 760, { x: 1020, y: 760, r: 360 }, 125),
+    cat: farmMakeWalker(900, 720, { x: 900, y: 720, r: 360 }, 95),
+    dog: farmMakeWalker(1750, 720, { x: 1750, y: 720, r: 380 }, 125),
     cows, sheep, chickens, butterflies, birds,
   };
 }
 const garden = {
-  layout: null, sig: '', cam: { x: 1020, y: 690, zoom: 0.4 }, vel: { x: 0, y: 0 },
+  layout: null, sig: '', cam: { x: 1500, y: 850, zoom: 0.4 }, vel: { x: 0, y: 0 },
   pointers: new Map(), raf: 0, lastTs: 0, particles: [], floaters: [],
   farmLeaves: [], leafTimer: 0, farm: farmInitAnimals(),
   selected: null, fitted: false, pinchDist: 0, pinchMid: null,
@@ -3147,14 +3181,61 @@ function farmVisible(x, y, pad = 180) {
     y > garden.cam.y - hh && y < garden.cam.y + hh;
 }
 const gardenCanvas = () => $('garden-canvas');
-function isPortraitPlay() {
-  // 📱 Landscape play: portrait phones get the rotate overlay (login
-  // stays usable — overlay only shows in play-mode via CSS).
-  return window.innerHeight > window.innerWidth && window.innerWidth <= 900 &&
-    !!(state && state.me);
+// 🔄 Auto-sideways: in portrait play mode the stage is rendered
+// rotated 90deg (see body.rotated CSS), so the farm is already
+// sideways — no rotate screen. Login stays portrait-usable.
+function stageShouldRotate() {
+  return document.body.classList.contains('play-mode') &&
+    window.innerHeight > window.innerWidth && window.innerWidth <= 900;
+}
+function stageRotated() { return document.body.classList.contains('rotated'); }
+function updateStageRotation() {
+  const stage = $('stage');
+  if (!stage) return;
+  const rot = stageShouldRotate();
+  document.body.classList.toggle('rotated', rot);
+  if (rot) {
+    // Exact px swap (dvh/vw fallback in CSS): stage is landscape-
+    // sized, rotated into the portrait viewport.
+    stage.style.width = window.innerHeight + 'px';
+    stage.style.height = window.innerWidth + 'px';
+    stage.style.transform =
+      'translateX(' + window.innerWidth + 'px) rotate(90deg)';
+  } else {
+    stage.style.width = ''; stage.style.height = '';
+    stage.style.transform = '';
+  }
+  gardenResize();
+}
+// Pure: map a screen point into canvas-local coords. Under the 90deg
+// stage rotation the canvas bounding rect is portrait (w/h swapped):
+// local x runs down the screen, local y runs right-to-left.
+function stagePointToLocal(clientX, clientY, rect, cssW, cssH, rotated) {
+  if (!rotated) return { x: clientX - rect.left, y: clientY - rect.top };
+  return {
+    x: (clientY - rect.top) * (cssW / Math.max(1, rect.height)),
+    y: (rect.right - clientX) * (cssH / Math.max(1, rect.width)),
+  };
+}
+let orientationLockTried = false;
+function tryOrientationLock() {
+  // Bonus where supported (Android Chrome): fullscreen + landscape
+  // lock on first tap. iOS Safari can't lock — the rotated stage is
+  // the fallback there, and in installed PWAs the manifest already
+  // requests landscape.
+  if (orientationLockTried || !stageRotated()) return;
+  orientationLockTried = true;
+  try {
+    const stage = $('stage');
+    if (!document.fullscreenEnabled || !stage.requestFullscreen ||
+        !screen.orientation || !screen.orientation.lock) return;
+    stage.requestFullscreen({ navigationUI: 'hide' })
+      .then(() => screen.orientation.lock('landscape'))
+      .catch(() => {});
+  } catch {}
 }
 function gardenVisible() {
-  return orchardView === 'garden' && !document.hidden && !isPortraitPlay() &&
+  return orchardView === 'garden' && !document.hidden &&
     !!(state && state.me) && !$('garden-wrap').classList.contains('hidden');
 }
 function gardenResize() {
@@ -3172,11 +3253,11 @@ function gardenFit() {
   if (!c || !garden.layout) return;
   gardenResize();
   const vw = Number(c.dataset.cssW) || 360, vh = Number(c.dataset.cssH) || 460;
-  // Owner-approved framing: ~1.7x closer than fit-whole-farm, centered
-  // on the market / barn / peach area.
+  // Zoomed-in framing centered on the market / groves area; the
+  // wider world is explored by panning.
   const base = Math.max(0.25, Math.min(vw / FARM_W, vh / FARM_BASE_H) * 1.04);
-  garden.cam.zoom = Math.min(2.6, base * 1.7);
-  garden.cam.x = 1020; garden.cam.y = 690;
+  garden.cam.zoom = Math.min(2.6, Math.max(0.42, base * 2.6));
+  garden.cam.x = 1500; garden.cam.y = 850;
   garden.vel = { x: 0, y: 0 };
   gardenClampCamera(garden.cam, garden.layout.bounds, vw, vh);
   garden.fitted = true;
@@ -3311,11 +3392,11 @@ function farmDrawGround(t){
   /* distant hills + pine silhouettes along the north horizon, repeated
      sideways so panning never runs out of scenery */
   gctx.fillStyle="#8fd07a";
-  for(var hx=-1;hx<3;hx++){ farmEllipse(220+hx*1680,255,520,135); gctx.fill();
-    farmEllipse(1460+hx*1680,245,540,145); gctx.fill(); }
+  for(var hx=-1;hx<3;hx++){ farmEllipse(300+hx*2400,255,620,135); gctx.fill();
+    farmEllipse(2050+hx*2400,245,640,145); gctx.fill(); }
   gctx.fillStyle="#79c465";
-  for(var hx2=-1;hx2<3;hx2++){ farmEllipse(840+hx2*1680,285,760,140); gctx.fill(); }
-  for(var i=-24;i<46;i++){
+  for(var hx2=-1;hx2<3;hx2++){ farmEllipse(1200+hx2*2400,285,900,140); gctx.fill(); }
+  for(var i=-24;i<70;i++){
     var px=40+i*76+((Math.abs(i)*53)%30), py=238+((Math.abs(i)*37)%36), ph=52+((Math.abs(i)*29)%34);
     if(!farmVisible(px,py,120)) continue;
     gctx.fillStyle=i%2?"#3e8a4e":"#357a43";
@@ -3324,14 +3405,15 @@ function farmDrawGround(t){
   }
   /* pasture tint (right-top) */
   gctx.fillStyle="rgba(255,240,170,.16)";
-  gctx.beginPath(); gctx.roundRect(1240,300,470,330,36); gctx.fill();
+  gctx.beginPath(); gctx.roundRect(FARM_PASTURE.x0,FARM_PASTURE.y0,
+    FARM_PASTURE.x1-FARM_PASTURE.x0,FARM_PASTURE.y1-FARM_PASTURE.y0,36); gctx.fill();
   farmDrawRiver(t);
   farmDrawRoad();
   farmDrawCropField(t);
 }
 function farmDrawRiver(t){
   /* pond bottom-right with animated sparkle + bridge */
-  var cx=1420, cy=1010;
+  var cx=FARM_POND.x, cy=FARM_POND.y;
   gctx.fillStyle="rgba(0,0,0,.15)"; farmEllipse(cx,cy+14,205,82); gctx.fill();
   var g=gctx.createRadialGradient(cx-50,cy-30,20,cx,cy,220);
   g.addColorStop(0,"#8fe3ff"); g.addColorStop(.6,"#3fb6e8"); g.addColorStop(1,"#1d86c4");
@@ -3363,36 +3445,39 @@ function farmDrawRiver(t){
 }
 function farmDrawRoad(){
   gctx.lineCap="round";
+  var y=700, x0=-900, x1=FARM_W+900, south=garden.layout.worldH+900;
+  /* main east-west street connecting every building */
   gctx.strokeStyle="#c9a86a"; gctx.lineWidth=64;
-  gctx.beginPath(); gctx.moveTo(840,garden.layout.worldH+900);
-  gctx.bezierCurveTo(770,980,920,860,840,700);
-  gctx.bezierCurveTo(760,540,920,430,840,-500); gctx.stroke();
+  gctx.beginPath(); gctx.moveTo(x0,y);
+  gctx.bezierCurveTo(600,y-36,1200,y+36,1800,y);
+  gctx.bezierCurveTo(2300,y-30,2700,y+24,x1,y); gctx.stroke();
   gctx.strokeStyle="#dcbf87"; gctx.lineWidth=52;
-  gctx.beginPath(); gctx.moveTo(840,garden.layout.worldH+900);
-  gctx.bezierCurveTo(770,980,920,860,840,700);
-  gctx.bezierCurveTo(760,540,920,430,840,-500); gctx.stroke();
-  /* wheel ruts + stones */
+  gctx.beginPath(); gctx.moveTo(x0,y);
+  gctx.bezierCurveTo(600,y-36,1200,y+36,1800,y);
+  gctx.bezierCurveTo(2300,y-30,2700,y+24,x1,y); gctx.stroke();
+  /* wheel ruts */
   gctx.strokeStyle="rgba(150,115,65,.4)"; gctx.lineWidth=4; gctx.setLineDash([3,30]);
   [-15,15].forEach(function(off){
-    gctx.beginPath(); gctx.moveTo(840+off,garden.layout.worldH+900);
-    gctx.bezierCurveTo(770+off,980,920+off,860,840+off,700);
-    gctx.bezierCurveTo(760+off,540,920+off,430,840+off,-500); gctx.stroke();
+    gctx.beginPath(); gctx.moveTo(x0,y+off);
+    gctx.bezierCurveTo(600,y-36+off,1200,y+36+off,1800,y+off);
+    gctx.bezierCurveTo(2300,y-30+off,2700,y+24+off,x1,y+off); gctx.stroke();
   });
   gctx.setLineDash([]);
-  /* branch paths to groves */
+  /* branch paths south between grove columns + to barn/pasture/pond */
   gctx.strokeStyle="rgba(220,191,135,.75)"; gctx.lineWidth=30;
-  [[840,640,420,600],[840,640,1100,590],[840,900,430,930],[840,900,1100,930]].forEach(function(p){
-    gctx.beginPath(); gctx.moveTo(p[0],p[1]);
-    gctx.quadraticCurveTo((p[0]+p[2])/2,p[1]+36,p[2],p[3]); gctx.stroke();
+  [[885,700,885,south],[1415,700,1415,south],[1945,700,1945,1750],
+   [2620,700,2620,1020],[300,700,300,1215]].forEach(function(pth){
+    gctx.beginPath(); gctx.moveTo(pth[0],pth[1]);
+    gctx.quadraticCurveTo(pth[0]+28,(pth[1]+pth[3])/2,pth[2],pth[3]); gctx.stroke();
   });
 }
 function farmDrawCropField(t){
-  var x=90,y=960,w=430,h=210;
+  var x=FARM_CROP.x,y=FARM_CROP.y,w=FARM_CROP.w,h=FARM_CROP.h;
   gctx.fillStyle="rgba(0,0,0,.16)"; gctx.beginPath(); gctx.roundRect(x+6,y+12,w,h,26); gctx.fill();
   gctx.fillStyle="#7a4e28"; gctx.beginPath(); gctx.roundRect(x,y,w,h,26); gctx.fill();
   gctx.save(); gctx.beginPath(); gctx.roundRect(x,y,w,h,26); gctx.clip();
   for(var rI=0;rI<7;rI++){
-    var ry=y+22+rI*28;
+    var ry=y+18+rI*((h-36)/6);
     gctx.fillStyle=rI%2?"#8a5a30":"#6e4522"; gctx.fillRect(x,ry-11,w,22);
     for(var cI=0;cI<13;cI++){
       var cx2=x+26+cI*32+((rI*13)%9), sway=Math.sin(t*.0016+cI+rI)*2;
@@ -4142,11 +4227,13 @@ function gardenDraw(t, dt) {
   farmDrawGround(t);
   farmDrawDecor();
   // pasture fence (cows/sheep) + chicken yard fence
-  farmFenceRun(1240, 640, 1640, 640);
-  farmFenceRun(1240, 640, 1240, 330);
-  farmFenceRun(1640, 640, 1640, 330);
-  farmFenceRun(120, 540, 560, 540);
-  farmFenceRun(120, 540, 120, 380);
+  farmFenceRun(FARM_PASTURE.x0, FARM_PASTURE.y1, FARM_PASTURE.x1, FARM_PASTURE.y1);
+  farmFenceRun(FARM_PASTURE.x0, FARM_PASTURE.y1, FARM_PASTURE.x0, FARM_PASTURE.y0);
+  farmFenceRun(FARM_PASTURE.x1, FARM_PASTURE.y1, FARM_PASTURE.x1, FARM_PASTURE.y0);
+  farmFenceRun(FARM_PASTURE.x0, FARM_PASTURE.y0, FARM_PASTURE.x1, FARM_PASTURE.y0);
+  farmFenceRun(180, 920, 580, 920);
+  farmFenceRun(180, 920, 180, 700);
+  farmFenceRun(580, 920, 580, 700);
   for (const e of layout.empties)
     if (farmVisible(e.x, e.y)) farmDrawEmptyPlot(e, t);
   for (const e of layout.lockedPlots || [])
@@ -4154,26 +4241,25 @@ function gardenDraw(t, dt) {
   // depth-sorted drawables: buildings, groves, props, animals
   const f = garden.farm;
   const items = [
-    { y: 430, fn: () => farmDrawFarmhouse(205, 410, t) },
-    { y: 480, fn: () => farmDrawMailbox(375, 470, t) },
-    { y: 415, fn: () => farmDrawShopBuilding(520, 400, t) },
-    { y: 420, fn: () => farmDrawBarn(1440, 420) },
-    { y: 400, fn: () => { farmDrawMarketStall(840, 400, t);
-        farmDrawBadge(952, 232, garden.badges.market); } },
-    { y: 398, fn: () => { gctx.save(); gctx.translate(668, 416); gctx.scale(.62,.62);
-        gctx.translate(-668,-416); farmDrawMarketStall(668, 416, t); gctx.restore(); } },
-    { y: 398, fn: () => { gctx.save(); gctx.translate(1012, 416); gctx.scale(.62,.62);
-        gctx.translate(-1012,-416); farmDrawMarketStall(1012, 416, t); gctx.restore(); } },
-    { y: 400, fn: () => farmDrawRoulettePavilion(1085, 385, t) },
-    { y: 350, fn: () => farmDrawRanksSign(1245, 330) },
-    { y: 815, fn: () => farmDrawGoldenTree(130, 800, t) },
-    { y: 520, fn: () => farmDrawHayBale(1120, 520, 1) },
-    { y: 560, fn: () => farmDrawHayBale(1196, 562, 0.82) },
-    { y: 470, fn: () => farmDrawCrate(640, 470, 1, '#e63946') },
-    { y: 486, fn: () => farmDrawCrate(712, 488, 0.9, '#ffb26b') },
-    { y: 462, fn: () => farmDrawBarrel(972, 462, 1) },
-    { y: 492, fn: () => farmDrawBarrel(1030, 494, 0.88) },
-    { y: 1010, fn: () => farmDrawHayBale(620, 1010, 0.95) },
+    { y: 490, fn: () => farmDrawFarmhouse(380, 470, t) },
+    { y: 540, fn: () => farmDrawMailbox(760, 520, t) },
+    { y: 490, fn: () => farmDrawShopBuilding(1120, 470, t) },
+    { y: 840, fn: () => farmDrawBarn(2620, 820) },
+    { y: 490, fn: () => { farmDrawMarketStall(1620, 470, t);
+        farmDrawBadge(1732, 302, garden.badges.market); } },
+    { y: 486, fn: () => { gctx.save(); gctx.translate(1320, 486); gctx.scale(.62,.62);
+        gctx.translate(-1320,-486); farmDrawMarketStall(1320, 486, t); gctx.restore(); } },
+    { y: 486, fn: () => { gctx.save(); gctx.translate(1920, 486); gctx.scale(.62,.62);
+        gctx.translate(-1920,-486); farmDrawMarketStall(1920, 486, t); gctx.restore(); } },
+    { y: 475, fn: () => farmDrawRoulettePavilion(2280, 455, t) },
+    { y: 450, fn: () => farmDrawRanksSign(2620, 430) },
+    { y: 1315, fn: () => farmDrawGoldenTree(300, 1300, t) },
+    { y: 960, fn: () => farmDrawHayBale(2380, 960, 1) },
+    { y: 1010, fn: () => farmDrawHayBale(2480, 1010, 0.82) },
+    { y: 620, fn: () => farmDrawCrate(1420, 620, 1, '#e63946') },
+    { y: 620, fn: () => farmDrawCrate(1840, 620, 0.9, '#ffb26b') },
+    { y: 610, fn: () => farmDrawBarrel(2070, 610, 1) },
+    { y: 1750, fn: () => farmDrawHayBale(620, 1750, 0.95) },
   ];
   for (const grove of layout.groves) {
     items.push({ y: grove.y + 18, fn: () => farmDrawGrovePlot(grove.x, grove.y + 18, grove.premium) });
@@ -4342,10 +4428,10 @@ function initGarden() {
       if (state && state.me) syncGardenView(state.me);
     }
   });
-  const posOf = e => {
-    const r = c.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  };
+  const posOf = e => stagePointToLocal(e.clientX, e.clientY,
+    c.getBoundingClientRect(),
+    Number(c.dataset.cssW) || c.clientWidth,
+    Number(c.dataset.cssH) || c.clientHeight, stageRotated());
   c.addEventListener('pointerdown', e => {
     c.setPointerCapture(e.pointerId);
     garden.pointers.set(e.pointerId, posOf(e));
@@ -4426,12 +4512,12 @@ function initGarden() {
     if (document.hidden) gardenStop(); else gardenStart();
   });
   window.addEventListener('resize', () => {
-    gardenResize();
-    if (isPortraitPlay()) gardenStop(); else gardenStart();
+    updateStageRotation(); gardenStart();
   });
   window.addEventListener('orientationchange', () => {
-    setTimeout(() => { gardenResize(); gardenFit(); gardenStart(); }, 250);
+    setTimeout(() => { updateStageRotation(); gardenFit(); gardenStart(); }, 250);
   });
+  document.addEventListener('pointerdown', tryOrientationLock);
   if (window.ResizeObserver) {
     new ResizeObserver(() => { gardenResize(); }).observe($('garden-wrap'));
   }
@@ -4676,6 +4762,7 @@ function render() {
   $('auth').classList.toggle('hidden', !!me);
   $('game').classList.toggle('hidden', !me);
   document.body.classList.toggle('play-mode', !!me);
+  updateStageRotation();
   if (!me) { updateOwnerModeBar(null); $('app-balance').classList.remove('show'); $('app-leaves').classList.remove('show'); applySkin(null); return; }
   $('hud-name').textContent = me.username;
   $('hud-avatar').textContent = me.avatar ? me.avatar.icon : '🌳';
@@ -6915,8 +7002,16 @@ let refreshingApp = false;
 // update screen with these highlights (version marked seen at once, so
 // it never repeats); normal returns keep the quick welcome loading.
 // Reopen the full notes anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.21-9';
+const APP_VERSION = '2026.12.21-10';
 const CHANGELOG = [
+  {
+    version: '2026.12.21-10',
+    title: 'Spread-out farm update',
+    items: [
+      '🏞️ <b>Room to breathe</b> — the farm is spread out wide now: buildings, groves, pasture and pond each have their own space, nothing overlaps.',
+      '🔄 <b>Sideways automatically</b> — no more rotate screen. The game turns sideways by itself; just turn your phone and play.',
+    ],
+  },
   {
     version: '2026.12.21-9',
     title: 'Farm fixes update',
