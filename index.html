@@ -1161,6 +1161,49 @@
   body:not(.play-mode) .game-tabs{display:none}
   body:not(.play-mode) #farm-stage{display:none}
   #auth{position:relative;z-index:5;margin-top:18dvh}
+
+  /* ==== 🌱 LAND + LANDSCAPE + BUILDINGS (v8): no bottom dock ==== */
+  .game-tabs{display:none!important}
+  #garden-sheet{bottom:calc(16px + var(--sab))}
+  .tab-panel.game-sheet{bottom:calc(14px + var(--sab))}
+  body.play-mode #audio-toggle{bottom:calc(16px + var(--sab))}
+  body.play-mode #install-banner{bottom:calc(16px + var(--sab))}
+  #hud-land{display:none;font-size:.78rem;font-weight:900;padding:6px 10px;
+    border-radius:999px;background:rgba(0,0,0,.38);color:#d9f99d;white-space:nowrap;
+    border:1px solid rgba(163,230,53,.5)}
+  body.play-mode #hud-land{display:inline-block}
+  #hud-land.full{color:#fecaca;border-color:rgba(248,113,113,.7)}
+  #rotate-overlay{position:fixed;inset:0;z-index:200;display:none;
+    align-items:center;justify-content:center;text-align:center;
+    background:linear-gradient(180deg,#14532d,#052e16);color:#ecfccb;padding:28px}
+  #rotate-overlay .phone{font-size:4.2rem;display:inline-block;
+    animation:rotatePhone 1.6s ease-in-out infinite}
+  @keyframes rotatePhone{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(90deg)}}
+  #rotate-overlay h2{margin:14px 0 6px;font-size:1.5rem}
+  #rotate-overlay p{margin:0;color:#bbf7d0;font-weight:700}
+  @media (orientation:portrait) and (max-width:900px){
+    body.play-mode #rotate-overlay{display:flex}
+  }
+  @media (orientation:landscape){
+    .tab-panel.game-sheet{left:calc((100vw - min(980px,94vw))/2);
+      right:calc((100vw - min(980px,94vw))/2)}
+    #garden-sheet{left:calc((100vw - min(720px,92vw))/2);
+      right:calc((100vw - min(720px,92vw))/2)}
+    .menu-panel{max-width:min(980px,94vw)}
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    body.play-mode header{top:calc(6px + var(--sat));padding:3px 8px}
+    #hud-avatar{width:34px;height:34px;font-size:1.2rem}
+    .garden-hint{display:none}
+    #garden-center{top:calc(64px + var(--sat))}
+    .tab-panel.game-sheet{top:calc(62px + var(--sat))}
+    body.play-mode .event-banner{top:calc(60px + var(--sat))}
+    body.play-mode #owner-mode-bar{top:calc(60px + var(--sat))}
+    #auth{margin-top:4dvh}
+  }
+  .land-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .land-item{border:2px solid rgba(163,230,53,.45);border-radius:16px;padding:12px;text-align:center}
+  .land-item .emoji{font-size:2rem}
   @media (max-width:480px){
     #hud-name{max-width:20vw}
     #hud-market{display:none!important}
@@ -1185,11 +1228,16 @@
   </div>
 </div>
 <div id="game-frame" aria-hidden="true"></div>
+<div id="rotate-overlay" role="status" aria-label="Rotate your device">
+  <div><span class="phone">📱</span>
+  <h2>Turn your phone sideways 🔄</h2>
+  <p>Buy a Tree plays in landscape now — rotate to keep farming 🌳</p></div>
+</div>
 <div class="wrap">
   <header>
     <h1>🌳 Buy a Tree</h1>
     <button id="hud-profile" type="button" title="Profile & settings"><span id="hud-avatar">🌳</span><span><span id="hud-name"></span><br><span id="hud-streak"></span></span></button>
-    <span id="app-balance"></span><span id="app-leaves"></span>
+    <span id="app-balance"></span><span id="app-leaves"></span><span id="hud-land" title="Land plots"></span>
     <span id="hud-market" role="status"></span>
     <button id="hud-ig" type="button" title="Instagram rewards" aria-label="Instagram rewards">📸</button>
     <p>Buy trees, collect coins every hour. 🪙</p>
@@ -1359,6 +1407,10 @@
           <li>Trees produce for <b><span class="lifespan-days">7</span> days</b>, then expire 💤 (sell-back still works).</li>
           <li>Sell-back pays <b>half the live market price</b> in coins. Uncollected fruit is lost.</li>
         </ul></div>
+      </details>
+      <details class="acc">
+        <summary>🌱 Land <span class="acc-sum">12 plots to start · buy more to plant more</span></summary>
+        <div class="acc-body"><p>Every tree needs a plot. New players start with <b>12 plots</b>; expand in the Shop building or by tapping the 🔒 locked land: <b>+6 plots 🪙 5,000 · +12 plots 🪙 12,000 · +24 plots 🪙 30,000</b> (price +25% each land purchase). When your land is full you must buy more land before planting. Play in <b>landscape</b> and tap buildings — Shop, Market stalls, Roulette pavilion, Ranks signpost, mailbox for Friends.</p></div>
       </details>
       <details class="acc">
         <summary>📈 Market <span class="acc-sum">Open 7 AM–9 PM PT · prices move like crypto</span></summary>
@@ -1536,13 +1588,6 @@
 
   <!-- Game -->
   <main id="game" class="hidden">
-    <nav class="game-tabs" id="game-tabs" aria-label="Game dock">
-      <button type="button" data-tab="shop"><span class="tab-ico">🛒</span><span class="tab-lbl">Shop</span></button>
-      <button type="button" data-tab="trades"><span class="tab-ico">📈</span><span class="tab-lbl">Market</span><span class="tab-badge hidden" id="trades-badge"></span></button>
-      <button type="button" data-tab="roulettes"><span class="tab-ico">🎡</span><span class="tab-lbl">Roulette</span></button>
-      <button type="button" data-tab="leaderboard"><span class="tab-ico">🏆</span><span class="tab-lbl">Ranks</span></button>
-      <button type="button" data-dock="friends"><span class="tab-ico">👥</span><span class="tab-lbl">Friends</span><span class="tab-badge hidden" id="dock-friends-badge"></span></button>
-    </nav>
     <div id="farm-stage"></div>
     <div class="tab-panel" id="panel-orchard">
     <section class="card">
@@ -1557,6 +1602,7 @@
       <div class="wallet" style="margin-top:14px">
         <div class="box"><div class="big" id="balance">🪙 0</div><div class="lbl">coins</div></div>
         <div class="box"><div class="big" id="tree-count">0</div><div class="lbl">trees</div></div>
+        <div class="box"><div class="big" id="land-count">🌱 0/12</div><div class="lbl">land plots</div></div>
         <div class="box"><div class="big" id="rate">0/hr</div><div class="lbl">fruit income</div></div>
       </div>
       <p class="muted" style="text-align:center;margin-top:8px">🌱 Buy a tree → 🧺 Collect coins → 🤝 Trade</p>
@@ -1600,6 +1646,9 @@
     </div>
 
     <div class="tab-panel hidden" id="panel-shop">
+    <section class="card" id="land-card"><h2>🌱 Land</h2>
+      <div id="land-shop"></div>
+    </section>
     <section class="card"><h2>❤️ Supporter shop</h2>
       <p class="muted">💎 Golden Leaves, cosmetics, frames, skins and supporter badge.</p>
       <button type="button" class="support-open" style="width:100%">❤️ Support / 💎 Shop</button>
@@ -1832,7 +1881,7 @@
         </div>
       </div>
       <div class="owner-subpanel hidden" id="owner-panel-give">
-        <h2 style="margin-top:16px">🎁 Give coins / trees / leaves</h2>
+        <h2 style="margin-top:16px">🎁 Give coins / trees / leaves / land</h2>
         <p class="muted">Leave player blank to give yourself. Any tree, including special ones — free.</p>
         <label for="give-player">Player (blank = me)</label>
         <select id="give-player"><option value="">👑 Me</option></select>
@@ -1840,6 +1889,8 @@
         <input id="give-coins" type="number" min="0" step="1" placeholder="0">
         <label for="give-leaves" style="margin-top:12px">Golden Leaves 💎</label>
         <input id="give-leaves" type="number" min="0" step="1" placeholder="0">
+        <label for="give-land" style="margin-top:12px">Land plots 🌱</label>
+        <input id="give-land" type="number" min="0" step="1" placeholder="0">
         <label for="give-species" style="margin-top:12px">Tree (optional)</label>
         <select id="give-species"><option value="">— no tree —</option></select>
         <button id="give-send" type="button" style="width:100%;margin-top:14px">🎁 Give</button>
@@ -2300,6 +2351,68 @@ I18N_PATTERNS.push(
    "🧺 $1 monedas maduras en total · $2 monedas/h en total",
    "🧺 $1 стиглих монет разом · $2 монет/год разом"]
 );
+
+Object.assign(I18N_DICT, {
+  "Land & landscape update": ["Actualización de tierra y horizontal", "Оновлення землі та альбомної орієнтації"],
+  "🌱 <b>Buy more land</b> — your farm has plots now (new players start with 12). Tap the 🔒 locked land or open the Shop building to expand: +6, +12 or +24 plots. Existing players got land for all their trees automatically.":
+    ["🌱 <b>Compra más tierra</b>: tu granja tiene parcelas (los nuevos empiezan con 12). Toca la tierra 🔒 o abre la Tienda para ampliar: +6, +12 o +24 parcelas. Los jugadores actuales recibieron tierra para todos sus árboles.",
+     "🌱 <b>Купуйте більше землі</b> — ферма має ділянки (нові гравці починають із 12). Торкніться 🔒 землі або відкрийте Крамницю: +6, +12 або +24 ділянки. Наявні гравці автоматично отримали землю під усі дерева."],
+  "📱 <b>Turn your phone sideways</b> — the farm now plays in landscape, just like a real farm game. Land fills the whole map with no cut-off edges.":
+    ["📱 <b>Gira tu teléfono</b>: la granja se juega en horizontal, como un juego de granja real. La tierra llena todo el mapa sin bordes cortados.",
+     "📱 <b>Поверніть телефон боком</b> — ферма тепер в альбомній орієнтації, як справжня фермерська гра. Земля заповнює всю мапу без обрізаних країв."],
+  "🏪 <b>Buildings, not buttons</b> — the bottom dock is gone. Tap the Shop building, Market stalls, Roulette pavilion, Ranks signpost or mailbox for Friends.":
+    ["🏪 <b>Edificios, no botones</b>: el dock inferior desapareció. Toca la Tienda, los puestos del Mercado, el pabellón de Ruleta, el letrero de Rangos o el buzón para Amigos.",
+     "🏪 <b>Будівлі, а не кнопки</b> — нижнього доку більше немає. Торкайтеся Крамниці, ринкових кіосків, павільйону Рулетки, знака Рейтингу або поштової скриньки для Друзів."],
+  "Turn your phone sideways 🔄": ["Gira tu teléfono 🔄", "Поверніть телефон боком 🔄"],
+  "Buy a Tree plays in landscape now — rotate to keep farming 🌳":
+    ["Buy a Tree se juega en horizontal: gira para seguir cultivando 🌳",
+     "Buy a Tree тепер в альбомній орієнтації — поверніть, щоб далі фермерувати 🌳"],
+  "🌱 Land": ["🌱 Tierra", "🌱 Земля"],
+  "land plots": ["parcelas", "ділянки землі"],
+  "Land plots": ["Parcelas de tierra", "Ділянки землі"],
+  "Land full — buy more land!": ["¡Tierra llena! Compra más tierra", "Земля повна — купіть ще землі!"],
+  "🌱 Land full — Buy land": ["🌱 Tierra llena — Comprar tierra", "🌱 Земля повна — Купити землю"],
+  "Buy more land?": ["¿Comprar más tierra?", "Купити більше землі?"],
+  "🌱 Buy land": ["🌱 Comprar tierra", "🌱 Купити землю"],
+  "Capacity after": ["Capacidad después", "Місткість після"],
+  "Not enough coins yet — collect fruit or sell a tree first.":
+    ["Aún no hay monedas suficientes: recoge fruta o vende un árbol primero.",
+     "Поки недостатньо монет — зберіть плоди або продайте дерево."],
+  "🌱 Your land is full — buy more land to plant new trees!":
+    ["🌱 Tu tierra está llena: compra más tierra para plantar árboles nuevos.",
+     "🌱 Ваша земля повна — купіть більше землі, щоб садити нові дерева!"],
+  "Land price rises +25% with each land purchase. Or tap the 🔒 locked land on your farm.":
+    ["El precio de la tierra sube +25% con cada compra. O toca la tierra 🔒 en tu granja.",
+     "Ціна землі зростає на +25% з кожною покупкою. Або торкніться 🔒 землі на фермі."],
+  "SHOP": ["TIENDA", "КРАМНИЦЯ"],
+  "ROULETTE": ["RULETA", "РУЛЕТКА"],
+  "FRIENDS": ["AMIGOS", "ДРУЗІ"],
+  "SUPPORT": ["APOYO", "ПІДТРИМКА"],
+  "🎁 Give coins / trees / leaves / land": ["🎁 Dar monedas / árboles / hojas / tierra", "🎁 Дати монети / дерева / листя / землю"],
+  "Land plots 🌱": ["Parcelas 🌱", "Ділянки землі 🌱"],
+  "🌱 Land": ["🌱 Tierra", "🌱 Земля"],
+});
+I18N_PATTERNS.push(
+  ["^🌱 (\\d+) / (\\d+) plots used — land full! Buy more land to plant new trees\\.$",
+   "🌱 $1 / $2 parcelas usadas: ¡tierra llena! Compra más tierra para plantar árboles nuevos.",
+   "🌱 Використано $1 / $2 ділянок — земля повна! Купіть більше землі для нових дерев."],
+  ["^🌱 (\\d+) / (\\d+) plots used · (\\d+) free plots?$",
+   "🌱 $1 / $2 parcelas usadas · $3 libres",
+   "🌱 Використано $1 / $2 ділянок · вільних: $3"],
+  ["^\\+(\\d+) plots$", "+$1 parcelas", "+$1 ділянок"],
+  ["^New capacity: (\\d+) plots$", "Nueva capacidad: $1 parcelas", "Нова місткість: $1 ділянок"],
+  ["^Buy land · 🪙 ([\\d,]+)$", "Comprar tierra · 🪙 $1", "Купити землю · 🪙 $1"],
+  ["^Need 🪙 ([\\d,]+)$", "Necesitas 🪙 $1", "Потрібно 🪙 $1"],
+  ["^🌱 \\+(\\d+) plots$", "🌱 +$1 parcelas", "🌱 +$1 ділянок"],
+  ["^(\\d+) plots$", "$1 parcelas", "$1 ділянок"],
+  ["^🌱 Land expanded! \\+(\\d+) plots — you now have (\\d+) plots\\.$",
+   "🌱 ¡Tierra ampliada! +$1 parcelas: ahora tienes $2.",
+   "🌱 Землю розширено! +$1 ділянок — тепер у вас $2."],
+  ["^Not enough coins — that land costs 🪙 ([\\d,]+)\\.$",
+   "Monedas insuficientes: esa tierra cuesta 🪙 $1.",
+   "Недостатньо монет — ця земля коштує 🪙 $1."]
+);
+
 const I18N_LANGS = ['en', 'es', 'uk'];
 let currentLang = 'en';
 try {
@@ -2831,7 +2944,7 @@ function farmKindOf(st) {
 }
 // Pure layout: one grove per species on farm slots, visual trees capped
 // at 7 per grove (sign shows the real count). Testable without the DOM.
-function gardenLayout(groups, emptyCount = 6) {
+function gardenLayout(groups, emptyCount = 6, land = null) {
   const groves = [], items = [];
   (groups || []).forEach((g, gi) => {
     let slot = FARM_SLOTS[gi];
@@ -2863,20 +2976,35 @@ function gardenLayout(groups, emptyCount = 6) {
     });
     groves.push(grove);
   });
-  const empties = FARM_EMPTY_PLOTS.slice(0, emptyCount)
+  const freePlots = land ? land.free : emptyCount;
+  const empties = FARM_EMPTY_PLOTS.slice(0, Math.min(emptyCount, freePlots))
     .map(([x, y]) => ({ kind: 'empty', x, y }));
   const lastY = groves.length ? Math.max(...groves.map(g => g.y)) : 0;
-  const worldH = Math.max(FARM_BASE_H, lastY + 340);
+  // 🔒 Locked expansion land south of the groves: greyed fenced plots
+  // with a price sign — tap to buy more land.
+  const lockedY = Math.max(1180, lastY + 320);
+  const cheapest = land && land.expansions && land.expansions[0];
+  const lockedPlots = [360, 840, 1320].map(x => ({
+    kind: 'land', x, y: lockedY,
+    priceCoins: cheapest ? cheapest.priceCoins : 5000,
+    plots: cheapest ? cheapest.plots : 6,
+  }));
+  const worldH = Math.max(FARM_BASE_H, lockedY + 240);
   return {
-    items, groves, empties, worldH,
+    items, groves, empties, lockedPlots, worldH, land,
     market: { x: 840, y: 400 },
     buildings: [
-      { kind: 'farmhouse', x: 235, y: 410, hw: 112, top: 230 },
-      { kind: 'barn', x: 1330, y: 420, hw: 160, top: 230 },
-      { kind: 'roulette', x: 560, y: 350, hw: 86, top: 190 },
-      { kind: 'ranks', x: 1020, y: 330, hw: 72, top: 165 },
+      { kind: 'farmhouse', x: 205, y: 410, hw: 104, top: 235 },
+      { kind: 'mailbox', x: 375, y: 470, hw: 52, top: 120 },
+      { kind: 'shop', x: 520, y: 400, hw: 104, top: 220 },
+      { kind: 'roulette', x: 1085, y: 385, hw: 96, top: 215 },
+      { kind: 'ranks', x: 1245, y: 330, hw: 72, top: 165 },
+      { kind: 'barn', x: 1440, y: 420, hw: 150, top: 235 },
+      { kind: 'support', x: 130, y: 800, hw: 76, top: 210 },
     ],
-    bounds: { minX: 0, maxX: FARM_W, minY: 120, maxY: worldH },
+    // Camera may roam past the farm core — terrain fills everywhere,
+    // so there is never a cut-off edge.
+    bounds: { minX: -700, maxX: FARM_W + 700, minY: -260, maxY: worldH + 500 },
   };
 }
 // Pure hit-test in world coords: ripe bubble / signpost first, then the
@@ -2906,6 +3034,10 @@ function gardenHitTest(layout, wx, wy) {
   for (const e of layout.empties) {
     if (Math.hypot(wx - e.x, (wy - e.y) * 1.9) < 68)
       return { kind: 'empty', item: e };
+  }
+  for (const e of layout.lockedPlots || []) {
+    if (Math.abs(wx - e.x) < 190 && wy > e.y - 130 && wy < e.y + 80)
+      return { kind: 'land', item: e };
   }
   return null;
 }
@@ -2981,6 +3113,7 @@ const garden = {
   pointers: new Map(), raf: 0, lastTs: 0, particles: [], floaters: [],
   farmLeaves: [], leafTimer: 0, farm: farmInitAnimals(),
   selected: null, fitted: false, pinchDist: 0, pinchMid: null,
+  badges: { market: 0, friends: 0 },
   downAt: 0, downPos: null, moved: 0, collecting: false,
 };
 // Canvas helpers used by the ported farm drawing code (gctx/gview are
@@ -3010,8 +3143,14 @@ function farmVisible(x, y, pad = 180) {
     y > garden.cam.y - hh && y < garden.cam.y + hh;
 }
 const gardenCanvas = () => $('garden-canvas');
+function isPortraitPlay() {
+  // 📱 Landscape play: portrait phones get the rotate overlay (login
+  // stays usable — overlay only shows in play-mode via CSS).
+  return window.innerHeight > window.innerWidth && window.innerWidth <= 900 &&
+    !!(state && state.me);
+}
 function gardenVisible() {
-  return orchardView === 'garden' && !document.hidden &&
+  return orchardView === 'garden' && !document.hidden && !isPortraitPlay() &&
     !!(state && state.me) && !$('garden-wrap').classList.contains('hidden');
 }
 function gardenResize() {
@@ -3070,10 +3209,10 @@ function syncGardenView(me) {
   if (!me) { gardenStop(); return; }
   const sig = me.trees.map(t =>
     [t.id, t.species, t.ripeCoins, t.expired ? 1 : 0, t.locked ? 1 : 0, t.frozen ? 1 : 0].join(':')
-  ).join('|');
+  ).join('|') + '#land' + (me.land ? me.land.capacity + '/' + me.land.used : '');
   if (sig !== garden.sig) {
     garden.sig = sig;
-    garden.layout = gardenLayout(groupOrchardTrees(me.trees));
+    garden.layout = gardenLayout(groupOrchardTrees(me.trees), 6, me.land || null);
     if (garden.selected) {
       const g = garden.layout.groves.find(x => x.species === garden.selected);
       if (g) openGardenSheet(g); else closeGardenSheet();
@@ -3146,38 +3285,42 @@ function farmDrawSky(t, phase){
     gctx.restore(); gctx.fillStyle=phase==="night"?"rgba(148,163,184,.22)":"rgba(255,255,255,.92)";
   });
 }
+function farmVisibleRect(pad){
+  var hw=gview.w/2/garden.cam.zoom+(pad||0), hh=gview.h/2/garden.cam.zoom+(pad||0);
+  return {x0:garden.cam.x-hw, x1:garden.cam.x+hw, y0:garden.cam.y-hh, y1:garden.cam.y+hh};
+}
 function farmDrawGround(t){
-  /* hills */
-  gctx.fillStyle="#8fd07a"; farmEllipse(220,255,520,135); gctx.fill();
-  farmEllipse(1460,245,540,145); gctx.fill();
-  gctx.fillStyle="#79c465"; farmEllipse(840,285,760,140); gctx.fill();
-  /* distant pine silhouettes */
-  for(var i=0;i<22;i++){
-    var px=40+i*76+((i*53)%30), py=238+((i*37)%36), ph=52+((i*29)%34);
+  /* 🌱 Seamless land: grass fills the ENTIRE visible world in every
+     direction — no rounded farm island, no cut-off edges, ever. */
+  var vr=farmVisibleRect(80);
+  var g=gctx.createLinearGradient(0,vr.y0,0,vr.y1);
+  g.addColorStop(0,"#74c256"); g.addColorStop(.5,"#5cab47"); g.addColorStop(1,"#4a963c");
+  gctx.fillStyle=g; gctx.fillRect(vr.x0,vr.y0,vr.x1-vr.x0,vr.y1-vr.y0);
+  /* isometric checker tiles across the whole visible land */
+  var tw=118, rowH=tw/2;
+  var r0=Math.floor((vr.y0-252)/rowH)-1, r1=Math.ceil((vr.y1-252)/rowH)+1;
+  var c0=Math.floor((vr.x0-40)/tw)-1, c1=Math.ceil((vr.x1-40)/tw)+1;
+  for(var row=r0;row<=r1;row++) for(var col=c0;col<=c1;col++){
+    var tx=col*tw+(row%2?tw/2:0)+40, ty=252+row*rowH;
+    farmIsoTile(tx,ty,tw,((row+col)%2+2)%2?"rgba(255,255,255,.055)":"rgba(0,60,0,.045)");
+  }
+  /* distant hills + pine silhouettes along the north horizon, repeated
+     sideways so panning never runs out of scenery */
+  gctx.fillStyle="#8fd07a";
+  for(var hx=-1;hx<3;hx++){ farmEllipse(220+hx*1680,255,520,135); gctx.fill();
+    farmEllipse(1460+hx*1680,245,540,145); gctx.fill(); }
+  gctx.fillStyle="#79c465";
+  for(var hx2=-1;hx2<3;hx2++){ farmEllipse(840+hx2*1680,285,760,140); gctx.fill(); }
+  for(var i=-24;i<46;i++){
+    var px=40+i*76+((Math.abs(i)*53)%30), py=238+((Math.abs(i)*37)%36), ph=52+((Math.abs(i)*29)%34);
     if(!farmVisible(px,py,120)) continue;
     gctx.fillStyle=i%2?"#3e8a4e":"#357a43";
     farmPoly([[px-20,py],[px+20,py],[px,py-ph]]);
     gctx.fillStyle="#6b4423"; gctx.fillRect(px-3,py-2,6,10);
   }
-  /* lawn base */
-  var g=gctx.createLinearGradient(0,220,0,garden.layout.worldH);
-  g.addColorStop(0,"#6fbf52"); g.addColorStop(1,"#4a963c");
-  gctx.fillStyle=g;
-  gctx.beginPath(); gctx.roundRect(16,226,1680-32,garden.layout.worldH-238,48); gctx.fill();
-  /* isometric checker tiles */
-  gctx.save();
-  gctx.beginPath(); gctx.roundRect(16,226,1680-32,garden.layout.worldH-238,48); gctx.clip();
-  var tw=118;
-  for(var row=0;row<18;row++) for(var col=-1;col<16;col++){
-    var tx=col*tw+(row%2?tw/2:0)+40, ty=252+row*tw/2;
-    if(!farmVisible(tx,ty,140)) continue;
-    farmIsoTile(tx,ty,tw,(row+col)%2?"rgba(255,255,255,.055)":"rgba(0,60,0,.045)");
-  }
-  /* pasture tint (right-top) + crop soil (left-bottom) */
+  /* pasture tint (right-top) */
   gctx.fillStyle="rgba(255,240,170,.16)";
-  gctx.beginPath(); gctx.roundRect(1240,300,390,330,36); gctx.fill();
-  gctx.restore();
-
+  gctx.beginPath(); gctx.roundRect(1240,300,470,330,36); gctx.fill();
   farmDrawRiver(t);
   farmDrawRoad();
   farmDrawCropField(t);
@@ -3217,19 +3360,19 @@ function farmDrawRiver(t){
 function farmDrawRoad(){
   gctx.lineCap="round";
   gctx.strokeStyle="#c9a86a"; gctx.lineWidth=64;
-  gctx.beginPath(); gctx.moveTo(840,garden.layout.worldH+16);
+  gctx.beginPath(); gctx.moveTo(840,garden.layout.worldH+900);
   gctx.bezierCurveTo(770,980,920,860,840,700);
-  gctx.bezierCurveTo(760,540,920,430,840,240); gctx.stroke();
+  gctx.bezierCurveTo(760,540,920,430,840,-500); gctx.stroke();
   gctx.strokeStyle="#dcbf87"; gctx.lineWidth=52;
-  gctx.beginPath(); gctx.moveTo(840,garden.layout.worldH+16);
+  gctx.beginPath(); gctx.moveTo(840,garden.layout.worldH+900);
   gctx.bezierCurveTo(770,980,920,860,840,700);
-  gctx.bezierCurveTo(760,540,920,430,840,240); gctx.stroke();
+  gctx.bezierCurveTo(760,540,920,430,840,-500); gctx.stroke();
   /* wheel ruts + stones */
   gctx.strokeStyle="rgba(150,115,65,.4)"; gctx.lineWidth=4; gctx.setLineDash([3,30]);
   [-15,15].forEach(function(off){
-    gctx.beginPath(); gctx.moveTo(840+off,garden.layout.worldH+16);
+    gctx.beginPath(); gctx.moveTo(840+off,garden.layout.worldH+900);
     gctx.bezierCurveTo(770+off,980,920+off,860,840+off,700);
-    gctx.bezierCurveTo(760+off,540,920+off,430,840+off,240); gctx.stroke();
+    gctx.bezierCurveTo(760+off,540,920+off,430,840+off,-500); gctx.stroke();
   });
   gctx.setLineDash([]);
   /* branch paths to groves */
@@ -3375,6 +3518,106 @@ function farmDrawRanksSign(x,y){
   gctx.font='900 27px system-ui'; gctx.textAlign='center'; gctx.fillStyle='#fff3cf';
   gctx.fillText('🏆 RANKS',x,y-110);
 }
+
+function farmDrawBuildingSign(x,y,label,emoji){
+  gctx.font="800 19px -apple-system,Segoe UI,Roboto,sans-serif";
+  var text=emoji+" "+translateText(label), w=gctx.measureText(text).width+26;
+  gctx.fillStyle="#7c5227"; gctx.beginPath(); gctx.roundRect(x-w/2,y,w,34,9); gctx.fill();
+  gctx.strokeStyle="#f2c94c"; gctx.lineWidth=2.5; gctx.stroke();
+  gctx.fillStyle="#fff8ea"; gctx.textAlign="center"; gctx.textBaseline="middle";
+  gctx.fillText(text,x,y+17); gctx.textBaseline="alphabetic";
+}
+function farmDrawBadge(x,y,n){
+  if(!n) return;
+  gctx.fillStyle="#e63946"; farmCircle(x,y,19); gctx.fill();
+  gctx.strokeStyle="#fff"; gctx.lineWidth=3; farmCircle(x,y,19); gctx.stroke();
+  gctx.fillStyle="#fff"; gctx.font="900 19px system-ui"; gctx.textAlign="center";
+  gctx.textBaseline="middle"; gctx.fillText(String(Math.min(99,n)),x,y+1);
+  gctx.textBaseline="alphabetic";
+}
+function farmDrawShopBuilding(x,y,t){
+  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+16,140,36); gctx.fill();
+  farmIsoBox(x,y,96,48,96,"#ffe9c4","#f7d9a0");
+  /* big shop window + door */
+  farmPoly([[x-78,y-34],[x-18,y-64],[x-18,y-104],[x-78,y-74]],"#bfe8ff","#8a5a2e",3);
+  gctx.fillStyle="#7ed957"; farmCircle(x-58,y-62,9); gctx.fill();
+  gctx.fillStyle="#e63946"; farmCircle(x-38,y-72,9); gctx.fill();
+  farmPoly([[x+22,y-10],[x+62,y-30],[x+62,y-84],[x+22,y-64]],"#2f7d4f");
+  farmCircle(x+54,y-48,3.4); gctx.fillStyle="#ffd94d"; gctx.fill();
+  farmIsoRoof(x,y,96,48,96,54,"#2a9d8f");
+  /* striped awning over window */
+  for(var i=0;i<5;i++){ var ax=x-88+i*24;
+    farmPoly([[ax,y-70],[ax+24,y-70],[ax+12,y-98],[ax-12,y-98]],i%2?"#ffffff":"#2a9d8f"); }
+  farmDrawBuildingSign(x,y-196,"SHOP","🛒");
+}
+function farmDrawRoulettePavilion(x,y,t){
+  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+18,128,34); gctx.fill();
+  /* pavilion posts + canopy */
+  gctx.strokeStyle="#7a4a26"; gctx.lineWidth=9; gctx.lineCap="round";
+  [[-92,6],[92,6],[-92,-40],[92,-40]].forEach(function(p){
+    gctx.beginPath(); gctx.moveTo(x+p[0],y+p[1]); gctx.lineTo(x+p[0],y+p[1]-128); gctx.stroke(); });
+  for(var i=0;i<8;i++){ var ax=x-112+i*28;
+    farmPoly([[ax,y-128],[ax+28,y-128],[ax+14,y-178],[ax-14,y-178]],i%2?"#ffffff":"#9b5de5"); }
+  gctx.fillStyle="#7b2cbf";
+  for(var s2=0;s2<8;s2++){ farmEllipse(x-98+s2*28,y-126,14,7); gctx.fill(); }
+  farmDrawRouletteWheel(x,y-6,t);
+  farmDrawBuildingSign(x,y-226,"ROULETTE","🎡");
+}
+function farmDrawMailbox(x,y,t){
+  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+12,54,16); gctx.fill();
+  gctx.fillStyle="#6b4423"; gctx.fillRect(x-6,y-58,12,62);
+  farmIsoBox(x,y-52,44,22,44,"#3a86ff","#2f6fd6");
+  gctx.fillStyle="#fff"; gctx.font="900 30px system-ui"; gctx.textAlign="center";
+  gctx.fillText("✉️",x,y-66);
+  /* red flag up when friends badge */
+  gctx.strokeStyle="#8a5a2e"; gctx.lineWidth=5;
+  gctx.beginPath(); gctx.moveTo(x+40,y-78); gctx.lineTo(x+40,y-118); gctx.stroke();
+  gctx.fillStyle=garden.badges.friends?"#e63946":"#94a3b8";
+  farmPoly([[x+40,y-118],[x+72,y-110],[x+40,y-100]],gctx.fillStyle);
+  farmDrawBuildingSign(x,y-160,"FRIENDS","👥");
+  farmDrawBadge(x+52,y-128,garden.badges.friends);
+}
+function farmDrawGoldenTree(x,y,t){
+  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+14,86,24); gctx.fill();
+  var glow=gctx.createRadialGradient(x,y-110,10,x,y-110,120);
+  glow.addColorStop(0,"rgba(255,217,77,.55)"); glow.addColorStop(1,"rgba(255,217,77,0)");
+  gctx.fillStyle=glow; farmCircle(x,y-110,120); gctx.fill();
+  gctx.strokeStyle="#7a4a26"; gctx.lineWidth=17; gctx.lineCap="round";
+  gctx.beginPath(); gctx.moveTo(x,y); gctx.quadraticCurveTo(x+6,y-58,x,y-96); gctx.stroke();
+  [["#d9a514",0,-128,58],["#f2c94c",-44,-104,42],["#ffe66d",44,-104,42],
+   ["#ffd94d",0,-168,44]].forEach(function(c){
+    gctx.fillStyle=c[0]; farmCircle(x+c[1],y+c[2],c[3]); gctx.fill(); });
+  gctx.font="26px system-ui"; gctx.textAlign="center";
+  for(var i=0;i<5;i++){ var a=t*.001+i*1.26;
+    gctx.fillText("💎",x+Math.cos(a)*66,y-122+Math.sin(a)*34); }
+  farmDrawBuildingSign(x,y+16,"SUPPORT","❤️");
+}
+function farmDrawLockedPlot(p2,t){
+  var x=p2.x,y=p2.y;
+  gctx.save();
+  gctx.fillStyle="rgba(70,80,60,.55)"; farmEllipse(x,y,178,72); gctx.fill();
+  gctx.strokeStyle="rgba(255,255,255,.75)"; gctx.lineWidth=3.5; gctx.setLineDash([12,9]);
+  farmEllipse(x,y,182,75); gctx.stroke(); gctx.setLineDash([]);
+  /* grey sprouts */
+  gctx.strokeStyle="rgba(160,170,150,.9)"; gctx.lineWidth=4; gctx.lineCap="round";
+  [-90,-30,34,96].forEach(function(off){
+    gctx.beginPath(); gctx.moveTo(x+off,y+18);
+    gctx.quadraticCurveTo(x+off-8,y-8,x+off-16,y-16); gctx.stroke();
+    gctx.beginPath(); gctx.moveTo(x+off,y+18);
+    gctx.quadraticCurveTo(x+off+8,y-8,x+off+16,y-16); gctx.stroke(); });
+  farmFenceRun(x-182,y+34,x-60,y+62); farmFenceRun(x+60,y+62,x+182,y+34);
+  /* price sign */
+  gctx.fillStyle="#6e4522"; gctx.fillRect(x-6,y-66,12,66);
+  var label="🔒 +"+p2.plots+" · 🪙 "+p2.priceCoins.toLocaleString();
+  gctx.font="800 20px -apple-system,Segoe UI,Roboto,sans-serif";
+  var w=gctx.measureText(label).width+30;
+  gctx.fillStyle="#475569"; gctx.beginPath(); gctx.roundRect(x-w/2,y-112,w,42,11); gctx.fill();
+  gctx.strokeStyle="#f2c94c"; gctx.lineWidth=2.5; gctx.stroke();
+  gctx.fillStyle="#fff8ea"; gctx.textAlign="center"; gctx.textBaseline="middle";
+  gctx.fillText(label,x,y-90); gctx.textBaseline="alphabetic";
+  gctx.restore();
+}
+
 function farmDrawHayBale(x,y,s){
   gctx.save(); gctx.translate(x,y); gctx.scale(s,s);
   gctx.fillStyle="rgba(0,0,0,.18)"; farmEllipse(4,10,42,13); gctx.fill();
@@ -3423,6 +3666,21 @@ function farmFenceRun(x1,y1,x2,y2){
   }
 }
 function farmDrawDecor(){
+  /* deterministic tufts/flowers over ALL visible land (seamless) */
+  var vr=farmVisibleRect(40), cell=150;
+  for(var gy=Math.floor(vr.y0/cell);gy<=Math.floor(vr.y1/cell);gy++)
+  for(var gx=Math.floor(vr.x0/cell);gx<=Math.floor(vr.x1/cell);gx++){
+    var r1=gardenRand(gx*131+gy*17), r2=gardenRand(gx*57+gy*101);
+    var dx=gx*cell+r1*cell, dy=gy*cell+r2*cell;
+    if(dy<250) continue;
+    gctx.strokeStyle="rgba(34,110,40,.5)"; gctx.lineWidth=2; gctx.lineCap="round";
+    gctx.beginPath(); gctx.moveTo(dx,dy); gctx.lineTo(dx-4,dy-9);
+    gctx.moveTo(dx,dy); gctx.lineTo(dx,dy-12);
+    gctx.moveTo(dx,dy); gctx.lineTo(dx+4,dy-9); gctx.stroke();
+    if(r1>.62){ gctx.fillStyle=["#ffffff","#ffd166","#ff8fab","#c77dff"][Math.abs(gx+gy)%4];
+      farmCircle(dx+18,dy-4,3.4); gctx.fill();
+      gctx.fillStyle="#ffcf3f"; farmCircle(dx+18,dy-4,1.6); gctx.fill(); }
+  }
   gctx.strokeStyle="rgba(34,110,40,.5)"; gctx.lineWidth=2; gctx.lineCap="round";
   FARM_DECOR.tufts.forEach(function(t){
     if(!farmVisible(t.x,t.y,60)) return;
@@ -3887,14 +4145,24 @@ function gardenDraw(t, dt) {
   farmFenceRun(120, 540, 120, 380);
   for (const e of layout.empties)
     if (farmVisible(e.x, e.y)) farmDrawEmptyPlot(e, t);
+  for (const e of layout.lockedPlots || [])
+    if (farmVisible(e.x, e.y, 320)) farmDrawLockedPlot(e, t);
   // depth-sorted drawables: buildings, groves, props, animals
   const f = garden.farm;
   const items = [
-    { y: 430, fn: () => farmDrawFarmhouse(235, 410, t) },
-    { y: 420, fn: () => farmDrawBarn(1330, 420) },
-    { y: 400, fn: () => farmDrawMarketStall(840, 400, t) },
-    { y: 350, fn: () => farmDrawRouletteWheel(560, 350, t) },
-    { y: 350, fn: () => farmDrawRanksSign(1020, 330) },
+    { y: 430, fn: () => farmDrawFarmhouse(205, 410, t) },
+    { y: 480, fn: () => farmDrawMailbox(375, 470, t) },
+    { y: 415, fn: () => farmDrawShopBuilding(520, 400, t) },
+    { y: 420, fn: () => farmDrawBarn(1440, 420) },
+    { y: 400, fn: () => { farmDrawMarketStall(840, 400, t);
+        farmDrawBadge(952, 232, garden.badges.market); } },
+    { y: 398, fn: () => { gctx.save(); gctx.translate(668, 416); gctx.scale(.62,.62);
+        gctx.translate(-668,-416); farmDrawMarketStall(668, 416, t); gctx.restore(); } },
+    { y: 398, fn: () => { gctx.save(); gctx.translate(1012, 416); gctx.scale(.62,.62);
+        gctx.translate(-1012,-416); farmDrawMarketStall(1012, 416, t); gctx.restore(); } },
+    { y: 400, fn: () => farmDrawRoulettePavilion(1085, 385, t) },
+    { y: 350, fn: () => farmDrawRanksSign(1245, 330) },
+    { y: 815, fn: () => farmDrawGoldenTree(130, 800, t) },
     { y: 520, fn: () => farmDrawHayBale(1120, 520, 1) },
     { y: 560, fn: () => farmDrawHayBale(1196, 562, 0.82) },
     { y: 470, fn: () => farmDrawCrate(640, 470, 1, '#e63946') },
@@ -4022,9 +4290,13 @@ function gardenTap(sx, sy) {
   }
   if (hit.kind === 'farmhouse') { closeGardenSheet(); openMenu('settings'); return; }
   if (hit.kind === 'barn') { closeGardenSheet(); setOrchardView('list'); return; }
+  if (hit.kind === 'shop') { closeGardenSheet(); showTab('shop'); return; }
+  if (hit.kind === 'mailbox') { closeGardenSheet(); openMenu('friends'); return; }
+  if (hit.kind === 'support') { closeGardenSheet(); openMenu('support'); return; }
   if (hit.kind === 'roulette') { closeGardenSheet(); showTab('roulettes'); return; }
   if (hit.kind === 'ranks') { closeGardenSheet(); showTab('leaderboard'); return; }
   if (hit.kind === 'empty') { closeGardenSheet(); showTab('shop'); return; }
+  if (hit.kind === 'land') { closeGardenSheet(); buyLand(hit.item.plots); return; }
   openGardenSheet(hit.grove);
 }
 function initGarden() {
@@ -4149,12 +4421,86 @@ function initGarden() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) gardenStop(); else gardenStart();
   });
+  window.addEventListener('resize', () => {
+    gardenResize();
+    if (isPortraitPlay()) gardenStop(); else gardenStart();
+  });
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => { gardenResize(); gardenFit(); gardenStart(); }, 250);
+  });
   if (window.ResizeObserver) {
     new ResizeObserver(() => { gardenResize(); }).observe($('garden-wrap'));
   }
   setOrchardView(orchardView);
 }
 initGarden();
+
+
+// ---------- 🌱 Land ----------
+function landOf(me) {
+  return (me && me.land) || { capacity: 12, used: me ? me.trees.length : 0,
+    free: 12, full: false, purchases: 0, expansions: [] };
+}
+function renderLand(me) {
+  const land = landOf(me);
+  const hud = $('hud-land');
+  if (hud) {
+    hud.textContent = `🌱 ${land.used}/${land.capacity}`;
+    hud.classList.toggle('full', !!land.full);
+    hud.title = land.full ? 'Land full — buy more land!' : 'Land plots used / total';
+  }
+  const lc = $('land-count');
+  if (lc) lc.textContent = `🌱 ${land.used}/${land.capacity}`;
+  setHtml('land-shop', `
+    <p class="muted">🌱 <b>${land.used} / ${land.capacity} plots</b> used${land.full
+      ? ' — <b>land full!</b> Buy more land to plant new trees.'
+      : ` · ${land.free} free plot${land.free === 1 ? '' : 's'}`}</p>
+    <div class="land-grid">${(land.expansions || []).map(e => `
+      <div class="land-item">
+        <div class="emoji">🌱</div>
+        <div class="name">+${e.plots} plots</div>
+        <div class="desc">New capacity: ${land.capacity + e.plots} plots</div>
+        <button type="button" data-land-buy="${e.plots}" ${e.affordable ? '' : 'disabled'}>${e.affordable
+          ? 'Buy land · 🪙 ' + e.priceCoins.toLocaleString()
+          : 'Need 🪙 ' + e.priceCoins.toLocaleString()}</button>
+      </div>`).join('')}</div>
+    <p class="muted" style="margin-top:8px">Land price rises +25% with each land purchase. Or tap the 🔒 locked land on your farm.</p>`);
+}
+async function buyLand(plots) {
+  const me = state && state.me;
+  if (!me) return;
+  const land = landOf(me);
+  const exp = (land.expansions || []).find(e => e.plots === plots) || land.expansions[0];
+  if (!exp) { showTab('shop'); return; }
+  await confirmAndRun({
+    title: 'Buy more land?',
+    rows: [
+      ['Land', `🌱 +${exp.plots} plots`],
+      ['Capacity after', `${land.capacity + exp.plots} plots`],
+      ['Price', '🪙 ' + exp.priceCoins.toLocaleString() + ' coins'],
+      ['Balance after', money(me.balanceCents - exp.priceCents)],
+    ],
+    note: exp.affordable ? '' : 'Not enough coins yet — collect fruit or sell a tree first.',
+    confirmText: '🌱 Buy land',
+    run: async () => {
+      const st = await api('/api/land/buy', { plots: exp.plots });
+      applyState(st, st.landMessage || '🌱 Land expanded!');
+      showTab('farm');
+    },
+  });
+}
+document.addEventListener('click', e => {
+  const landBtn = e.target.closest('[data-land-buy]');
+  if (landBtn) { buyLand(Number(landBtn.dataset.landBuy)); return; }
+  const prompt = e.target.closest('[data-land-prompt]');
+  if (prompt) {
+    showTab('shop');
+    const card = $('land-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const gm = $('game-msg');
+    if (gm) gm.textContent = '🌱 Your land is full — buy more land to plant new trees!';
+  }
+});
 
 function renderSupport(me) {
   const shop = me && me.supportShop;
@@ -4334,6 +4680,7 @@ function render() {
   $('hello').innerHTML = '👋 ' + esc(me.username) + supporterBadgeHtml(me.supporter) + (me.isOwner ? ' <span class="badge">OWNER</span>' : '');
   updateOwnerModeBar(me);
   renderRetention(me);
+  renderLand(me);
   renderMarketHours();
   // ⚡ Lazy render: heavy hidden-tab lists only render when visible.
   if (['trades','orchard','shop','farm'].includes(activeTab)) renderMarket();
@@ -4471,7 +4818,9 @@ function render() {
       <div class="emoji">${item.emoji}</div>
       <div class="name">${esc(item.name)}${item.ownedCount ? ' · ×' + item.ownedCount : ''}</div>
       <div class="meta"><span class="premium-payout">🔥 Insane payout: ${item.coinsPerHour.toLocaleString()} coins/hr · ⏳ ${item.lifespanDays} days</span><br>Bound to your orchard — can't be traded or sold.</div>
-      <button type="button" data-premium-buy="${item.id}" ${item.affordable ? '' : 'disabled'}>${item.affordable ? 'Buy · 💎 ' + item.priceLeaves.toLocaleString() : 'Not enough Golden Leaves'}</button>
+      ${landOf(me).full
+        ? '<button type="button" data-land-prompt="1">🌱 Land full — Buy land</button>'
+        : `<button type="button" data-premium-buy="${item.id}" ${item.affordable ? '' : 'disabled'}>${item.affordable ? 'Buy · 💎 ' + item.priceLeaves.toLocaleString() : 'Not enough Golden Leaves'}</button>`}
     </div>`).join(''));
 
   setHtml('shop', state.catalog.map(s => `
@@ -4479,7 +4828,9 @@ function render() {
       <div class="emoji">${s.emoji}</div>
       <div class="name">${esc(s.name)}${s.seasonal ? ' <span class="badge">🎄 Seasonal</span>' : ''}</div>
       <div class="meta">${yieldText(s)} · ⏳ ${state.treeLifespanDays} days<br><span class="sub-num">📈 ${chgHtml(s.change24hPct)} 24h · base ${money(s.basePriceCents ?? s.priceCents)}</span></div>
-      <button data-buy="${s.id}" ${me.balanceCents < s.priceCents || !marketStatus().open ? 'disabled' : ''}>${marketStatus().open ? 'Buy · ' + money(s.priceCents) : '🌙 Market closed'}</button>
+      ${landOf(me).full
+        ? '<button type="button" data-land-prompt="1">🌱 Land full — Buy land</button>'
+        : `<button data-buy="${s.id}" ${me.balanceCents < s.priceCents || !marketStatus().open ? 'disabled' : ''}>${marketStatus().open ? 'Buy · ' + money(s.priceCents) : '🌙 Market closed'}</button>`}
     </div>`).join(''));
 
   const owner = state.owner;
@@ -4524,9 +4875,9 @@ function render() {
     setHtml('players', owner.players.map(p => `<tr>
       <td>${avatarHtml(me, p.avatar, true, p.supporter)} ${esc(p.username)}${supporterBadgeHtml(p.supporter)}${p.isOwner ? ' <span class="badge">OWNER</span>' : ''}</td>
       <td>${money(p.balanceCents)} · 💎 ${Number(p.goldenLeaves || 0).toLocaleString()}</td>
-      <td>${p.treeCount}</td><td>${new Date(p.joinedAt).toLocaleDateString()}</td></tr>`).join(''));
+      <td>${p.treeCount} · 🌱 ${p.landCapacity ?? '—'}</td><td>${new Date(p.joinedAt).toLocaleDateString()}</td></tr>`).join(''));
     $('ledger-empty').classList.toggle('hidden', owner.ledger.length > 0);
-    const typeLabel = { purchase: '🌳 Tree purchase', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Payout fund', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', 'cs2-paid-roulette': '🔫 CS2 Knife & Agents', grant: '🎁 Owner grant', trade: '🤝 Trade', 'trade-fee': '🤝 Trade fee', 'limit-order': '📋 Limit order', 'thank-you-roulette': '🎁 Statkevych Special' };
+    const typeLabel = { purchase: '🌳 Tree purchase', sellback: '↩️ Sell-back', roulette: '🎡 Roulette', payout: '💸 Payout', 'vault-move': '🏦 Vault move', 'az-roulette': '🔧 AZ Roulette', 'pool-funding': '🏦 Payout fund', 'seed-funding': '🌱 Seed funding', 'golden-roulette': '👑 Golden Roulette', 'cs2-roulette': '🔫 CS2 Roulette', 'cs2-paid-roulette': '🔫 CS2 Knife & Agents', grant: '🎁 Owner grant', land: '🌱 Land', trade: '🤝 Trade', 'trade-fee': '🤝 Trade fee', 'limit-order': '📋 Limit order', 'thank-you-roulette': '🎁 Statkevych Special' };
     setHtml('ledger', owner.ledger.map(e => `<tr>
       <td>${new Date(e.at).toLocaleString()}</td><td>${esc(e.username)}</td>
       <td>${typeLabel[e.type] || typeLabel.purchase}</td>
@@ -5790,20 +6141,20 @@ function updateTradeFeeEstimate() {
 }
 function updateTradeBadges(me) {
   const tr = me && me.trades;
-  const badge = $('trades-badge'), subBadge = $('trades-incoming-badge');
+  const subBadge = $('trades-incoming-badge');
   const n = tr ? tr.incomingCount : 0;
-  badge.classList.toggle('hidden', !n); badge.textContent = n ? String(n) : '';
-  subBadge.classList.toggle('hidden', !n); subBadge.textContent = n ? String(n) : '';
+  garden.badges.market = n; // badge drawn on the market stalls
+  if (subBadge) { subBadge.classList.toggle('hidden', !n); subBadge.textContent = n ? String(n) : ''; }
 }
 function renderTrades(me) {
   const tr = me.trades;
-  const badge = $('trades-badge');
   const subBadge = $('trades-incoming-badge');
-  if (!tr) { badge.classList.add('hidden'); subBadge.classList.add('hidden'); return; }
-  badge.classList.toggle('hidden', !tr.incomingCount);
-  badge.textContent = tr.incomingCount ? String(tr.incomingCount) : '';
-  subBadge.classList.toggle('hidden', !tr.incomingCount);
-  subBadge.textContent = tr.incomingCount ? String(tr.incomingCount) : '';
+  if (!tr) { garden.badges.market = 0; if (subBadge) subBadge.classList.add('hidden'); return; }
+  garden.badges.market = tr.incomingCount || 0;
+  if (subBadge) {
+    subBadge.classList.toggle('hidden', !tr.incomingCount);
+    subBadge.textContent = tr.incomingCount ? String(tr.incomingCount) : '';
+  }
   $('trade-create-card').classList.remove('hidden'); // form always visible: trades work right after joining, 24/7
   const cta = $('trades-offers-cta');
   if (cta) cta.textContent = tr.incomingCount
@@ -6116,17 +6467,10 @@ function showTab(name) {
   }
   if (name === 'trades' && state && state.me && state.me.trades && state.me.trades.incomingCount > 0)
     showTradesTab('trade'); // waiting offers first — never buried behind Market
-  document.querySelectorAll('#game-tabs [data-tab]').forEach(b => {
-    const on = b.dataset.tab === name;
-    b.classList.toggle('active', on);
-  });
   if (state && state.me) render(); // lazy sections render on first view
   if (name === 'farm' && state && state.me) { gardenResize(); gardenStart(); }
 }
-document.querySelectorAll('#game-tabs [data-tab]').forEach(b =>
-  b.addEventListener('click', () =>
-    showTab(activeTab === b.dataset.tab ? 'farm' : b.dataset.tab)));
-document.querySelector('[data-dock="friends"]').addEventListener('click', () => openMenu('friends'));
+// 🏪 No bottom dock: buildings on the farm are the navigation.
 // sheet close buttons + move garden into farm stage
 for (const t of SHELL_TABS) {
   const btn = document.createElement('button');
@@ -6316,7 +6660,8 @@ function lastSeenText(p) {
 function updateFriendBadges(me) {
   const f = me && me.friends;
   const n = f ? (f.pendingCount || 0) + (f.unreadTotal || 0) : 0;
-  for (const id of ['menu-badge', 'friends-badge', 'dock-friends-badge']) {
+  garden.badges.friends = n; // badge drawn on the mailbox
+  for (const id of ['menu-badge', 'friends-badge']) {
     const el = $(id);
     if (!el) continue;
     el.classList.toggle('hidden', !n);
@@ -6567,8 +6912,17 @@ let refreshingApp = false;
 // update screen with these highlights (version marked seen at once, so
 // it never repeats); normal returns keep the quick welcome loading.
 // Reopen the full notes anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.21-7';
+const APP_VERSION = '2026.12.21-8';
 const CHANGELOG = [
+  {
+    version: '2026.12.21-8',
+    title: 'Land & landscape update',
+    items: [
+      '🌱 <b>Buy more land</b> — your farm has plots now (new players start with 12). Tap the 🔒 locked land or open the Shop building to expand: +6, +12 or +24 plots. Existing players got land for all their trees automatically.',
+      '📱 <b>Turn your phone sideways</b> — the farm now plays in landscape, just like a real farm game. Land fills the whole map with no cut-off edges.',
+      '🏪 <b>Buildings, not buttons</b> — the bottom dock is gone. Tap the Shop building, Market stalls, Roulette pavilion, Ranks signpost or mailbox for Friends.',
+    ],
+  },
   {
     version: '2026.12.21-7',
     title: 'Game world update',
@@ -7119,12 +7473,14 @@ $('give-send').onclick = async () => {
       username: $('give-player').value || undefined,
       coins: Number($('give-coins').value) || 0,
       leaves: Number($('give-leaves').value) || 0,
+      landPlots: Number($('give-land').value) || 0,
       species: $('give-species').value || undefined,
     });
     applyState(s);
     $('give-msg').textContent = s.ownerGrantMessage || '✅ Done!';
     $('give-coins').value = '';
     $('give-leaves').value = '';
+    $('give-land').value = '';
   } catch (err) { $('give-msg').textContent = err.message; }
 };
 $('vault-lifespan-save').onclick = async () => {

@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.21-7';
+const APP_VERSION = '2026.12.21-8';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -225,6 +225,61 @@ function supporterOf(user) {
   ensureCosmetics(user);
   return { badge: !!user.cosmetics.equipped.badge, frame: user.cosmetics.equipped.frame };
 }
+
+// ---------- 🌱 Land: plot capacity + expansions ----------
+// New players start with 12 plots. Expansions are repeatable and the
+// price scales +25% per land purchase (any size). Existing players are
+// grandfathered on first read: capacity covers every tree they already
+// own, rounded up to the next 6 — nobody ever loses a tree to land.
+const LAND_START_PLOTS = 12;
+const LAND_EXPANSIONS = [
+  { plots: 6, baseCoins: 5000 },
+  { plots: 12, baseCoins: 12000 },
+  { plots: 24, baseCoins: 30000 },
+];
+function landGrandfatherCapacity(treeCount) {
+  return Math.max(LAND_START_PLOTS, Math.ceil((treeCount || 0) / 6) * 6);
+}
+function ensureLand(user) {
+  let changed = false;
+  if (!Array.isArray(user.trees)) user.trees = [];
+  if (!Number.isInteger(user.landCapacity) || user.landCapacity < 0) {
+    user.landCapacity = landGrandfatherCapacity(user.trees.length);
+    changed = true;
+  }
+  // Never strand existing trees: capacity always covers what's planted
+  // (prizes/trades/owner grants auto-expand instead of being lost).
+  const needed = landGrandfatherCapacity(user.trees.length);
+  if (user.landCapacity < needed && user.trees.length > user.landCapacity) {
+    user.landCapacity = needed; changed = true;
+  }
+  if (!Number.isInteger(user.landPurchases) || user.landPurchases < 0) {
+    user.landPurchases = 0; changed = true;
+  }
+  return changed;
+}
+function landPriceCoins(baseCoins, purchases) {
+  return Math.round(baseCoins * Math.pow(1.25, purchases || 0));
+}
+function landState(user) {
+  ensureLand(user);
+  const used = user.trees.length;
+  return {
+    capacity: user.landCapacity, used,
+    free: Math.max(0, user.landCapacity - used),
+    full: used >= user.landCapacity,
+    purchases: user.landPurchases,
+    expansions: LAND_EXPANSIONS.map(e => {
+      const priceCoins = landPriceCoins(e.baseCoins, user.landPurchases);
+      return { plots: e.plots, baseCoins: e.baseCoins, priceCoins,
+        priceCents: priceCoins * 10,
+        affordable: user.balanceCents >= priceCoins * 10 };
+    }),
+  };
+}
+const LAND_FULL_MSG = '🌱 Your land is full — buy more land to plant new trees!';
+function landFull(user) { ensureLand(user); return user.trees.length >= user.landCapacity; }
+
 function supportShopState(user) {
   ensureCosmetics(user);
   const owned = new Set(user.cosmetics.owned);
@@ -2693,6 +2748,7 @@ function publicState(sess) {
     coins: u.balanceCents / 10,
     joinedAt: u.joinedAt,
     trees: u.trees.map(t => treeView(t, at, u)),
+    land: landState(u),
     promo: promoState(u),
     instagramDaily: igDailyState(u),
     wheels: wheelsState(),
@@ -2735,6 +2791,7 @@ function publicState(sess) {
           balanceCents: p.balanceCents, coins: p.balanceCents / 10,
           goldenLeaves: (ensureCosmetics(p), p.goldenLeaves),
           treeCount: p.trees.length, joinedAt: p.joinedAt,
+          landCapacity: (ensureLand(p), p.landCapacity),
         })),
       byPlayer: Object.values(byPlayer).sort((a, b) => b.commissionCents - a.commissionCents),
       ledger: db.commission.ledger.slice(-200).reverse(),
@@ -2930,7 +2987,7 @@ const routes = {
       username: name, salt, passHash: hashPassword(password, salt),
       balanceCents: 100000, coins: 0, trees: [], cashoutLog: [],
       avatar: { ...DEFAULT_AVATAR },
-      goldenLeaves: 0,
+      goldenLeaves: 0, landCapacity: LAND_START_PLOTS, landPurchases: 0,
       cosmetics: { owned: [], equipped: { badge: false, frame: null, skin: null } },
       purchaseHistory: [],
       streak: { count: 0, best: 0, lastClaimDate: null },
@@ -2977,6 +3034,7 @@ const routes = {
       : 'Unknown tree.' });
     if (rejectIfMarketClosed(res)) return; // 🌙 no shop buys while closed
     const u = sess.user;
+    if (landFull(u)) return sendJson(res, 400, { error: LAND_FULL_MSG, landFull: true });
     applyMarketReversion();
     const priceCents = marketPriceCents(sp.id); // 📈 live market price
     if (u.balanceCents < priceCents) return sendJson(res, 400, { error: 'Not enough coins for that tree.' });
@@ -3700,6 +3758,9 @@ const routes = {
       const qty = body.qty === undefined ? 1 : body.qty;
       if (!Number.isInteger(qty) || qty < 1 || qty > LIMIT_MAX_QTY)
         return sendJson(res, 400, { error: `Quantity must be 1–${LIMIT_MAX_QTY}.` });
+      ensureLand(u);
+      if (u.trees.length + qty > u.landCapacity)
+        return sendJson(res, 400, { error: LAND_FULL_MSG, landFull: true });
       const escrowCents = limitCents * qty;
       if (u.balanceCents < escrowCents)
         return sendJson(res, 400, { error: `Not enough coins — needs ${coinLabel(escrowCents)} held (limit × qty).` });
@@ -4057,6 +4118,32 @@ const routes = {
     sendJson(res, 200, { received: true });
   },
 
+
+  // 🌱 Buy more land: +6/+12/+24 plots, price scales +25% per purchase.
+  // Coins recycle into the payout fund like other game spending.
+  'POST /api/land/buy': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const { plots } = await readBody(req);
+    const exp = LAND_EXPANSIONS.find(e => e.plots === plots);
+    if (!exp) return sendJson(res, 400, { error: 'Pick a land expansion: +6, +12 or +24 plots.' });
+    const u = sess.user;
+    ensureLand(u);
+    const priceCoins = landPriceCoins(exp.baseCoins, u.landPurchases);
+    const priceCents = priceCoins * 10;
+    if (u.balanceCents < priceCents)
+      return sendJson(res, 400, { error: `Not enough coins — that land costs 🪙 ${priceCoins.toLocaleString('en-US')}.` });
+    u.balanceCents -= priceCents;
+    u.landCapacity += exp.plots;
+    u.landPurchases += 1;
+    recordCommission(u, 'land', `🌱 Land +${exp.plots} plots (now ${u.landCapacity})`, priceCents);
+    fundPoolFromRevenue(u, `Land +${exp.plots} plots`, priceCents);
+    await save();
+    const state = publicState(sess);
+    state.landMessage = `🌱 Land expanded! +${exp.plots} plots — you now have ${u.landCapacity} plots.`;
+    sendJson(res, 200, state);
+  },
+
   'POST /api/support/buy-cosmetic': async (req, res) => {
     const sess = sessionUser(req);
     if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
@@ -4067,6 +4154,8 @@ const routes = {
     ensureCosmetics(u);
     if (u.cosmetics.owned.includes(item.id))
       return sendJson(res, 400, { error: 'You already own that cosmetic.' });
+    if (item.kind === 'tree' && landFull(u))
+      return sendJson(res, 400, { error: LAND_FULL_MSG, landFull: true });
     if (u.goldenLeaves < item.priceLeaves)
       return sendJson(res, 400, { error: `Not enough Golden Leaves — you need 💎 ${item.priceLeaves.toLocaleString('en-US')}.` });
     u.goldenLeaves -= item.priceLeaves;
@@ -4096,6 +4185,7 @@ const routes = {
     if (!item) return sendJson(res, 400, { error: 'Unknown Golden Leaves tree.' });
     const u = sess.user;
     ensureCosmetics(u);
+    if (landFull(u)) return sendJson(res, 400, { error: LAND_FULL_MSG, landFull: true });
     if (u.goldenLeaves < item.priceLeaves)
       return sendJson(res, 400, { error: `Not enough Golden Leaves — you need 💎 ${item.priceLeaves.toLocaleString('en-US')}.` });
     u.goldenLeaves -= item.priceLeaves;
@@ -4221,6 +4311,9 @@ const routes = {
     const leaves = body.leaves === undefined ? 0 : Number(body.leaves);
     if (!Number.isInteger(leaves) || leaves < 0 || leaves > 1000000)
       return sendJson(res, 400, { error: 'Enter a Golden Leaves amount.' });
+    const landPlots = body.landPlots === undefined ? 0 : Number(body.landPlots);
+    if (!Number.isInteger(landPlots) || landPlots < 0 || landPlots > 10000)
+      return sendJson(res, 400, { error: 'Enter a land plots amount.' });
     let tree = null;
     if (body.species) {
       if (!speciesById[body.species]) return sendJson(res, 400, { error: 'Unknown tree.' });
@@ -4228,17 +4321,18 @@ const routes = {
       target.trees.push(tree);
       if (body.species === 'golden-mango') { target.stats = statsOf(target); target.stats.goldenMango += 1; }
     }
+    if (landPlots > 0) { ensureLand(target); target.landCapacity += landPlots; }
     if (coins > 0) addCoins(target, coins);
     if (leaves > 0) grantLeaves(target, leaves, 'Owner grant');
-    if (!tree && coins <= 0 && leaves <= 0) return sendJson(res, 400, { error: 'Pick coins, Golden Leaves and/or a tree to give.' });
+    if (!tree && coins <= 0 && leaves <= 0 && landPlots <= 0) return sendJson(res, 400, { error: 'Pick coins, Golden Leaves, land and/or a tree to give.' });
     db.commission.ledger.push({
       username: target.username, type: 'grant',
-      tree: `Owner gave ${[coins > 0 ? coinLabel(coins * 10) : null, leaves > 0 ? '💎 ' + leaves.toLocaleString('en-US') + ' Golden Leaves' : null, tree ? speciesById[tree.species].emoji + ' ' + speciesById[tree.species].name : null].filter(Boolean).join(' + ')}`,
+      tree: `Owner gave ${[coins > 0 ? coinLabel(coins * 10) : null, leaves > 0 ? '💎 ' + leaves.toLocaleString('en-US') + ' Golden Leaves' : null, landPlots > 0 ? '🌱 +' + landPlots + ' land plots' : null, tree ? speciesById[tree.species].emoji + ' ' + speciesById[tree.species].name : null].filter(Boolean).join(' + ')}`,
       amountCents: Math.round(coins * 10), commissionCents: 0, at: now(),
     });
     await save();
     const state = publicState(sess);
-    state.ownerGrantMessage = `✅ Gave ${target.username} ${[coins > 0 ? coinLabel(coins * 10) : null, leaves > 0 ? '💎 ' + leaves.toLocaleString('en-US') + ' Golden Leaves' : null, tree ? speciesById[tree.species].name : null].filter(Boolean).join(' + ')}`;
+    state.ownerGrantMessage = `✅ Gave ${target.username} ${[coins > 0 ? coinLabel(coins * 10) : null, leaves > 0 ? '💎 ' + leaves.toLocaleString('en-US') + ' Golden Leaves' : null, landPlots > 0 ? '🌱 +' + landPlots + ' land plots' : null, tree ? speciesById[tree.species].name : null].filter(Boolean).join(' + ')}`;
     sendJson(res, 200, state);
   },
 
