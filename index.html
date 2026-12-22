@@ -2424,6 +2424,15 @@ Object.assign(I18N_DICT, {
     ["🔄 <b>Horizontal automáticamente</b>: no más pantalla de girar. El juego se pone horizontal solo; gira tu teléfono y juega.",
      "🔄 <b>Боком автоматично</b> — більше жодного екрана повороту. Гра сама повертається боком; просто поверніть телефон і грайте."],
 });
+Object.assign(I18N_DICT, {
+  "Smooth & jazz update": ["Actualización suave y jazz", "Оновлення плавності та джазу"],
+  "⚡ <b>Smoother farm</b> — faster, higher-FPS swiping and zooming, tuned automatically for your phone.":
+    ["⚡ <b>Granja más suave</b>: deslizamiento y zoom más rápidos y fluidos, ajustados automáticamente a tu teléfono.",
+     "⚡ <b>Плавніша ферма</b> — швидше й плавніше гортання та зум, автоматично налаштовані під ваш телефон."],
+  "🎷 <b>New jazz music</b> — a cozy walking-bass trio now plays on the farm. Tap anywhere to start it, 🔊 to mute.":
+    ["🎷 <b>Nueva música jazz</b>: un trío acogedor con bajo caminante suena en la granja. Toca en cualquier lugar para empezar, 🔊 para silenciar.",
+     "🎷 <b>Нова джазова музика</b> — затишне тріо з крокуючим басом грає на фермі. Торкніться будь-де, щоб почати, 🔊 — вимкнути звук."],
+});
 I18N_PATTERNS.push(
   ["^🌱 (\\d+) / (\\d+) plots used — land full! Buy more land to plant new trees\\.$",
    "🌱 $1 / $2 parcelas usadas: ¡tierra llena! Compra más tierra para plantar árboles nuevos.",
@@ -3140,10 +3149,11 @@ function farmInitAnimals() {
   for (let i = 0; i < 5; i++) birds.push({
     x: Math.random() * 1800, y: 60 + Math.random() * 130,
     v: 55 + Math.random() * 45, ph: Math.random() * 9, s: 0.7 + Math.random() * 0.6 });
+  const cat = farmMakeWalker(900, 720, { x: 900, y: 720, r: 360 }, 95);
+  const dog = farmMakeWalker(1750, 720, { x: 1750, y: 720, r: 380 }, 125);
   return {
-    cat: farmMakeWalker(900, 720, { x: 900, y: 720, r: 360 }, 95),
-    dog: farmMakeWalker(1750, 720, { x: 1750, y: 720, r: 380 }, 125),
-    cows, sheep, chickens, butterflies, birds,
+    cat, dog, cows, sheep, chickens, butterflies, birds,
+    walkers: [cat, dog, ...cows, ...sheep, ...chickens],
   };
 }
 const garden = {
@@ -3153,6 +3163,10 @@ const garden = {
   selected: null, fitted: false, pinchDist: 0, pinchMid: null,
   badges: { market: 0, friends: 0 },
   downAt: 0, downPos: null, moved: 0, collecting: false,
+  // ⚡ adaptive quality: EMA frame time drives DPR / particle caps
+  perf: { ema: 16.7, tier: 0, frames: 0, cool: 0 },
+  phase: 'day', phaseAt: -1e9, frameT: 0,
+  drawItems: null, drawItemsSig: '', drawItemsBase: 0,
 };
 // Canvas helpers used by the ported farm drawing code (gctx/gview are
 // set at the start of every gardenDraw).
@@ -3205,7 +3219,7 @@ function updateStageRotation() {
     stage.style.width = ''; stage.style.height = '';
     stage.style.transform = '';
   }
-  gardenResize();
+  gardenResize(true);
 }
 // Pure: map a screen point into canvas-local coords. Under the 90deg
 // stage rotation the canvas bounding rect is portrait (w/h swapped):
@@ -3238,15 +3252,33 @@ function gardenVisible() {
   return orchardView === 'garden' && !document.hidden &&
     !!(state && state.me) && !$('garden-wrap').classList.contains('hidden');
 }
-function gardenResize() {
+// ⚡ Adaptive quality tiers. Slow frames step quality down (DPR first,
+// then particles/decor); fast frames step back up. Pure + testable.
+const PERF_TIERS = [
+  { dpr: 2,    leaves: 70, coins: 34, decor: 1 },
+  { dpr: 1.5,  leaves: 44, coins: 24, decor: 0.7 },
+  { dpr: 1.25, leaves: 26, coins: 16, decor: 0.45 },
+  { dpr: 1,    leaves: 14, coins: 10, decor: 0.25 },
+];
+function perfTierFor(emaMs, tier) {
+  if (emaMs > 24) return Math.min(PERF_TIERS.length - 1, tier + 1);
+  if (emaMs > 19 && tier < 2) return tier + 1;
+  if (emaMs < 12.5 && tier > 0) return tier - 1;
+  return tier;
+}
+function perfCap(kind) { return PERF_TIERS[garden.perf.tier][kind]; }
+function gardenResize(force) {
   const c = gardenCanvas(), wrap = $('garden-wrap');
-  if (!c || !wrap || wrap.clientWidth === 0) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (!c || !wrap) return;
+  if (!force && c.dataset.ready) return; // no layout reads per frame
+  if (wrap.clientWidth === 0) return;
+  const dpr = Math.min(perfCap('dpr'), window.devicePixelRatio || 1);
   const w = wrap.clientWidth, h = c.clientHeight || 460;
   if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   }
   c.dataset.cssW = w; c.dataset.cssH = h; c.dataset.dpr = dpr;
+  c.dataset.ready = '1';
 }
 function gardenFit() {
   const c = gardenCanvas();
@@ -3321,8 +3353,23 @@ function gardenStop() {
 function gardenFrame(ts) {
   garden.raf = 0;
   if (!gardenVisible()) return;
-  const dt = garden.lastTs ? Math.min(0.05, (ts - garden.lastTs) / 1000) : 0.016;
+  const rawMs = garden.lastTs ? ts - garden.lastTs : 16.7;
+  const dt = Math.min(0.05, Math.max(0.001, rawMs / 1000)); // delta clamp
   garden.lastTs = ts;
+  garden.frameT = ts;
+  // ⚡ adaptive quality from real frame intervals (ignore tab-switch gaps)
+  const perf = garden.perf;
+  if (rawMs > 4 && rawMs < 100) perf.ema = perf.ema * 0.92 + rawMs * 0.08;
+  if (perf.cool > 0) perf.cool--;
+  if (++perf.frames >= 40) {
+    perf.frames = 0;
+    const next = perfTierFor(perf.ema, perf.tier);
+    if (next !== perf.tier && perf.cool <= 0) {
+      perf.tier = next; perf.cool = 240; // ~4s before next change
+      farmStatic.key = '';               // re-render terrain at new quality
+      gardenResize(true);                // apply new DPR cap
+    }
+  }
   if (garden.pointers.size === 0 &&
       (Math.abs(garden.vel.x) > 4 || Math.abs(garden.vel.y) > 4)) {
     garden.cam.x += garden.vel.x * dt;
@@ -3333,9 +3380,8 @@ function gardenFrame(ts) {
     gardenClampCamera(garden.cam, garden.layout.bounds,
       Number(c.dataset.cssW) || 360, Number(c.dataset.cssH) || 460);
   }
-  const f = garden.farm;
-  [f.cat, f.dog, ...f.cows, ...f.sheep, ...f.chickens]
-    .forEach(a => farmUpdateWalker(a, dt));
+  const walkers = garden.farm.walkers;
+  for (let i = 0; i < walkers.length; i++) farmUpdateWalker(walkers[i], dt);
   gardenDraw(ts, dt);
   garden.raf = requestAnimationFrame(gardenFrame);
 }
@@ -3347,11 +3393,17 @@ function gardenHourPT() {
   } catch { return 12; }
 }
 // ---- Farm drawing (ported from the owner-approved preview) ----
+var skyGradCache = {};
 function farmDrawSky(t, phase){
   var stops = phase==="night" ? ["#020617","#0f2440","#1e3a5f"]
     : phase==="sunset" ? ["#312e81","#c2410c","#fbbf24"] : ["#4fb3f2","#9fdcff","#dff6ff"];
-  var g=gctx.createLinearGradient(0,0,0,gview.h);
-  g.addColorStop(0,stops[0]); g.addColorStop(.45,stops[1]); g.addColorStop(1,stops[2]);
+  var gk = phase + ':' + gview.h;
+  var g = skyGradCache[gk];
+  if (!g) {
+    g = gctx.createLinearGradient(0,0,0,gview.h);
+    g.addColorStop(0,stops[0]); g.addColorStop(.45,stops[1]); g.addColorStop(1,stops[2]);
+    skyGradCache[gk] = g;
+  }
   gctx.fillStyle=g; gctx.fillRect(0,0,gview.w,gview.h);
   var sx=gview.w-86, sy=phase==="sunset"?gview.h*.34:74;
   var glow=gctx.createRadialGradient(sx,sy,8,sx,sy,95);
@@ -3374,10 +3426,12 @@ function farmVisibleRect(pad){
   var hw=gview.w/2/garden.cam.zoom+(pad||0), hh=gview.h/2/garden.cam.zoom+(pad||0);
   return {x0:garden.cam.x-hw, x1:garden.cam.x+hw, y0:garden.cam.y-hh, y1:garden.cam.y+hh};
 }
-function farmDrawGround(t){
+function farmDrawGround(t, vrOverride, staticOnly){
   /* 🌱 Seamless land: grass fills the ENTIRE visible world in every
-     direction — no rounded farm island, no cut-off edges, ever. */
-  var vr=farmVisibleRect(80);
+     direction — no rounded farm island, no cut-off edges, ever.
+     Static part (grass/tiles/hills/road) is cached offscreen; the
+     animated pond + crop sway draw per frame on top. */
+  var vr=vrOverride || farmVisibleRect(80);
   var g=gctx.createLinearGradient(0,vr.y0,0,vr.y1);
   g.addColorStop(0,"#74c256"); g.addColorStop(.5,"#5cab47"); g.addColorStop(1,"#4a963c");
   gctx.fillStyle=g; gctx.fillRect(vr.x0,vr.y0,vr.x1-vr.x0,vr.y1-vr.y0);
@@ -3407,9 +3461,55 @@ function farmDrawGround(t){
   gctx.fillStyle="rgba(255,240,170,.16)";
   gctx.beginPath(); gctx.roundRect(FARM_PASTURE.x0,FARM_PASTURE.y0,
     FARM_PASTURE.x1-FARM_PASTURE.x0,FARM_PASTURE.y1-FARM_PASTURE.y0,36); gctx.fill();
-  farmDrawRiver(t);
+  if (!staticOnly) farmDrawRiver(t);
   farmDrawRoad();
-  farmDrawCropField(t);
+  if (!staticOnly) farmDrawCropField(t);
+}
+function farmDrawFences(){
+  farmFenceRun(FARM_PASTURE.x0, FARM_PASTURE.y1, FARM_PASTURE.x1, FARM_PASTURE.y1);
+  farmFenceRun(FARM_PASTURE.x0, FARM_PASTURE.y1, FARM_PASTURE.x0, FARM_PASTURE.y0);
+  farmFenceRun(FARM_PASTURE.x1, FARM_PASTURE.y1, FARM_PASTURE.x1, FARM_PASTURE.y0);
+  farmFenceRun(FARM_PASTURE.x0, FARM_PASTURE.y0, FARM_PASTURE.x1, FARM_PASTURE.y0);
+  farmFenceRun(180, 920, 580, 920);
+  farmFenceRun(180, 920, 180, 700);
+  farmFenceRun(580, 920, 580, 700);
+}
+// ⚡ Static terrain layer: grass, iso tiles, hills, pines, road, decor
+// and fences rendered ONCE into an offscreen tile, then blitted each
+// frame. Re-renders only when the camera crosses into a new tile,
+// zoom bucket changes, or quality tier changes.
+var farmStatic = { canvas: null, key: '', x: 0, y: 0, w: 0, h: 0 };
+function farmDrawStaticLayer(t){
+  // tile must cover the whole viewport (at min zoom the visible world
+  // is wider than the farm) plus a pan margin on every side
+  var tileW = Math.ceil((gview.w / garden.cam.zoom + 1300) / 100) * 100;
+  var tileH = Math.ceil((gview.h / garden.cam.zoom + 1100) / 100) * 100;
+  var tx = Math.floor((garden.cam.x - tileW / 2) / 600) * 600;
+  var ty = Math.floor((garden.cam.y - tileH / 2) / 500) * 500;
+  var zoomBucket = Math.round(garden.cam.zoom * 20) / 20;
+  var dpr = Number(gardenCanvas().dataset.dpr) || 1;
+  var scale = Math.max(0.2, Math.min(2, zoomBucket * dpr));
+  var key = [tx, ty, scale.toFixed(2), garden.perf.tier,
+    garden.layout ? garden.layout.worldH : 0].join(':');
+  if (key !== farmStatic.key) {
+    if (!farmStatic.canvas) farmStatic.canvas = document.createElement('canvas');
+    var cv = farmStatic.canvas;
+    cv.width = Math.round(tileW * scale); cv.height = Math.round(tileH * scale);
+    var savedCtx = gctx, savedCam = garden.cam;
+    var savedW = gview.w, savedH = gview.h;
+    gctx = cv.getContext('2d');
+    garden.cam = { x: tx + tileW / 2, y: ty + tileH / 2, zoom: zoomBucket };
+    gview.w = tileW * zoomBucket; gview.h = tileH * zoomBucket;
+    gctx.setTransform(scale, 0, 0, scale, -tx * scale, -ty * scale);
+    farmDrawGround(t, { x0: tx, y0: ty, x1: tx + tileW, y1: ty + tileH }, true);
+    farmDrawDecor();
+    farmDrawFences();
+    gctx = savedCtx; garden.cam = savedCam; gview.w = savedW; gview.h = savedH;
+    farmStatic.key = key; farmStatic.x = tx; farmStatic.y = ty;
+    farmStatic.w = tileW; farmStatic.h = tileH;
+  }
+  gctx.drawImage(farmStatic.canvas, farmStatic.x, farmStatic.y,
+    farmStatic.w, farmStatic.h);
 }
 function farmDrawRiver(t){
   /* pond bottom-right with animated sparkle + bridge */
@@ -3755,13 +3855,14 @@ function farmFenceRun(x1,y1,x2,y2){
   }
 }
 function farmDrawDecor(){
-  /* deterministic tufts/flowers over ALL visible land (seamless) */
-  var vr=farmVisibleRect(40), cell=150;
+  /* deterministic tufts/flowers over ALL visible land (seamless);
+     density scales with the adaptive quality tier */
+  var vr=farmVisibleRect(40), cell=150, density=perfCap('decor');
   for(var gy=Math.floor(vr.y0/cell);gy<=Math.floor(vr.y1/cell);gy++)
   for(var gx=Math.floor(vr.x0/cell);gx<=Math.floor(vr.x1/cell);gx++){
     var r1=gardenRand(gx*131+gy*17), r2=gardenRand(gx*57+gy*101);
     var dx=gx*cell+r1*cell, dy=gy*cell+r2*cell;
-    if(dy<250) continue;
+    if(dy<250 || gardenRand(gx*31+gy*7)>density) continue;
     gctx.strokeStyle="rgba(34,110,40,.5)"; gctx.lineWidth=2; gctx.lineCap="round";
     gctx.beginPath(); gctx.moveTo(dx,dy); gctx.lineTo(dx-4,dy-9);
     gctx.moveTo(dx,dy); gctx.lineTo(dx,dy-12);
@@ -3771,16 +3872,16 @@ function farmDrawDecor(){
       gctx.fillStyle="#ffcf3f"; farmCircle(dx+18,dy-4,1.6); gctx.fill(); }
   }
   gctx.strokeStyle="rgba(34,110,40,.5)"; gctx.lineWidth=2; gctx.lineCap="round";
-  FARM_DECOR.tufts.forEach(function(t){
-    if(!farmVisible(t.x,t.y,60)) return;
+  FARM_DECOR.tufts.forEach(function(t, ti){
+    if((ti % 4) / 4 >= density || !farmVisible(t.x,t.y,60)) return;
     gctx.beginPath();
     gctx.moveTo(t.x,t.y); gctx.lineTo(t.x-4,t.y-t.h);
     gctx.moveTo(t.x,t.y); gctx.lineTo(t.x,t.y-t.h-3);
     gctx.moveTo(t.x,t.y); gctx.lineTo(t.x+4,t.y-t.h);
     gctx.stroke();
   });
-  FARM_DECOR.flowers.forEach(function(f){
-    if(!farmVisible(f.x,f.y,60)) return;
+  FARM_DECOR.flowers.forEach(function(f, fi){
+    if((fi % 4) / 4 >= density || !farmVisible(f.x,f.y,60)) return;
     gctx.fillStyle=f.c;
     for(var p=0;p<5;p++){ var a=p/5*Math.PI*2;
       farmCircle(f.x+Math.cos(a)*f.r*1.5,f.y+Math.sin(a)*f.r*1.5,f.r); gctx.fill(); }
@@ -4187,9 +4288,13 @@ function farmSpawnLeaf(){
 }
 function farmDrawLeaves(dt,t){
   garden.leafTimer-=dt;
-  if(garden.leafTimer<=0 && garden.farmLeaves.length<70){ farmSpawnLeaf(); farmSpawnLeaf(); garden.leafTimer=.14; }
+  if(garden.leafTimer<=0 && garden.farmLeaves.length<perfCap('leaves')){ farmSpawnLeaf(); farmSpawnLeaf(); garden.leafTimer=.14; }
   var floorY=garden.cam.y+gview.h/2/garden.cam.zoom+40;
-  garden.farmLeaves=garden.farmLeaves.filter(function(l){ return l.y<floorY && l.life>0; });
+  var lw=0;
+  for(var li=0;li<garden.farmLeaves.length;li++)
+    if(garden.farmLeaves[li].y<floorY && garden.farmLeaves[li].life>0)
+      garden.farmLeaves[lw++]=garden.farmLeaves[li];
+  garden.farmLeaves.length=lw;
   garden.farmLeaves.forEach(function(l){
     l.y+=l.vy*dt;
     l.x+=Math.sin(t*.0016+l.ph)*l.sway*dt+14*dt;
@@ -4206,54 +4311,23 @@ function farmDrawLeaves(dt,t){
   });
   gctx.globalAlpha=1;
 }
-function gardenDraw(t, dt) {
-  const c = gardenCanvas(), layout = garden.layout;
-  if (!c || !layout) return;
-  gardenResize();
-  gctx = c.getContext('2d');
-  const ctx = gctx;
-  gview.w = Number(c.dataset.cssW) || 360;
-  gview.h = Number(c.dataset.cssH) || 460;
-  const dpr = Number(c.dataset.dpr) || 1;
-  const phase = gardenSkyPhase(gardenHourPT());
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  farmDrawSky(t, phase);
-  farmDrawBirds(t, dt);
-  // --- world space ---
-  const { cam } = garden;
-  ctx.translate(gview.w / 2, gview.h / 2);
-  ctx.scale(cam.zoom, cam.zoom);
-  ctx.translate(-cam.x, -cam.y);
-  farmDrawGround(t);
-  farmDrawDecor();
-  // pasture fence (cows/sheep) + chicken yard fence
-  farmFenceRun(FARM_PASTURE.x0, FARM_PASTURE.y1, FARM_PASTURE.x1, FARM_PASTURE.y1);
-  farmFenceRun(FARM_PASTURE.x0, FARM_PASTURE.y1, FARM_PASTURE.x0, FARM_PASTURE.y0);
-  farmFenceRun(FARM_PASTURE.x1, FARM_PASTURE.y1, FARM_PASTURE.x1, FARM_PASTURE.y0);
-  farmFenceRun(FARM_PASTURE.x0, FARM_PASTURE.y0, FARM_PASTURE.x1, FARM_PASTURE.y0);
-  farmFenceRun(180, 920, 580, 920);
-  farmFenceRun(180, 920, 180, 700);
-  farmFenceRun(580, 920, 580, 700);
-  for (const e of layout.empties)
-    if (farmVisible(e.x, e.y)) farmDrawEmptyPlot(e, t);
-  for (const e of layout.lockedPlots || [])
-    if (farmVisible(e.x, e.y, 320)) farmDrawLockedPlot(e, t);
-  // depth-sorted drawables: buildings, groves, props, animals
-  const f = garden.farm;
+function gardenBuildDrawItems(layout) {
+  // Built once per orchard layout (not per frame): closures read the
+  // current frame time from garden.frameT.
   const items = [
-    { y: 490, fn: () => farmDrawFarmhouse(380, 470, t) },
-    { y: 540, fn: () => farmDrawMailbox(760, 520, t) },
-    { y: 490, fn: () => farmDrawShopBuilding(1120, 470, t) },
+    { y: 490, fn: () => farmDrawFarmhouse(380, 470, garden.frameT) },
+    { y: 540, fn: () => farmDrawMailbox(760, 520, garden.frameT) },
+    { y: 490, fn: () => farmDrawShopBuilding(1120, 470, garden.frameT) },
     { y: 840, fn: () => farmDrawBarn(2620, 820) },
-    { y: 490, fn: () => { farmDrawMarketStall(1620, 470, t);
+    { y: 490, fn: () => { farmDrawMarketStall(1620, 470, garden.frameT);
         farmDrawBadge(1732, 302, garden.badges.market); } },
     { y: 486, fn: () => { gctx.save(); gctx.translate(1320, 486); gctx.scale(.62,.62);
-        gctx.translate(-1320,-486); farmDrawMarketStall(1320, 486, t); gctx.restore(); } },
+        gctx.translate(-1320,-486); farmDrawMarketStall(1320, 486, garden.frameT); gctx.restore(); } },
     { y: 486, fn: () => { gctx.save(); gctx.translate(1920, 486); gctx.scale(.62,.62);
-        gctx.translate(-1920,-486); farmDrawMarketStall(1920, 486, t); gctx.restore(); } },
-    { y: 475, fn: () => farmDrawRoulettePavilion(2280, 455, t) },
+        gctx.translate(-1920,-486); farmDrawMarketStall(1920, 486, garden.frameT); gctx.restore(); } },
+    { y: 475, fn: () => farmDrawRoulettePavilion(2280, 455, garden.frameT) },
     { y: 450, fn: () => farmDrawRanksSign(2620, 430) },
-    { y: 1315, fn: () => farmDrawGoldenTree(300, 1300, t) },
+    { y: 1315, fn: () => farmDrawGoldenTree(300, 1300, garden.frameT) },
     { y: 960, fn: () => farmDrawHayBale(2380, 960, 1) },
     { y: 1010, fn: () => farmDrawHayBale(2480, 1010, 0.82) },
     { y: 620, fn: () => farmDrawCrate(1420, 620, 1, '#e63946') },
@@ -4266,33 +4340,85 @@ function gardenDraw(t, dt) {
     for (const item of grove.trees) {
       items.push({ y: item.y, fn: () => {
         if (!farmVisible(item.x, item.y, 260)) return;
-        farmDrawTree(grove, item, t);
-        gardenDrawTreeOverlay(item, t);
+        farmDrawTree(grove, item, garden.frameT);
+        gardenDrawTreeOverlay(item, garden.frameT);
       } });
     }
   }
-  for (const a of f.cows) items.push({ y: a.y + 26, fn: () => { if (farmVisible(a.x, a.y, 220)) farmDrawCow(a, t); } });
-  for (const a of f.sheep) items.push({ y: a.y + 18, fn: () => { if (farmVisible(a.x, a.y, 180)) farmDrawSheep(a, t); } });
-  for (const a of f.chickens) items.push({ y: a.y + 10, fn: () => { if (farmVisible(a.x, a.y, 120)) farmDrawChicken(a, t); } });
-  items.push({ y: f.cat.y + 12, fn: () => { if (farmVisible(f.cat.x, f.cat.y, 160)) farmDrawCat(f.cat, t); } });
-  items.push({ y: f.dog.y + 14, fn: () => { if (farmVisible(f.dog.x, f.dog.y, 160)) farmDrawDog(f.dog, t); } });
+  // animal drawables are pooled once; only their y updates per frame
+  const f = garden.farm;
+  const pool = [];
+  for (const a of f.cows) pool.push({ a, dy: 26, y: 0, fn: () => { if (farmVisible(a.x, a.y, 220)) farmDrawCow(a, garden.frameT); } });
+  for (const a of f.sheep) pool.push({ a, dy: 18, y: 0, fn: () => { if (farmVisible(a.x, a.y, 180)) farmDrawSheep(a, garden.frameT); } });
+  for (const a of f.chickens) pool.push({ a, dy: 10, y: 0, fn: () => { if (farmVisible(a.x, a.y, 120)) farmDrawChicken(a, garden.frameT); } });
+  pool.push({ a: f.cat, dy: 12, y: 0, fn: () => { if (farmVisible(f.cat.x, f.cat.y, 160)) farmDrawCat(f.cat, garden.frameT); } });
+  pool.push({ a: f.dog, dy: 14, y: 0, fn: () => { if (farmVisible(f.dog.x, f.dog.y, 160)) farmDrawDog(f.dog, garden.frameT); } });
+  garden.animalItems = pool;
+  garden.drawItemsBase = items.length;
+  return items;
+}
+function gardenDraw(t, dt) {
+  const c = gardenCanvas(), layout = garden.layout;
+  if (!c || !layout) return;
+  if (!c.dataset.ready) gardenResize(true);
+  gctx = c.getContext('2d');
+  const ctx = gctx;
+  gview.w = Number(c.dataset.cssW) || 360;
+  gview.h = Number(c.dataset.cssH) || 460;
+  const dpr = Number(c.dataset.dpr) || 1;
+  // sky phase cached 30s (Intl format per frame was pure waste)
+  if (t - garden.phaseAt > 30000) {
+    garden.phase = gardenSkyPhase(gardenHourPT());
+    garden.phaseAt = t;
+  }
+  const phase = garden.phase;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  farmDrawSky(t, phase);
+  if (garden.perf.tier < 3) farmDrawBirds(t, dt);
+  // --- world space ---
+  const { cam } = garden;
+  ctx.translate(gview.w / 2, gview.h / 2);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.x, -cam.y);
+  farmDrawStaticLayer(t);            // ⚡ cached terrain/decor/fences
+  if (farmVisible(FARM_POND.x, FARM_POND.y, 320)) farmDrawRiver(t);
+  if (farmVisible(FARM_CROP.x + FARM_CROP.w / 2, FARM_CROP.y + FARM_CROP.h / 2, 420))
+    farmDrawCropField(t);
+  for (const e of layout.empties)
+    if (farmVisible(e.x, e.y)) farmDrawEmptyPlot(e, t);
+  for (const e of layout.lockedPlots || [])
+    if (farmVisible(e.x, e.y, 320)) farmDrawLockedPlot(e, t);
+  // depth-sorted drawables, cached per layout; animals pooled
+  if (!garden.drawItems || garden.drawItemsSig !== garden.sig) {
+    garden.drawItems = gardenBuildDrawItems(layout);
+    garden.drawItemsSig = garden.sig;
+  }
+  const items = garden.drawItems;
+  items.length = garden.drawItemsBase;
+  for (const it of garden.animalItems) { it.y = it.a.y + it.dy; items.push(it); }
   items.sort((a, b) => a.y - b.y);
-  for (const it of items) it.fn();
+  for (let i = 0; i < items.length; i++) items[i].fn();
   // sunset / night tint over the land (signs + bubbles stay bright)
   if (phase !== 'day') {
     ctx.fillStyle = phase === 'night' ? 'rgba(8,18,52,.36)' : 'rgba(255,110,40,.13)';
     ctx.fillRect(cam.x - gview.w / cam.zoom, cam.y - gview.h / cam.zoom,
       gview.w / cam.zoom * 2, gview.h / cam.zoom * 2);
   }
-  farmDrawButterflies(t, dt);
+  if (garden.perf.tier < 2) farmDrawButterflies(t, dt);
   for (const grove of layout.groves) {
     if (!farmVisible(grove.x, grove.y, 300)) continue;
     farmDrawSign(grove);
     farmDrawBubble(grove, t);
   }
   farmDrawLeaves(dt, t);
-  // coin burst particles + floaters
-  garden.particles = garden.particles.filter(p => (p.life -= dt) > 0);
+  // coin burst particles + floaters (in-place compaction, no allocs)
+  let pw = 0;
+  for (let i = 0; i < garden.particles.length; i++) {
+    const p = garden.particles[i];
+    p.life -= dt;
+    if (p.life > 0) garden.particles[pw++] = p;
+  }
+  garden.particles.length = pw;
   for (const p of garden.particles) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 620 * dt; p.rot += dt * 9;
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
@@ -4305,7 +4431,13 @@ function gardenDraw(t, dt) {
     ctx.restore();
   }
   ctx.globalAlpha = 1;
-  garden.floaters = garden.floaters.filter(fl => (fl.life -= dt) > 0);
+  let fw = 0;
+  for (let i = 0; i < garden.floaters.length; i++) {
+    const fl = garden.floaters[i];
+    fl.life -= dt;
+    if (fl.life > 0) garden.floaters[fw++] = fl;
+  }
+  garden.floaters.length = fw;
   ctx.font = '900 34px system-ui, sans-serif'; ctx.textAlign = 'center';
   for (const fl of garden.floaters) {
     fl.y -= 58 * dt;
@@ -4341,7 +4473,7 @@ function gardenDrawTreeOverlay(item, t) {
   if (tree.expired) { ctx.font = '28px system-ui'; ctx.fillText('💤', x + 42, y - 142); }
 }
 function gardenCoinBurst(x, y, amount) {
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0, nCoins = perfCap('coins'); i < nCoins; i++) {
     const a = Math.random() * Math.PI * 2, sp = 90 + Math.random() * 260;
     garden.particles.push({
       x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 190,
@@ -4519,7 +4651,7 @@ function initGarden() {
   });
   document.addEventListener('pointerdown', tryOrientationLock);
   if (window.ResizeObserver) {
-    new ResizeObserver(() => { gardenResize(); }).observe($('garden-wrap'));
+    new ResizeObserver(() => { gardenResize(true); }).observe($('garden-wrap'));
   }
   setOrchardView(orchardView);
 }
@@ -5004,6 +5136,7 @@ function updateAudioToggle() {
   const sb = $('settings-sound');
   if (sb) sb.textContent = soundOn ? '🔊 Music & sounds: On' : '🔇 Music & sounds: Off';
 }
+let audioUnlocked = false;
 function ensureAudio() {
   if (!soundOn) return null;
   if (!audioCtx) {
@@ -5013,50 +5146,69 @@ function ensureAudio() {
     masterGain = audioCtx.createGain();
     masterGain.gain.value = 0.9;
     masterGain.connect(audioCtx.destination);
+    // iOS can park the context in 'interrupted' (calls, Siri, lock):
+    // recover on the next state change while sound is on + visible.
+    audioCtx.addEventListener('statechange', () => {
+      if (soundOn && audioUnlocked && !document.hidden &&
+          audioCtx.state !== 'running') {
+        audioCtx.resume().then(() => startMusic()).catch(() => {});
+      }
+    });
   }
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  if (!musicTimer) startMusic();
+  audioUnlocked = true;
+  if (audioCtx.state !== 'running') {
+    // Must resume inside the user gesture; start the scheduler only
+    // once running (scheduling against a frozen clock = silence/burst).
+    audioCtx.resume().then(() => { if (soundOn) startMusic(); }).catch(() => {});
+  } else startMusic();
   return audioCtx;
 }
-// Deep/chill house loop: ~115 BPM (not fast), soft four-on-the-floor kick,
-// warm offbeat hats, smooth bassline, jazzy deep chord stabs + airy pad.
-// Original synthesized progression Am9 – Fmaj9 – Cmaj9 – G9. No samples.
-const HOUSE = {
-  bpm: 115,
+// 🎷 Cozy jazz trio loop, fully synthesized (no audio files, no
+// copyright): walking bass, Rhodes-ish ii–V–I chords, brushed snare,
+// ride cymbal swing and a soft vibraphone melody. 92 BPM, swung 8ths.
+// Progression in F: Gm9 – C13 – Fmaj9 – Dm9 (×2, last bar A7 turnaround).
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const JAZZ = {
+  bpm: 92, swing: 0.18,
+  // bass: walking quarter notes (midi) · chord: Rhodes voicing (midi)
+  // melody: [eighthStep, midi, beats] sparse vibraphone line
   bars: [
-    { bass: 55.00,  chord: [220.00, 261.63, 329.63, 493.88], // Am9
-      hook: [659.25, 523.25, 440.00, 493.88] },               // E5 C5 A4 B4
-    { bass: 43.65,  chord: [174.61, 220.00, 261.63, 392.00], // Fmaj9
-      hook: [523.25, 440.00, 349.23, 392.00] },               // C5 A4 F4 G4
-    { bass: 65.41,  chord: [196.00, 246.94, 293.66, 329.63], // Cmaj9 (G B D E)
-      hook: [659.25, 587.33, 493.88, 523.25] },               // E5 D5 B4 C5
-    { bass: 49.00,  chord: [196.00, 246.94, 293.66, 440.00], // G9
-      hook: [587.33, 493.88, 440.00, 659.25] },               // D5 B4 A4 E5 (lift home)
+    { bass: [43, 47, 50, 53], chord: [58, 62, 65, 69],        // Gm9
+      melody: [[0, 74, 1.5], [3, 72, 0.5], [4, 70, 1]] },
+    { bass: [48, 52, 55, 58], chord: [58, 64, 67, 70],        // C13
+      melody: [[2, 76, 1], [5, 74, 0.5], [6, 72, 1]] },
+    { bass: [41, 45, 48, 52], chord: [57, 60, 64, 67],        // Fmaj9
+      melody: [[0, 77, 2], [5, 76, 0.5], [6, 74, 1]] },
+    { bass: [50, 53, 57, 60], chord: [57, 60, 64, 69],        // Dm9
+      melody: [[1, 72, 1], [4, 74, 1.5]] },
+    { bass: [43, 50, 53, 55], chord: [58, 62, 65, 70],        // Gm9
+      melody: [[0, 70, 1], [3, 74, 0.5], [4, 77, 1.5]] },
+    { bass: [48, 55, 58, 59], chord: [58, 64, 67, 69],        // C13
+      melody: [[2, 76, 1.5], [6, 74, 0.5], [7, 72, 0.5]] },
+    { bass: [41, 48, 52, 55], chord: [57, 60, 64, 67],        // Fmaj9
+      melody: [[0, 74, 1], [2, 72, 1], [4, 69, 2]] },
+    { bass: [45, 49, 52, 55], chord: [55, 61, 64, 67],        // A7 turnaround
+      melody: [[3, 73, 0.5], [4, 76, 1], [6, 74, 1]] },
   ],
 };
-// Adaptive layers: energy 0 = chill orchard groove, 1 = roulette energy.
-// Crossfades smoothly; wins add a short musical lift on top.
+// Pure: when does eighth-step `step` sound, relative to bar start?
+// Odd 8ths are delayed by the swing fraction. Testable headless.
+function jazzStepTime(step, bpm, swing) {
+  const eighth = 60 / bpm / 2;
+  return step * eighth + (step % 2 ? swing * eighth : 0);
+}
+// Adaptive layers: energy 0 = chill farm trio, 1 = roulette lift.
 let musicEnergy = 0, musicEnergyTarget = 0, musicLiftUntil = 0;
 function setMusicEnergy(v) { musicEnergyTarget = v; }
 function musicLift() {
-  if (!audioCtx) return;
+  if (!audioCtx || audioCtx.state !== 'running') return;
   musicLiftUntil = audioCtx.currentTime + 2.4;
-  // little riser into the win
+  // little vibraphone gliss into the win
   const at = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-  const f = audioCtx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 6;
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(220, at);
-  osc.frequency.exponentialRampToValueAtTime(880, at + 0.45);
-  f.frequency.setValueAtTime(400, at);
-  f.frequency.exponentialRampToValueAtTime(3200, at + 0.45);
-  g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(0.035, at + 0.3);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.55);
-  osc.connect(f); f.connect(g); g.connect(musicGain || masterGain);
-  osc.start(at); osc.stop(at + 0.6);
+  [69, 72, 76, 79, 84].forEach((m, i) =>
+    jazzVibe(mtof(m), at + i * 0.07, 0.5, 0.035));
 }
-let musicGain = null, noiseBuffer = null, houseStep = 0, nextStepAt = 0;
+let musicGain = null, noiseBuffer = null, jazzStep = 0, nextStepAt = 0;
 function getNoise() {
   if (!noiseBuffer) {
     noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
@@ -5076,127 +5228,130 @@ function noiseHit(at, dur, gain, filterType, freq, q) {
   src.connect(f); f.connect(g); g.connect(musicGain);
   src.start(at, Math.random()); src.stop(at + dur + 0.05);
 }
-function houseKick(at) { // soft, round four-on-the-floor
-  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(118, at);
-  osc.frequency.exponentialRampToValueAtTime(44, at + 0.11);
-  g.gain.setValueAtTime(0.30, at);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.26);
-  osc.connect(g); g.connect(musicGain);
-  osc.start(at); osc.stop(at + 0.28);
-}
-function houseClap(at) { // gentle layered clap on 2 & 4
-  for (const off of [0, 0.012, 0.024]) noiseHit(at + off, 0.11, 0.045, 'bandpass', 1500, 1.1);
-  noiseHit(at + 0.03, 0.2, 0.03, 'bandpass', 1300, 0.9);
-}
-function houseHat(at, open, accent) {
-  noiseHit(at, open ? 0.24 : 0.05, accent ? 0.05 : 0.028, 'highpass', 7800);
-}
-function chordTone(freq, at, dur, gain, cutoff) {
-  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff;
-  const g = audioCtx.createGain();
-  g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(gain, at + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  f.connect(g); g.connect(musicGain);
-  for (const [type, mult, amt] of [['sawtooth', 1, 0.5], ['sine', 1, 1], ['sine', 2, 0.22]]) {
-    const osc = audioCtx.createOscillator();
-    osc.type = type; osc.frequency.value = freq * mult;
-    osc.detune.value = (Math.random() * 6 - 3);
-    const og = audioCtx.createGain(); og.gain.value = amt;
-    osc.connect(og); og.connect(f);
-    osc.start(at); osc.stop(at + dur + 0.05);
-  }
-}
-function padChord(chord, at, dur) { // airy sustained pad under each bar
-  for (const freq of chord) {
-    for (const det of [-6, 6]) {
-      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-      const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 950;
-      osc.type = 'sawtooth'; osc.frequency.value = freq; osc.detune.value = det;
-      g.gain.setValueAtTime(0, at);
-      g.gain.linearRampToValueAtTime(0.011, at + 0.5);
-      g.gain.setValueAtTime(0.011, at + dur - 0.5);
-      g.gain.linearRampToValueAtTime(0, at + dur);
-      osc.connect(f); f.connect(g); g.connect(musicGain);
-      osc.start(at); osc.stop(at + dur + 0.05);
-    }
-  }
-}
-function housePluck(freq, at, gain) { // catchy melody hook pluck
-  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass';
-  f.frequency.setValueAtTime(2600, at);
-  f.frequency.exponentialRampToValueAtTime(700, at + 0.28);
-  osc.type = 'triangle'; osc.frequency.value = freq;
-  g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(gain, at + 0.012);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
-  osc.connect(f); f.connect(g); g.connect(musicGain);
-  osc.start(at); osc.stop(at + 0.4);
-}
-function houseBass(freq, at, dur, gainScale) { // smooth rolling bassline
+function jazzBass(midi, at, dur, gainScale) { // upright-ish walking bass
+  const freq = mtof(midi);
   const osc = audioCtx.createOscillator(), sub = audioCtx.createOscillator();
   const g = audioCtx.createGain();
-  const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520 + 380 * musicEnergy; f.Q.value = 2;
-  osc.type = 'sawtooth'; osc.frequency.value = freq * 2;
+  const f = audioCtx.createBiquadFilter();
+  f.type = 'lowpass'; f.Q.value = 1.2;
+  f.frequency.setValueAtTime(900, at);
+  f.frequency.exponentialRampToValueAtTime(320, at + dur);
+  osc.type = 'triangle'; osc.frequency.value = freq * 2;
   sub.type = 'sine'; sub.frequency.value = freq;
-  const sg = audioCtx.createGain(); sg.gain.value = 0.8;
+  const sg = audioCtx.createGain(); sg.gain.value = 0.9;
   g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(0.13 * (gainScale || 1), at + 0.015);
+  g.gain.linearRampToValueAtTime(0.16 * (gainScale || 1), at + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   osc.connect(f); sub.connect(sg); sg.connect(f); f.connect(g); g.connect(musicGain);
   osc.start(at); osc.stop(at + dur + 0.05);
   sub.start(at); sub.stop(at + dur + 0.05);
 }
-function scheduleStep(step, at) {
-  const barDur = 60 / HOUSE.bpm * 4;
-  const bar = HOUSE.bars[Math.floor(step / 16) % HOUSE.bars.length];
-  const s16 = step % 16;
-  const e = musicEnergy; // 0 chill orchard → 1 roulette energy (crossfaded)
-  if (s16 % 4 === 0) houseKick(at);                       // four-on-the-floor
-  if (s16 === 4 || s16 === 12) houseClap(at);             // beats 2 & 4
-  if (s16 % 4 === 2) houseHat(at, true, true);            // warm offbeat open hats
-  else if (s16 % 2 === 0) houseHat(at, false, false);     // soft closed hats
-  if (e > 0.25 && s16 % 2 === 1)                          // energy layer: 16th hats
-    noiseHit(at, 0.035, 0.02 * e, 'highpass', 9000);
-  if (e > 0.5 && (s16 === 7 || s16 === 15))               // energy layer: shaker push
-    noiseHit(at, 0.09, 0.022 * e, 'bandpass', 6000, 0.8);
-  if (s16 === 0) padChord(bar.chord, at, barDur + 0.2);   // airy pad
-  if (s16 === 6 || s16 === 14)                           // jazzy deep stabs (brighter with energy)
-    for (const fq of bar.chord) chordTone(fq, at, 0.42, 0.032, 1800 + 1400 * e);
-  // memorable hook: pluck melody, syncopated, answers itself each bar
-  const hookSteps = [0, 3, 6, 10];
-  const hi = hookSteps.indexOf(s16);
-  if (hi >= 0) housePluck(bar.hook[hi], at, 0.055 + 0.02 * e);
-  if (s16 === 14) housePluck(bar.hook[3] * 2, at, 0.03 + 0.015 * e); // sparkle octave
-  if (s16 === 2 || s16 === 6 || s16 === 10 || s16 === 14) // offbeat bass groove
-    houseBass(bar.bass, at, 0.24, 1 + 0.35 * e);
-  if (s16 === 11) houseBass(bar.bass * 1.5, at, 0.18, 1 + 0.3 * e); // little lift
+function jazzRhodes(midi, at, dur, gain) { // bell-ish electric piano
+  const freq = mtof(midi);
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(gain, at + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  g.connect(musicGain);
+  for (const [mult, amt, dec] of [[1, 1, 1], [2, 0.35, 0.55], [3.01, 0.12, 0.3]]) {
+    const osc = audioCtx.createOscillator(), og = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.value = freq * mult;
+    og.gain.setValueAtTime(amt, at);
+    og.gain.exponentialRampToValueAtTime(0.0001, at + dur * dec);
+    osc.connect(og); og.connect(g);
+    osc.start(at); osc.stop(at + dur + 0.05);
+  }
+}
+function jazzVibe(freq, at, dur, gain) { // soft vibraphone melody
+  const osc = audioCtx.createOscillator(), harm = audioCtx.createOscillator();
+  const g = audioCtx.createGain(), hg = audioCtx.createGain();
+  osc.type = 'sine'; osc.frequency.value = freq;
+  harm.type = 'sine'; harm.frequency.value = freq * 4; hg.gain.value = 0.08;
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(gain, at + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  osc.connect(g); harm.connect(hg); hg.connect(g); g.connect(musicGain);
+  osc.start(at); osc.stop(at + dur + 0.05);
+  harm.start(at); harm.stop(at + dur + 0.05);
+}
+function jazzBrush(at, accent) { // brushed snare on 2 & 4
+  noiseHit(at, 0.32, accent ? 0.05 : 0.038, 'bandpass', 5200, 0.6);
+  noiseHit(at, 0.1, 0.02, 'bandpass', 2600, 0.8);
+}
+function jazzRide(at, gain) { // ride cymbal ping
+  noiseHit(at, 0.16, gain, 'highpass', 8200);
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = 'square'; osc.frequency.value = 5870;
+  g.gain.setValueAtTime(gain * 0.35, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+  const f = audioCtx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 5000;
+  osc.connect(f); f.connect(g); g.connect(musicGain);
+  osc.start(at); osc.stop(at + 0.12);
+}
+function jazzKick(at) { // feathered kick, felt more than heard
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(96, at);
+  osc.frequency.exponentialRampToValueAtTime(46, at + 0.09);
+  g.gain.setValueAtTime(0.10, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+  osc.connect(g); g.connect(musicGain);
+  osc.start(at); osc.stop(at + 0.22);
+}
+function scheduleJazzBar(barIdx, barAt) {
+  const bar = JAZZ.bars[barIdx % JAZZ.bars.length];
+  const beat = 60 / JAZZ.bpm, e = musicEnergy;
+  const at = step => barAt + jazzStepTime(step, JAZZ.bpm, JAZZ.swing);
+  // walking bass on every quarter
+  for (let q = 0; q < 4; q++)
+    jazzBass(bar.bass[q], at(q * 2), beat * 0.92, 1 + 0.25 * e);
+  // Rhodes comping: beat 1 + syncopated push (alternates by bar)
+  const compSteps = barIdx % 2 ? [0, 5] : [0, 3];
+  for (const st of compSteps)
+    for (const m of bar.chord) jazzRhodes(m, at(st), beat * 1.6, 0.030);
+  // ride swing pattern: 1, 2, 2&, 3, 4, 4&
+  for (const st of [0, 2, 3, 4, 6, 7])
+    jazzRide(at(st), (st % 2 ? 0.016 : 0.026) * (1 + 0.7 * e));
+  jazzBrush(at(2), false); jazzBrush(at(6), true);      // brushes 2 & 4
+  jazzKick(at(0)); jazzKick(at(4));                     // feathered kick
+  if (e > 0.4) {                                        // roulette energy
+    jazzBrush(at(3), false); jazzBrush(at(7), false);
+    jazzKick(at(6));
+  }
+  for (const [st, m, beats] of bar.melody)
+    jazzVibe(mtof(m + (e > 0.6 ? 12 : 0)), at(st), beat * beats + 0.4, 0.045);
 }
 function startMusic() {
+  if (!audioCtx || audioCtx.state !== 'running' || !soundOn) return;
   if (!musicGain) {
     musicGain = audioCtx.createGain();
-    musicGain.gain.value = 0.5; // low-moderate, calm under game sounds
+    musicGain.gain.value = 0.42; // low, cozy under game sounds
     musicGain.connect(masterGain);
   }
-  const stepDur = 60 / HOUSE.bpm / 4; // 16th note at 115 BPM ≈ 0.130s
+  if (musicTimer) { // already running: just re-sync if we fell behind
+    if (nextStepAt < audioCtx.currentTime) nextStepAt = audioCtx.currentTime + 0.06;
+    return;
+  }
+  const barDur = 60 / JAZZ.bpm * 4;
   nextStepAt = audioCtx.currentTime + 0.08;
-  houseStep = 0;
+  jazzStep = 0;
   musicTimer = setInterval(() => {
-    if (!soundOn || !audioCtx) return;
-    // smooth crossfade toward the tab's energy (win lift overrides briefly)
-    const target = audioCtx.currentTime < musicLiftUntil ? 1 : musicEnergyTarget;
-    musicEnergy += (target - musicEnergy) * 0.08;
-    if (Math.abs(target - musicEnergy) < 0.01) musicEnergy = target;
-    if (nextStepAt < audioCtx.currentTime - 0.3) nextStepAt = audioCtx.currentTime + 0.05;
-    while (nextStepAt < audioCtx.currentTime + 0.35) {
-      scheduleStep(houseStep, nextStepAt);
-      nextStepAt += stepDur;
-      houseStep++;
+    if (!soundOn || !audioCtx || document.hidden ||
+        audioCtx.state !== 'running') {
+      if (audioCtx) nextStepAt = audioCtx.currentTime + 0.08; // no catch-up burst
+      return;
     }
-  }, 120);
+    const target = audioCtx.currentTime < musicLiftUntil ? 1 : musicEnergyTarget;
+    musicEnergy += (target - musicEnergy) * 0.1;
+    if (Math.abs(target - musicEnergy) < 0.01) musicEnergy = target;
+    if (nextStepAt < audioCtx.currentTime - 0.3)
+      nextStepAt = audioCtx.currentTime + 0.05;
+    while (nextStepAt < audioCtx.currentTime + 0.45) {
+      scheduleJazzBar(jazzStep, nextStepAt);
+      nextStepAt += barDur;
+      jazzStep++;
+    }
+  }, 110);
 }
 function softNote(freq, at, dur, gain, type) {
   const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -5230,16 +5385,30 @@ function winSound() {
 }
 function toggleSound() {
   soundOn = !soundOn;
-  localStorage.setItem('bat-sound', soundOn ? 'on' : 'off');
+  try { localStorage.setItem('bat-sound', soundOn ? 'on' : 'off'); } catch {}
   updateAudioToggle();
   if (soundOn) ensureAudio();
-  else if (audioCtx) audioCtx.suspend();
+  else if (audioCtx && audioCtx.state === 'running') audioCtx.suspend();
 }
 $('audio-toggle').onclick = toggleSound;
 $('settings-sound').onclick = toggleSound;
 updateAudioToggle();
-// Autoplay policy: music starts after the first interaction anywhere.
-document.addEventListener('pointerdown', () => ensureAudio(), { once: false });
+// Autoplay policy: jazz starts on the first tap anywhere — except the
+// sound toggle itself (that tap used to unlock audio, then the click
+// immediately toggled it OFF: "music doesn't work").
+document.addEventListener('pointerdown', e => {
+  if (e.target.closest && e.target.closest('#audio-toggle, #settings-sound'))
+    return;
+  ensureAudio();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!audioCtx) return;
+  if (document.hidden) {
+    if (audioCtx.state === 'running') audioCtx.suspend(); // pause hidden
+  } else if (soundOn && audioUnlocked) {
+    audioCtx.resume().then(() => startMusic()).catch(() => {});
+  }
+});
 
 // ---------- Christmas event countdown ----------
 const EVENT_FALLBACK = Date.UTC(2026, 11, 25, 8, 0, 0); // Dec 25 00:00 Los Angeles
@@ -7002,8 +7171,16 @@ let refreshingApp = false;
 // update screen with these highlights (version marked seen at once, so
 // it never repeats); normal returns keep the quick welcome loading.
 // Reopen the full notes anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.21-10';
+const APP_VERSION = '2026.12.21-11';
 const CHANGELOG = [
+  {
+    version: '2026.12.21-11',
+    title: 'Smooth & jazz update',
+    items: [
+      '⚡ <b>Smoother farm</b> — faster, higher-FPS swiping and zooming, tuned automatically for your phone.',
+      '🎷 <b>New jazz music</b> — a cozy walking-bass trio now plays on the farm. Tap anywhere to start it, 🔊 to mute.',
+    ],
+  },
   {
     version: '2026.12.21-10',
     title: 'Spread-out farm update',
