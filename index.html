@@ -1143,7 +1143,7 @@
             <h3 style="margin:16px 0 4px">Your friends</h3>
             <div id="friend-list"></div>
             <h3 style="margin:18px 0 4px">Add friends</h3>
-            <input id="friend-search" type="search" placeholder="Search players…" autocomplete="off">
+            <input id="friend-search" type="search" placeholder="Search players by name…" autocomplete="off">
             <div id="friend-discover" style="margin-top:8px"></div>
           </div>
           <div id="chat-view" class="hidden">
@@ -1209,7 +1209,7 @@
         <summary>🔥 Streak &amp; Quests <span class="acc-sum">Daily rewards · leaderboard</span></summary>
         <div class="acc-body"><ul>
           <li>Claim daily — rewards grow for 7 days, ending in a free Bronze spin. Miss a day, streak resets.</li>
-          <li>Quests pay bonus coins. 🏆 Leaderboard: richest, most trees, biggest orchard.</li>
+          <li>Quests pay bonus coins. 🏆 Leaderboard: richest, most trees, biggest orchard — you and your friends only.</li>
           <li>👤 One account per player. Beta: prices and events may change.</li>
         </ul></div>
       </details>
@@ -1269,7 +1269,7 @@
       <details class="acc">
         <summary>🔥 Streak &amp; Quests <span class="acc-sum">Daily rewards · leaderboard</span></summary>
         <div class="acc-body">
-          <p>Daily streak rewards grow for 7 days (day 7: free Bronze spin). Quests pay bonus coins; 🏆 leaderboard ranks richest / most trees / biggest orchard. Avatar in ⚙️ Settings.</p>
+          <p>Daily streak rewards grow for 7 days (day 7: free Bronze spin). Quests pay bonus coins; 🏆 leaderboard ranks richest / most trees / biggest orchard among you and your friends. Avatar in ⚙️ Settings.</p>
           <p>🎄 <b>Big Christmas Event — December 25.</b> Watch the countdown!</p>
           <p class="muted">Beta, updated December 2026. Your account, trees and balance carry over every update.</p>
         </div>
@@ -1525,12 +1525,17 @@
     <div class="tab-panel hidden" id="panel-leaderboard">
     <section class="card">
       <h2>🏆 Leaderboard</h2>
+      <p class="muted" id="lb-subtitle">You and your friends only 👥</p>
       <nav class="owner-subtabs" id="lb-cats" aria-label="Leaderboard categories" style="margin-top:4px">
         <button type="button" data-lb-cat="richest">💰 Richest</button>
         <button type="button" data-lb-cat="trees">🌳 Most trees</button>
         <button type="button" data-lb-cat="orchard">🍎 Top orchard</button>
       </nav>
       <div id="lb-list" style="margin-top:12px"></div>
+      <div id="lb-friend-search-wrap" class="hidden" style="margin-top:12px">
+        <input id="lb-friend-search" type="search" placeholder="Search players by name…" autocomplete="off">
+        <div id="lb-search-results" style="margin-top:8px"></div>
+      </div>
       <p class="muted" id="lb-my-rank" style="margin-top:10px"></p>
     </section>
 
@@ -1756,6 +1761,39 @@ Object.assign(I18N_DICT, {
   "Fruit pay follows each tree's live price — the coins/hr shown moves ▲/▼ vs base as the market moves.":
     ["La fruta paga según el precio en vivo de cada árbol: las monedas/h mostradas se mueven ▲/▼ frente a la base con el mercado.",
      "Плоди оплачуються за живою ціною кожного дерева — показані монет/год рухаються ▲/▼ від бази разом із ринком."],
+});
+Object.assign(I18N_DICT, {
+  "Friends scoreboard update": ["Marcador de amigos", "Таблиця друзів"],
+  "🏆 <b>Ranks are friends-only now</b> — your scoreboard shows you and your friends, not a huge list of random players.":
+    ["🏆 <b>El marcador ahora es solo de amigos</b>: muestra a ti y a tus amigos, no una lista enorme de jugadores desconocidos.",
+     "🏆 <b>Рейтинг тепер лише для друзів</b> — таблиця показує вас і ваших друзів, а не величезний список випадкових гравців."],
+  "🔍 <b>Find friends by name</b> — search a player's name in 👥 Friends (or right in Ranks) and tap ➕ Add.":
+    ["🔍 <b>Encuentra amigos por nombre</b>: busca el nombre de un jugador en 👥 Amigos (o en el marcador) y toca ➕ Añadir.",
+     "🔍 <b>Шукайте друзів за ім'ям</b> — знайдіть гравця в 👥 Друзі (або прямо в рейтингу) й натисніть ➕ Додати."],
+  "Ranks are friends-only now": ["El marcador ahora es solo de amigos", "Рейтинг тепер лише для друзів"],
+  " — your scoreboard shows you and your friends, not a huge list of random players.":
+    [" — muestra a ti y a tus amigos, no una lista enorme de jugadores desconocidos.",
+     " — таблиця показує вас і ваших друзів, а не величезний список випадкових гравців."],
+  "Find friends by name": ["Encuentra amigos por nombre", "Шукайте друзів за ім'ям"],
+  " — search a player's name in 👥 Friends (or right in Ranks) and tap ➕ Add.":
+    [" — busca el nombre de un jugador en 👥 Amigos (o en el marcador) y toca ➕ Añadir.",
+     " — знайдіть гравця в 👥 Друзі (або прямо в рейтингу) й натисніть ➕ Додати."],
+  "You and your friends only 👥": ["Solo tú y tus amigos 👥", "Лише ви та ваші друзі 👥"],
+  "👑 Owner view — you see every player.": ["👑 Vista del dueño: ves a todos los jugadores.", "👑 Режим власника — ви бачите всіх гравців."],
+  "👥 Add friends to build your scoreboard": ["👥 Añade amigos para crear tu marcador", "👥 Додайте друзів, щоб створити свій рейтинг"],
+  "Search players by name…": ["Busca jugadores por nombre…", "Шукайте гравців за ім'ям…"],
+  "Type at least 2 characters to search players by name 🔍":
+    ["Escribe al menos 2 caracteres para buscar jugadores por nombre 🔍",
+     "Введіть щонайменше 2 символи, щоб шукати гравців за ім'ям 🔍"],
+  "Searching…": ["Buscando…", "Пошук…"],
+  "⏳ Pending": ["⏳ Pendiente", "⏳ Очікує"],
+  "👥 Friends": ["👥 Amigos", "👥 Друзі"],
+  "🏆 Leaderboard: richest, most trees, biggest orchard — you and your friends only.":
+    ["🏆 Marcador: más rico, más árboles, huerto más grande — solo tú y tus amigos.",
+     "🏆 Рейтинг: найбагатший, найбільше дерев, найбільший сад — лише ви та ваші друзі."],
+  "🏆 leaderboard ranks richest / most trees / biggest orchard among you and your friends.":
+    ["🏆 el marcador clasifica más rico / más árboles / huerto más grande entre tú y tus amigos.",
+     "🏆 рейтинг показує найбагатшого / найбільше дерев / найбільший сад серед вас і ваших друзів."],
 });
 const I18N_PATTERNS = [["^📰 (.+) demand is up! \\+(.+)%$","📰 ¡La demanda de $1 sube! +$2%","📰 Попит на $1 зростає! +$2%"],["^☀️ Sunny days — (.+) prices climb! \\+(.+)%$","☀️ Días soleados: ¡los precios de $1 suben! +$2%","☀️ Сонячні дні — ціни на $1 зростають! +$2%"],["^🎉 Festival season: everyone wants (.+)! \\+(.+)%$","🎉 Temporada de festivales: ¡todos quieren $1! +$2%","🎉 Сезон фестивалів: усі хочуть $1! +$2%"],["^🌧️ Rainy week — (.+) prices dip (.+)%$","🌧️ Semana lluviosa: los precios de $1 bajan $2%","🌧️ Дощовий тиждень — ціни на $1 падають $2%"],["^📦 Big harvest: (.+) supply floods the market (.+)%$","📦 Gran cosecha: la oferta de $1 inunda el mercado $2%","📦 Великий урожай: пропозиція $1 затоплює ринок $2%"],["^🥶 Cold snap slows (.+) demand (.+)%$","🥶 El frío frena la demanda de $1 $2%","🥶 Похолодання сповільнює попит на $1 $2%"],["^🤖 Market activity ×(.+)$","🤖 Actividad del mercado ×$1","🤖 Ринкова активність ×$1"],["^Welcome back, (.+)!$","¡Bienvenido de nuevo, $1!","З поверненням, $1!"],["^🤝 Trading with: (.+)$","🤝 Intercambiando con: $1","🤝 Обмін з: $1"],["^🪙 ([\\d,\\.]+) coins$","🪙 $1 monedas","🪙 $1 монет"],["^Buy · 🪙 (.+)$","Comprar · 🪙 $1","Купити · 🪙 $1"],["^Sell · get 🪙 (.+)$","Vender · recibes 🪙 $1","Продати · отримаєте 🪙 $1"],["^🎡 Spin · 🪙 (.+)$","🎡 Girar · 🪙 $1","🎡 Крутити · 🪙 $1"],["^🪙 (.+) / spin$","🪙 $1 / giro","🪙 $1 / спін"],["^Tree sold — you received 🪙 (.+) 🪙$","Árbol vendido: recibiste 🪙 $1 🪙","Дерево продано — ви отримали 🪙 $1 🪙"],["^Not enough coins for that tree\\.$","No tienes monedas suficientes para ese árbol.","Недостатньо монет на це дерево."],["^You need 🪙 (.+) coins to spin the (.+)\\.$","Necesitas 🪙 $1 monedas para girar $2.","Потрібно 🪙 $1 монет, щоб крутити $2."],["^🪙 Coins are your balance now — no cash-out needed!$","🪙 Las monedas son tu saldo ahora: ¡no necesitas retirar!","🪙 Монети — це тепер ваш баланс, виведення не потрібне!"],["^💸 Sell-backs are paused for a bit while the payout fund refills\\. Try again later\\.$","💸 Las recompras están pausadas un momento mientras el fondo se rellena. Inténtalo más tarde.","💸 Продаж назад тимчасово на паузі, поки фонд поповнюється. Спробуйте пізніше."],["^(\\d+)/hr$","$1/h","$1/год"],["^next fruit in (.+)$","próxima fruta en $1","наступні плоди через $1"],["^Joined (.+) · 🔥 streak (\\d+) days? \\(best (\\d+)\\)$","Se unió el $1 · 🔥 racha de $2 días (mejor $3)","Приєднався $1 · 🔥 серія $2 дн. (найкраща $3)"],["^Joined (.+)$","Se unió el $1","Приєднався $1"],["^Day (\\d+)$","Día $1","День $1"],["^🔥 Claim day (\\d+): (.+)$","🔥 Reclamar día $1: $2","🔥 Забрати день $1: $2"],["^🔥 Daily streak: (\\d+) days?$","🔥 Racha diaria: $1 días","🔥 Щоденна серія: $1 дн."],["^best (\\d+)$","mejor $1","найкраща $1"],["^Your rank: #(\\d+) of (\\d+) · (.+)$","Tu puesto: #$1 de $2 · $3","Ваше місце: #$1 з $2 · $3"],["^Reward: ([\\d,]+) coins$","Recompensa: $1 monedas","Нагорода: $1 монет"],["^💵 Cash-outs and tree sales include a (\\d+)% owner commission — you receive the rest\\.$","💵 Los retiros y ventas de árboles incluyen una comisión del propietario del $1 %: recibes el resto.","💵 Виведення та продаж дерев включають комісію власника $1% — ви отримуєте решту."],["^💵 Cash-out limit: (.+) left today \\(max (.+)/day\\) · trees produce for (\\d+) days$","💵 Límite de retiro: quedan $1 hoy (máx. $2/día) · los árboles producen $3 días","💵 Ліміт виведення: лишилося $1 сьогодні (макс. $2/день) · дерева плодоносять $3 дн."],["^⚡ 2x Booster active until (.+) — collect your doubled fruit!$","⚡ Potenciador 2x activo hasta $1: ¡recoge tu fruta duplicada!","⚡ Бустер 2x активний до $1 — зберіть подвоєні плоди!"],["^📸 Follow (.+) on Instagram$","📸 Sigue a $1 en Instagram","📸 Підпишіться на $1 в Instagram"],["^⏳ Next free skip in (\\d+)h (\\d+)m$","⏳ Próximo salto gratis en $1 h $2 min","⏳ Наступний безкоштовний скіп через $1 год $2 хв"],["^in (\\d+)h (\\d+)m$","en $1 h $2 min","через $1 год $2 хв"],["^⏳ (\\d+)d (\\d+)h left$","⏳ quedan $1 d $2 h","⏳ лишилося $1 д $2 год"],["^⏳ (\\d+)h left$","⏳ quedan $1 h","⏳ лишилося $1 год"],["^🧹 Frozen — (.+) left$","🧹 Congelado: quedan $1","🧹 Заморожено — лишилося $1"],["^🔒 Locked in a pending limit order$","🔒 Bloqueado en una orden límite pendiente","🔒 Заблоковано в активному лімітному ордері"],["^🔒 Locked in a pending trade$","🔒 Bloqueado en un intercambio pendiente","🔒 Заблоковано в активному обміні"],["^Sell · get (.+) \\((\\d+)% fee\\)$","Vender · recibes $1 (comisión $2 %)","Продати · отримаєте $1 (комісія $2%)"],["^Sell · get (.+)$","Vender · recibes $1","Продати · отримаєте $1"],["^Buy · (.+)$","Comprar · $1","Купити · $1"],["^([\\d,]+) coins/hr · ⏳ (\\d+) days$","$1 monedas/h · ⏳ $2 días","$1 монет/год · ⏳ $2 дн."],["^(\\d+) accounts \\((\\d+) players\\) · (.+) commission earned · (.+) paid out to players$","$1 cuentas ($2 jugadores) · $3 de comisión ganada · $4 pagado a jugadores","$1 акаунтів ($2 гравців) · $3 заробленої комісії · $4 виплачено гравцям"],["^(\\d+) new$","$1 nuevo(s)","$1 нових"],["^🎡 Spin · (.+)$","🎡 Girar · $1","🎡 Крутити · $1"],["^🟢 (.+) bought(.*)$","🟢 $1 compró$2","🟢 $1 купив$2"],["^🔴 (.+) sold back(.*)$","🔴 $1 revendió$2","🔴 $1 продав назад$2"],["^🤝 (.+) traded(.*)$","🤝 $1 intercambió$2","🤝 $1 обмінявся$2"],["^Volume \\((.+)\\)$","Volumen ($1)","Обсяг ($1)"],["^(\\d+) events? · (.+)$","$1 evento(s) · $2","$1 подій · $2"],["^🪙 ([\\d,]+) coins$","🪙 $1 monedas","🪙 $1 монет"],["^Trade value ≈ (.+) · (\\d+)% fee on accept: (.+) \\(paid by (.+)\\)$","Valor del intercambio ≈ $1 · comisión del $2 % al aceptar: $3 (paga $4)","Вартість обміну ≈ $1 · комісія $2% при прийнятті: $3 (платить $4)"],["^No pending offers\\. You can have up to (\\d+) at a time\\.$","No hay ofertas pendientes. Puedes tener hasta $1 a la vez.","Немає активних пропозицій. Можна мати до $1 одночасно."],["^No open orders\\. You can have up to (\\d+) at a time\\.$","No hay órdenes abiertas. Puedes tener hasta $1 a la vez.","Немає відкритих ордерів. Можна мати до $1 одночасно."],["^(\\d+)× (.+) at ≤ (.+) · market now (.+)$","$1× $2 a ≤ $3 · mercado ahora $4","$1× $2 за ≤ $3 · ринок зараз $4"],["^(.+) when market ≥ (.+) · market now (.+)$","$1 cuando el mercado ≥ $2 · mercado ahora $3","$1 коли ринок ≥ $2 · ринок зараз $3"],["^Market now (.+) · sell-back now ≈ (.+) before fee(.*)$","Mercado ahora $1 · recompra ahora ≈ $2 antes de comisión$3","Ринок зараз $1 · продаж назад зараз ≈ $2 до комісії$3"],["^Market now (.+)$","Mercado ahora $1","Ринок зараз $1"],["^🎯 Quest complete: (.+) — \\+([\\d,]+) coins! 🪙$","🎯 Misión completada: $1 — ¡+$2 monedas! 🪙","🎯 Квест виконано: $1 — +$2 монет! 🪙"],["^Version (.+)$","Versión $1","Версія $1"],["^Collected ([\\d,]+) coins 🪙$","Recogiste $1 monedas 🪙","Зібрано $1 монет 🪙"],["^Cashed out (.+) 💵 — you received (.+)$","Retiraste $1 💵: recibiste $2","Виведено $1 💵 — ви отримали $2"],["^Moved (.+) to your profit 👑$","Moviste $1 a tu beneficio 👑","Переміщено $1 у ваш прибуток 👑"],["^Moved (.+) to the payout pool 🏦$","Moviste $1 al fondo de pagos 🏦","Переміщено $1 у платіжний пул 🏦"],["^Moved (.+) to your balance 👑$","Moviste $1 a tu saldo 👑","Переміщено $1 на ваш баланс 👑"],["^Tree sold for (.+) — you received (.+)$","Árbol vendido por $1: recibiste $2","Дерево продано за $1 — ви отримали $2"],["^🎉 You won a (.+)! It\\'s planted in your orchard (.+)$","🎉 ¡Ganaste un $1! Está plantado en tu huerto $2","🎉 Ви виграли $1! Його посаджено у вашому саду $2"],["^🎉 You won ([\\d,]+) free coins! 🪙$","🎉 ¡Ganaste $1 monedas gratis! 🪙","🎉 Ви виграли $1 безкоштовних монет! 🪙"],["^🎉 You won a 2x Booster for (\\d+) hours?! All your trees grow double fruit ⚡$","🎉 ¡Ganaste un potenciador 2x por $1 hora(s)! Todos tus árboles dan fruta doble ⚡","🎉 Ви виграли бустер 2x на $1 год! Усі ваші дерева дають подвійні плоди ⚡"],["^🎉 You won Skip (\\d+) hours?! All your trees just grew (\\d+)h of fruit ⏩$","🎉 ¡Ganaste un salto de $1 hora(s)! Todos tus árboles crecieron $2 h de fruta ⏩","🎉 Ви виграли скіп на $1 год! Усі ваші дерева виросли на $2 год плодів ⏩"],["^🔫💛 UNBOXED: (.+)! (\\d+) coins/hr — the rarest drop in the orchard! 🌳$","🔫💛 DESBLOQUEADO: ¡$1! $2 monedas/h: ¡la caída más rara del huerto! 🌳","🔫💛 ВІДКРИТО: $1! $2 монет/год — найрідкісніший дроп у саду! 🌳"],["^(.+)! You got \\+(\\d+) coins 🪙$","¡$1! Recibiste +$2 monedas 🪙","$1! Ви отримали +$2 монет 🪙"],["^🧹 Uh oh — you\\'ve been assigned to mop the floor! Your (.+) (.+) is frozen for 5 minutes 🧊$","🧹 Oh no: ¡te tocó fregar el suelo! Tu $1 $2 está congelado 5 minutos 🧊","🧹 Ой — вам доручили помити підлогу! Ваше $1 $2 заморожене на 5 хвилин 🧊"],["^🧹 Uh oh — you\\'ve been assigned to mop the floor! But you have no trees to freeze… the floor is already clean\\. \\+5 consolation coins 🪙$","🧹 Oh no: ¡te tocó fregar el suelo! Pero no tienes árboles que congelar… el suelo ya está limpio. +5 monedas de consuelo 🪙","🧹 Ой — вам доручили помити підлогу! Але немає дерев для заморозки… підлога вже чиста. +5 втішних монет 🪙"],["^📢 Martin Special call-out! Your (.+) (.+) just stopped working 🌳💤 \\(you can still sell it back\\)$","📢 ¡Llamada Martin Special! Tu $1 $2 dejó de funcionar 🌳💤 (aún puedes revenderlo)","📢 Виклик Martin Special! Ваше $1 $2 щойно перестало працювати 🌳💤 (ще можна продати назад)"],["^📢 Martin Special call-out! But you have no trees working right now… \\+5 consolation coins 🪙$","📢 ¡Llamada Martin Special! Pero no tienes árboles funcionando ahora… +5 monedas de consuelo 🪙","📢 Виклик Martin Special! Але зараз немає працюючих дерев… +5 втішних монет 🪙"],["^💵 Daily cash-out limit reached \\(\\$([\\d.]+)/day\\)\\. Try again tomorrow\\.$","💵 Límite diario de retiro alcanzado ($$1/día). Inténtalo mañana.","💵 Досягнуто денного ліміту виведення ($$1/день). Спробуйте завтра."],["^💵 Only \\$(.+) of today\\'s cash-out limit left — try again tomorrow\\.$","💵 Solo quedan $$1 del límite de retiro de hoy: inténtalo mañana.","💵 Лишилося лише $$1 денного ліміту виведення — спробуйте завтра."],["^Your next free Instagram skip is in about (\\d+) hours?\\.$","Tu próximo salto gratis de Instagram es en unas $1 hora(s).","Ваш наступний безкоштовний Instagram-скіп приблизно через $1 год."],["^You need \\$([\\d,]+) to spin the (.+)\\.$","Necesitas $$1 para girar la $2.","Потрібно $$1, щоб крутити $2."],["^You need \\$([\\d,]+) to open this case\\.$","Necesitas $$1 para abrir esta caja.","Потрібно $$1, щоб відкрити цей кейс."],["^Message is too long — max (\\d+) characters\\.$","El mensaje es demasiado largo: máx. $1 caracteres.","Повідомлення задовге — макс. $1 символів."],["^You already have (\\d+) pending offers — cancel one first\\.$","Ya tienes $1 ofertas pendientes: cancela una primero.","У вас уже $1 активних пропозицій — спочатку скасуйте одну."],["^🔒 Your (.+) is already locked in another trade or limit order\\.$","🔒 Tu $1 ya está bloqueado en otro intercambio u orden límite.","🔒 Ваше $1 уже заблоковане в іншому обміні чи лімітному ордері."],["^🔒 That (.+) is locked in another trade or limit order\\.$","🔒 Ese $1 está bloqueado en otro intercambio u orden límite.","🔒 Це $1 заблоковане в іншому обміні чи лімітному ордері."],["^🔒 Your (.+) is already locked in a trade or limit order\\.$","🔒 Tu $1 ya está bloqueado en un intercambio u orden límite.","🔒 Ваше $1 уже заблоковане в обміні чи лімітному ордері."],["^🤝 Daily trade limit reached \\((\\d+)/day\\)\\. Try again tomorrow\\.$","🤝 Límite diario de intercambios alcanzado ($1/día). Inténtalo mañana.","🤝 Досягнуто денного ліміту обмінів ($1/день). Спробуйте завтра."],["^🤝 This trade has a (\\d+)% fee of \\$(.+) and you can\\'t cover it right now\\. Earn a bit more, or decline the offer\\.$","🤝 Este intercambio tiene una comisión del $1 % de $$2 y no puedes cubrirla ahora. Gana un poco más o rechaza la oferta.","🤝 Цей обмін має комісію $1% у розмірі $$2, і ви зараз не можете її покрити. Заробіть трохи більше або відхиліть пропозицію."],["^You already have (\\d+) open limit orders — close one first\\.$","Ya tienes $1 órdenes límite abiertas: cierra una primero.","У вас уже $1 відкритих лімітних ордерів — спочатку закрийте один."],["^Quantity must be 1–(\\d+)\\.$","La cantidad debe ser 1–$1.","Кількість має бути 1–$1."],["^Not enough money — escrow needs \\$(.+) \\(limit × qty\\)\\.$","Dinero insuficiente: el depósito necesita $$1 (límite × cantidad).","Недостатньо грошей — ескроу потребує $$1 (ліміт × кількість)."],["^You\\'ve reached the limit of (\\d+) messages per day\\. Try again tomorrow\\.$","Alcanzaste el límite de $1 mensajes por día. Inténtalo mañana.","Ви досягли ліміту $1 повідомлень на день. Спробуйте завтра."],["^ · escrow held (.+)$"," · depósito retenido $1"," · в ескроу $1"],["^ · filled @ (.+) \\((.+) total(.*)\\)$"," · ejecutada @ $1 ($2 total$3)"," · виконано @ $1 ($2 разом$3)"],["^ · filled @ market (.+), paid (.+) \\(half market − fee\\)$"," · ejecutada @ mercado $1, pagado $2 (mitad del mercado − comisión)"," · виконано @ ринок $1, виплачено $2 (половина ринку − комісія)"],["^5% fee on accept \\(paid by (.+)\\)$","Comisión del 5 % al aceptar (paga $1)","Комісія 5% при прийнятті (платить $1)"],["^(.+) coins/hr · base (.+)$","$1 monedas/h · base $2","$1 монет/год · база $2"],["^Open (.+) price chart$","Abrir gráfico de precios de $1","Відкрити графік цін $1"],["^(.+) price chart$","Gráfico de precios de $1","Графік цін $1"],["^🤝 Trade offers — (\\d+) waiting for you!$","🤝 Ofertas de intercambio: ¡$1 esperándote!","🤝 Пропозиції обміну — $1 чекає на вас!"],["^💸 forfeited (.+) to payout fund$","💸 perdido $1 al fondo de pagos","💸 втрачено $1 у фонд виплат"],["^⚠️ Price didn't hit by 9:00 PM PT — (.+) escrow went to the payout fund\\.$","⚠️ El precio no se alcanzó a las 9:00 PM PT: $1 en depósito fue al fondo de pagos.","⚠️ Ціна не досяглась до 9:00 PM PT — $1 з ескроу пішло у фонд виплат."],["^⌛ Market closed — price didn't hit by 9:00 PM PT, tree unlocked\\.$","⌛ Mercado cerrado: el precio no se alcanzó a las 9:00 PM PT, árbol desbloqueado.","⌛ Ринок закрито — ціна не досяглась до 9:00 PM PT, дерево розблоковано."],["^📋 Buy limit open: (.+) at ≤ (.+) — ⚠️ if price doesn't hit by 9:00 PM PT today, escrow coins go to the payout fund\\. Close before then for a full refund\\.$","📋 Compra límite abierta: $1 a ≤ $2 — ⚠️ si el precio no se alcanza hoy a las 9:00 PM PT, las monedas en depósito van al fondo de pagos. Cierra antes para reembolso total.","📋 Купівлю-ліміт відкрито: $1 за ≤ $2 — ⚠️ якщо ціна не досягнеться сьогодні до 9:00 PM PT, монети з ескроу підуть у фонд виплат. Закрийте раніше для повного повернення."],["^📋 Sell limit open: (.+) sells back automatically when market ≥ (.+) \\(pays half market\\)\\. Expires at 9:00 PM PT today — tree unlocks if unfilled\\.$","📋 Venta límite abierta: $1 se revende automáticamente cuando el mercado ≥ $2 (paga mitad del mercado). Caduca hoy a las 9:00 PM PT; el árbol se desbloquea si no se ejecuta.","📋 Продаж-ліміт відкрито: $1 продається назад автоматично, коли ринок ≥ $2 (половина ринку). Завершується сьогодні о 9:00 PM PT — дерево розблокується, якщо не виконається."]];
 I18N_PATTERNS.push(
@@ -2117,6 +2155,10 @@ function avatarHtml(me, avatar, small) {
   return `<span class="avatar${small ? ' small' : ''}" style="border-color:${hex};box-shadow:0 0 12px ${hex}66">${a.icon}</span>`;
 }
 let lbCat = localStorage.getItem('bat-lb-cat') || 'richest';
+// 🔍 Friend name-search state, shared by 👥 Friends and the Ranks empty state.
+let friendSearchState = { q: '', results: null, loading: false, error: '' };
+let friendSearchTimer = null;
+let friendSearchSeq = 0;
 if (!['richest', 'trees', 'orchard'].includes(lbCat)) lbCat = 'richest';
 function renderRetention(me) {
   // header avatar
@@ -2178,15 +2220,22 @@ function renderRetention(me) {
       b.classList.toggle('active', b.dataset.lbCat === lbCat));
     const board = lb[lbCat];
     const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
-    setHtml('lb-list', board.top.length ? board.top.map(p => `
+    const noFriends = !lb.viewerIsOwner && !(lb.friendCount > 0);
+    setHtml('lb-list', (board.top.length ? board.top.map(p => `
       <div class="lb-row${p.rank <= 3 ? ' top' + p.rank : ''}${p.isMe ? ' me' : ''}">
         <span class="lb-rank">${medals[p.rank] || '#' + p.rank}</span>
         ${avatarHtml(me, p.avatar, true)}
         <span class="lb-name">${esc(p.username)}${p.isMe ? ' (you)' : ''}</span>
         <span class="lb-value">${esc(p.valueLabel)}</span>
-        ${p.isMe ? '' : friendBtnHtml(me, p.username)}
+        ${lb.viewerIsOwner && !p.isMe ? friendBtnHtml(me, p.username) : ''}
       </div>`).join('')
-      : '<p class="muted">No players yet — be the first on the board! 🌱</p>');
+      : '<p class="muted">No players yet — be the first on the board! 🌱</p>')
+      + (noFriends ? '<p class="muted" style="text-align:center;margin-top:12px">👥 Add friends to build your scoreboard</p>' : ''));
+    $('lb-subtitle').textContent = lb.viewerIsOwner
+      ? '👑 Owner view — you see every player.'
+      : 'You and your friends only 👥';
+    $('lb-friend-search-wrap').classList.toggle('hidden', !noFriends);
+    if (noFriends) renderFriendSearch(me);
     $('lb-my-rank').textContent = lb.viewerIsOwner
       ? '👑 You are the owner — you run the orchard, so you are not ranked.'
       : (board.myRank
@@ -4054,17 +4103,82 @@ document.addEventListener('click', async e => {
 let openChatWith = '';
 let chatMsgCount = 0;
 function relOf(me, username) {
-  const d = me.friends && (me.friends.discover || [])
-    .find(p => p.username.toLowerCase() === String(username).toLowerCase());
-  return d ? d.relation : 'none';
+  const f = me && me.friends;
+  if (!f) return 'none';
+  const key = String(username).toLowerCase();
+  const has = list => (list || []).some(p => p.username.toLowerCase() === key);
+  if (has(f.friends)) return 'friend';
+  if (has(f.incomingRequests)) return 'incoming';
+  if (has(f.outgoingRequests)) return 'outgoing';
+  return 'none';
 }
 function friendBtnHtml(me, username) {
   const rel = relOf(me, username);
-  if (rel === 'friend') return '<span class="unread-badge" title="Friends">👥</span>';
-  if (rel === 'outgoing') return '<span class="muted">⏳</span>';
+  if (rel === 'friend') return '<span class="muted">👥 Friends</span>';
+  if (rel === 'outgoing') return '<span class="muted">⏳ Pending</span>';
   if (rel === 'incoming')
     return `<button type="button" class="small" data-friend-accept="${esc(username)}">Accept</button>`;
   return `<button type="button" class="small ghost" data-friend-add="${esc(username)}">➕ Add</button>`;
+}
+// 🔍 Shared name-search results (👥 Friends + Ranks empty state). Relation
+// is recomputed live from state, so Add → ⏳ Pending updates on refresh.
+function searchResultsHtml(me) {
+  const st = friendSearchState;
+  if (st.q.length < 2)
+    return '<p class="muted">Type at least 2 characters to search players by name 🔍</p>';
+  if (st.loading) return '<p class="muted">Searching…</p>';
+  if (st.error) return `<p class="err">${esc(st.error)}</p>`;
+  if (!st.results) return '';
+  if (!st.results.length) return '<p class="muted">No players found.</p>';
+  return st.results.map(p => {
+    const rel = relOf(me, p.username);
+    return `
+    <div class="friend-row">${avatarHtml(me, p.avatar, true)}
+      <div class="friend-main"><div class="friend-name">${p.online ? '<span class="online-dot"></span>' : ''}${esc(p.username)}${p.isOwner ? ' 👑' : ''}</div>
+      <div class="friend-sub">${esc(lastSeenText(p))} · 🌳 ${p.treeCount}</div></div>
+      <div class="friend-actions">${rel === 'outgoing'
+        ? `<span class="muted">⏳ Pending</span> <button type="button" class="ghost small" data-friend-cancel="${esc(p.username)}">Cancel request</button>`
+        : friendBtnHtml(me, p.username)}</div>
+    </div>`;
+  }).join('');
+}
+function renderFriendSearch(me) {
+  if (!me) return;
+  const html = searchResultsHtml(me);
+  setHtml('friend-discover', html);
+  setHtml('lb-search-results', html);
+}
+function onFriendSearchInput(e) {
+  const q = e.target.value;
+  for (const id of ['friend-search', 'lb-friend-search']) {
+    const el = $(id);
+    if (el && el !== e.target) el.value = q;
+  }
+  friendSearchState.q = q.trim();
+  friendSearchState.error = '';
+  clearTimeout(friendSearchTimer);
+  if (friendSearchState.q.length < 2) {
+    friendSearchState.results = null;
+    friendSearchState.loading = false;
+    if (state && state.me) renderFriendSearch(state.me);
+    return;
+  }
+  friendSearchState.loading = true;
+  if (state && state.me) renderFriendSearch(state.me);
+  friendSearchTimer = setTimeout(async () => {
+    const seq = ++friendSearchSeq;
+    try {
+      const data = await api('/api/friends/search', { q: friendSearchState.q });
+      if (seq !== friendSearchSeq) return; // a newer search won
+      friendSearchState.results = data.results || [];
+    } catch (err) {
+      if (seq !== friendSearchSeq) return;
+      friendSearchState.error = err.message;
+      friendSearchState.results = null;
+    }
+    friendSearchState.loading = false;
+    if (state && state.me) renderFriendSearch(state.me);
+  }, 250);
 }
 function lastSeenText(p) {
   if (p.online) return '🟢 Online now';
@@ -4107,18 +4221,8 @@ function renderFriends(me) {
       ${fr.unread ? `<span class="unread-badge">${fr.unread}</span>` : '<span class="muted">💬</span>'}
     </button>`).join('')
     : '<p class="muted">No friends yet — add players below to trade and chat.</p>');
-  // Discover / search (filter preserved across polls)
-  const q = ($('friend-search').value || '').trim().toLowerCase();
-  const disc = (f.discover || []).filter(p => !q || p.username.toLowerCase().includes(q));
-  setHtml('friend-discover', disc.length ? disc.map(p => `
-    <div class="friend-row">${avatarHtml(me, p.avatar, true)}
-      <div class="friend-main"><div class="friend-name">${p.online ? '<span class="online-dot"></span>' : ''}${esc(p.username)}${p.isOwner ? ' 👑' : ''}</div>
-      <div class="friend-sub">${esc(lastSeenText(p))} · 🌳 ${p.treeCount}</div></div>
-      <div class="friend-actions">${p.relation === 'outgoing'
-        ? `<button type="button" class="ghost" data-friend-cancel="${esc(p.username)}">Cancel request</button>`
-        : friendBtnHtml(me, p.username)}</div>
-    </div>`).join('')
-    : '<p class="muted">No players found.</p>');
+  // 🔍 Name search results (query/results preserved across polls)
+  renderFriendSearch(me);
   // Chat thread
   const inChat = openChatWith && f.friends.some(fr => fr.username === openChatWith);
   $('friends-home').classList.toggle('hidden', !!inChat);
@@ -4166,9 +4270,8 @@ document.addEventListener('click', e => {
     setTimeout(() => $('chat-input').focus(), 60);
   }
 });
-$('friend-search').addEventListener('input', () => {
-  if (state && state.me) renderFriends(state.me);
-});
+$('friend-search').addEventListener('input', onFriendSearchInput);
+$('lb-friend-search').addEventListener('input', onFriendSearchInput);
 $('chat-back').onclick = () => {
   openChatWith = '';
   if (state && state.me) renderFriends(state.me);
@@ -4264,8 +4367,16 @@ let refreshingApp = false;
 // stores the version so it never reappears until the next bump. Shown to
 // everyone once per version (new players get it as a welcome). Reopen
 // anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.21-1';
+const APP_VERSION = '2026.12.21-2';
 const CHANGELOG = [
+  {
+    version: '2026.12.21-2',
+    title: 'Friends scoreboard update',
+    items: [
+      '🏆 <b>Ranks are friends-only now</b> — your scoreboard shows you and your friends, not a huge list of random players.',
+      '🔍 <b>Find friends by name</b> — search a player\'s name in 👥 Friends (or right in Ranks) and tap ➕ Add.',
+    ],
+  },
   {
     version: '2026.12.21-1',
     title: 'Limit orders daily update',

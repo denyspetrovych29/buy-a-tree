@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.21-1';
+const APP_VERSION = '2026.12.21-2';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -1255,25 +1255,41 @@ function questsState(user) {
   });
 }
 
-// Leaderboard: players only (owner is the house, excluded from rankings).
-// Richest = balance + coin value (10 coins = $1). No vault data exposed.
-function leaderboardState(viewer) {
+// Leaderboard (🏆 Ranks): FRIENDS-ONLY for players (owner, 2026-12-21) —
+// a player sees only themself + accepted friends, so the scoreboard never
+// grows into a huge list of random people and non-friends' balances/trees
+// are never sent to them. The owner sees every player (oversight) but is
+// still not ranked themself (the house). No vault data exposed.
+function leaderboardState(viewer, viewerKey) {
   const at = now();
-  const players = Object.values(db.users).filter(u => !u.isOwner).map(u => ({
-    username: u.username,
-    avatar: avatarOf(u),
-    joinedAt: u.joinedAt,
-    richestCents: u.balanceCents,
-    treeCount: u.trees.length,
-    orchardRate: Math.round(u.trees.filter(t => !treeExpired(t, at))
-      .reduce((a, t) => a + treeYield(t), 0) * 10) / 10,
-  }));
+  const vKey = viewerKey || viewer.username.toLowerCase();
+  let visibleKeys = null; // null = everyone (owner oversight)
+  if (!viewer.isOwner) {
+    ensureFriends();
+    visibleKeys = new Set([vKey]);
+    for (const f of db.friendships) {
+      if (!f) continue;
+      if (f.aKey === vKey) visibleKeys.add(f.bKey);
+      else if (f.bKey === vKey) visibleKeys.add(f.aKey);
+    }
+  }
+  const players = Object.entries(db.users)
+    .filter(([key, u]) => !u.isOwner && (!visibleKeys || visibleKeys.has(key)))
+    .map(([, u]) => ({
+      username: u.username,
+      avatar: avatarOf(u),
+      joinedAt: u.joinedAt,
+      richestCents: u.balanceCents,
+      treeCount: u.trees.length,
+      orchardRate: Math.round(u.trees.filter(t => !treeExpired(t, at))
+        .reduce((a, t) => a + treeYield(t), 0) * 10) / 10,
+    }));
   const board = (key, fmt) => {
     const sorted = [...players].sort((a, b) => b[key] - a[key] || a.joinedAt - b.joinedAt);
     const myIdx = viewer.isOwner ? -1
       : sorted.findIndex(p => p.username.toLowerCase() === viewer.username.toLowerCase());
     return {
-      top: sorted.slice(0, 20).map((p, i) => ({
+      top: sorted.slice(0, viewer.isOwner ? 20 : 50).map((p, i) => ({
         rank: i + 1, username: p.username, avatar: p.avatar,
         value: p[key], valueLabel: fmt(p[key]),
         isMe: !viewer.isOwner && p.username.toLowerCase() === viewer.username.toLowerCase(),
@@ -1285,7 +1301,12 @@ function leaderboardState(viewer) {
   };
   const moneyLabel = c => '🪙 ' + Math.round(c / 10).toLocaleString('en-US') + ' coins';
   return {
+    // Visible count only — never leak how many non-friends exist.
     totalPlayers: players.length,
+    visiblePlayers: players.length,
+    friendCount: viewer.isOwner ? players.length
+      : players.filter(p => p.username.toLowerCase() !== vKey).length,
+    friendsOnly: !viewer.isOwner,
     viewerIsOwner: !!viewer.isOwner, // client shows 👑 instead of a rank
     richest: board('richestCents', moneyLabel),
     trees: board('treeCount', v => v + (v === 1 ? ' tree' : ' trees')),
@@ -2131,11 +2152,45 @@ function friendsState(viewer, viewerKey) {
     pendingCount: incomingReq.length,
     unreadTotal,
     chats,
-    discover: Object.entries(db.users)
-      .filter(([key]) => key !== viewerKey)
-      .sort((a, b) => a[1].joinedAt - b[1].joinedAt)
-      .map(([key, p]) => ({ ...playerCard(p, at), relation: relOf(key) })),
+    // No discover list anymore (owner, 2026-12-21): sending every player
+    // to everyone doesn't scale. Adding friends is by name search only
+    // (POST /api/friends/search). Kept as [] for older cached clients.
+    discover: [],
   };
+}
+
+// 🔍 Friend search by name (owner, 2026-12-21): partial, case-insensitive
+// username match, min 2 chars, max 10 results, never includes self (or
+// blocked players, if a block list ever exists). This replaces the old
+// discover-everyone list.
+const FRIEND_SEARCH_MIN = 2;
+const FRIEND_SEARCH_MAX = 10;
+function friendSearch(viewer, viewerKey, rawQ) {
+  const q = typeof rawQ === 'string' ? rawQ.trim().toLowerCase() : '';
+  if (q.length < FRIEND_SEARCH_MIN)
+    return { query: q, minChars: FRIEND_SEARCH_MIN, results: [] };
+  ensureFriends();
+  const at = now();
+  const blocked = new Set([]
+    .concat(Array.isArray(viewer.blockedKeys) ? viewer.blockedKeys : [])
+    .concat(Array.isArray(viewer.blockList) ? viewer.blockList : [])
+    .map(k => String(k).toLowerCase()));
+  const relationOf = key => areFriends(viewerKey, key) ? 'friend'
+    : db.friendRequests.some(r => r && r.fromKey === key && r.toKey === viewerKey) ? 'incoming'
+    : db.friendRequests.some(r => r && r.fromKey === viewerKey && r.toKey === key) ? 'outgoing'
+    : 'none';
+  const results = Object.entries(db.users)
+    .filter(([key, p]) => key !== viewerKey && !blocked.has(key)
+      && !(Array.isArray(p.blockedKeys) && p.blockedKeys.map(k => String(k).toLowerCase()).includes(viewerKey))
+      && p.username.toLowerCase().includes(q))
+    .sort((a, b) => {
+      const an = a[1].username.toLowerCase(), bn = b[1].username.toLowerCase();
+      const rank = n => n === q ? 0 : n.startsWith(q) ? 1 : 2;
+      return rank(an) - rank(bn) || an.localeCompare(bn);
+    })
+    .slice(0, FRIEND_SEARCH_MAX)
+    .map(([key, p]) => ({ ...playerCard(p, at), relation: relationOf(key) }));
+  return { query: q, minChars: FRIEND_SEARCH_MIN, results };
 }
 
 function tradesState(viewer, viewerKey) {
@@ -2477,7 +2532,7 @@ function publicState(sess) {
     thankYouRoulette: thankYouState(u), // null for everyone except Foul4urs
     streak: streakState(u),
     quests: questsState(u),
-    leaderboard: leaderboardState(u),
+    leaderboard: leaderboardState(u, sess.key),
     trades: tradesState(u, sess.key),
     friends: friendsState(u, sess.key),
     limitOrders: limitOrdersState(u, sess.key),
@@ -3489,6 +3544,14 @@ const routes = {
     sendJson(res, 200, state);
   },
 
+
+  // 🔍 Search players by name to add as friends (partial, min 2 chars).
+  'POST /api/friends/search': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const body = await readBody(req);
+    sendJson(res, 200, friendSearch(sess.user, sess.key, body.q));
+  },
 
   // 👥 Send a friend request (reverse pending request = instant accept).
   'POST /api/friends/request': async (req, res) => {
