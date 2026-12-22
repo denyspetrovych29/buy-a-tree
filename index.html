@@ -1108,6 +1108,16 @@
   #hud-ig{display:none;min-width:44px;min-height:44px;border-radius:50%;padding:0;
     background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3)}
   body.play-mode #hud-ig{display:block}
+  #hud-tasks{display:none;position:relative;min-width:44px;min-height:44px;border-radius:50%;padding:0;
+    background:rgba(255,255,255,.12);border:1px solid rgba(255,214,140,.6)}
+  body.play-mode #hud-tasks{display:block}
+  #hud-tasks-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;
+    border-radius:999px;background:#e63946;color:#fff;font-size:.72rem;font-weight:900;
+    display:flex;align-items:center;justify-content:center;border:2px solid #fff;padding:0 4px}
+  #hud-tasks-badge.hidden{display:none}
+  .daily-task{border:2px solid rgba(163,230,53,.35);border-radius:16px;padding:12px;margin:10px 0}
+  .daily-task.claimable{border-color:var(--gold);box-shadow:0 0 14px rgba(251,191,36,.35)}
+  .daily-task.claimed{opacity:.65}
   body.play-mode #app-balance,body.play-mode #app-leaves{margin:0;background:rgba(0,0,0,.38);
     border:1px solid rgba(255,214,140,.5);color:#ffe9a8}
   body.play-mode #owner-mode-bar{position:fixed;top:calc(74px + var(--sat));
@@ -1257,6 +1267,7 @@
     <span id="app-balance"></span><span id="app-leaves"></span><span id="hud-land" title="Land plots"></span>
     <span id="hud-market" role="status"></span>
     <button id="hud-ig" type="button" title="Instagram rewards" aria-label="Instagram rewards">📸</button>
+    <button id="hud-tasks" type="button" title="Daily tasks" aria-label="Daily tasks">📋<span id="hud-tasks-badge" class="hidden"></span></button>
     <p>Buy trees, collect coins every hour. 🪙</p>
     <button id="support-shop-btn" type="button">❤️ Support / 💎 Shop</button>
     <div id="owner-mode-bar" class="hidden">
@@ -1350,6 +1361,7 @@
       <button id="menu-close" type="button" aria-label="Close menu">✕</button>
       <h2 style="padding-right:52px">☰ Menu</h2>
       <nav class="owner-subtabs menu-subtabs" id="menu-subtabs" aria-label="Menu sections">
+        <button type="button" data-menu-tab="tasks">📋 Daily tasks<span class="subtab-badge hidden" id="tasks-badge"></span></button>
         <button type="button" data-menu-tab="support">❤️ Support</button>
         <button type="button" data-menu-tab="friends">👥 Friends<span class="subtab-badge hidden" id="friends-badge"></span></button>
         <button type="button" data-menu-tab="rules">📜 Rules</button>
@@ -1372,6 +1384,14 @@
       </div>
 
       
+      <div class="menu-subpanel hidden" id="menu-panel-tasks">
+        <div id="tasks-login" class="hidden">
+          <h2>📋 Daily tasks</h2>
+          <p class="muted">Log in to see today's tasks.</p>
+        </div>
+        <div id="tasks-body"></div>
+      </div>
+
       <div class="menu-subpanel hidden" id="menu-panel-support">
         <div id="support-login" class="hidden">
           <h2>❤️ Support</h2>
@@ -1428,6 +1448,10 @@
       <details class="acc">
         <summary>🌱 Land <span class="acc-sum">12 plots to start · buy more to plant more</span></summary>
         <div class="acc-body"><p>Every tree needs a plot. New players start with <b>12 plots</b>; expand in the Shop building or by tapping the 🔒 locked land: <b>+6 plots 🪙 5,000 · +12 plots 🪙 12,000 · +24 plots 🪙 30,000</b> (price +25% each land purchase). When your land is full you must buy more land before planting. The farm turns <b>sideways automatically</b> — just turn your phone. Tap buildings — Shop, Market stalls, Roulette pavilion, Ranks signpost, mailbox for Friends.</p></div>
+      </details>
+      <details class="acc">
+        <summary>📋 Daily tasks <span class="acc-sum">3 fresh tasks every day</span></summary>
+        <div class="acc-body"><p>Every day you get <b>3 daily tasks</b> (collect coins, spin, trade, message friends…). Finish one and claim 🪙 coins or 💎 Golden Leaves. Tasks reset at <b>midnight PT</b>. Open them from the 📋 notice board by the farmhouse or the 📋 button at the top.</p></div>
       </details>
       <details class="acc">
         <summary>📈 Market <span class="acc-sum">Open 7 AM–9 PM PT · prices move like crypto</span></summary>
@@ -2454,6 +2478,57 @@ I18N_PATTERNS.push(
    "Недостатньо монет — ця земля коштує 🪙 $1."]
 );
 
+Object.assign(I18N_DICT, {
+  "Daily tasks & grounded farm update": ["Actualización de tareas diarias y granja firme", "Оновлення щоденних завдань і міцної ферми"],
+  "🌳 <b>Trees are back</b> — fixed a bug where groves slowly disappeared from the farm after the smoothness update. Your trees were never lost.":
+    ["🌳 <b>Los árboles volvieron</b>: corregido un error donde las arboledas desaparecían poco a poco tras la actualización de fluidez. Tus árboles nunca se perdieron.",
+     "🌳 <b>Дерева повернулися</b> — виправлено помилку, через яку гаї поступово зникали з ферми після оновлення плавності. Ваші дерева ніколи не губилися."],
+  "🏠 <b>Houses grounded, more 3D</b> — buildings now sit on stone foundations with porch steps and contact shadows, deeper roof overhangs and shaded walls.":
+    ["🏠 <b>Casas firmes, más 3D</b>: los edificios ahora se apoyan en cimientos de piedra con escalones y sombras de contacto, aleros más profundos y paredes sombreadas.",
+     "🏠 <b>Будинки на землі, більше 3D</b> — будівлі тепер стоять на кам'яних фундаментах зі сходами й контактними тінями, глибшими звісами даху та затіненими стінами."],
+  "📋 <b>Daily tasks</b> — 3 fresh tasks every day, resetting at midnight PT. Claim 🪙 coins or 💎 Golden Leaves from the notice board by the farmhouse.":
+    ["📋 <b>Tareas diarias</b>: 3 tareas nuevas cada día, se reinician a medianoche PT. Reclama 🪙 monedas o 💎 Hojas Doradas en el tablón junto a la casa.",
+     "📋 <b>Щоденні завдання</b> — 3 нові завдання щодня, скидання опівночі PT. Забирайте 🪙 монети або 💎 Золоте листя з дошки оголошень біля будинку."],
+  "📋 Daily tasks": ["📋 Tareas diarias", "📋 Щоденні завдання"],
+  "Daily tasks": ["Tareas diarias", "Щоденні завдання"],
+  "Log in to see today's tasks.": ["Inicia sesión para ver las tareas de hoy.", "Увійдіть, щоб побачити сьогоднішні завдання."],
+  "TASKS": ["TAREAS", "ЗАВДАННЯ"],
+  "Collect 300 coins": ["Recoge 300 monedas", "Зберіть 300 монет"],
+  "Collect 1,000 coins": ["Recoge 1.000 monedas", "Зберіть 1 000 монет"],
+  "Collect from 3 groves": ["Recoge de 3 arboledas", "Зберіть із 3 гаїв"],
+  "Buy a tree": ["Compra un árbol", "Купіть дерево"],
+  "Spin a roulette": ["Gira una ruleta", "Крутіть рулетку"],
+  "Spin roulettes 3 times": ["Gira ruletas 3 veces", "Крутіть рулетку 3 рази"],
+  "Make a trade with a friend": ["Haz un intercambio con un amigo", "Обміняйтеся з другом"],
+  "Visit the Tree Market": ["Visita el Mercado de Árboles", "Відвідайте Ринок дерев"],
+  "Send 2 messages to friends": ["Envía 2 mensajes a amigos", "Надішліть 2 повідомлення друзям"],
+  "Claim your daily streak": ["Reclama tu racha diaria", "Заберіть щоденну серію"],
+  "Sell a tree back": ["Vende un árbol", "Продайте дерево назад"],
+  "Place a limit order": ["Crea una orden límite", "Створіть лімітний ордер"],
+  "Daily task reward already claimed.": ["Recompensa de tarea diaria ya reclamada.", "Нагороду за щоденне завдання вже отримано."],
+  "Daily task not complete yet — keep going! 🌱": ["Tarea diaria aún no completa: ¡sigue! 🌱", "Щоденне завдання ще не виконано — продовжуйте! 🌱"],
+  "That task is not on today's board.": ["Esa tarea no está en el tablón de hoy.", "Цього завдання немає на сьогоднішній дошці."],
+  "3 fresh tasks every day": ["3 tareas nuevas cada día", "3 нові завдання щодня"],
+});
+I18N_PATTERNS.push(
+  ["^3 fresh tasks every day — new ones at midnight PT \\(in (\\d+)h (\\d+)m\\)\\. Tap the 📋 notice board by the farmhouse anytime\\.$",
+   "3 tareas nuevas cada día: nuevas a medianoche PT (en $1h $2m). Toca el tablón 📋 junto a la casa cuando quieras.",
+   "3 нові завдання щодня — нові опівночі PT (за $1г $2хв). Торкайтеся дошки 📋 біля будинку будь-коли."],
+  ["^(\\d+) / 3 done today$", "$1 / 3 hechas hoy", "$1 / 3 виконано сьогодні"],
+  ["^(\\d+) / 3 done today — all tasks complete! 🎉$",
+   "$1 / 3 hechas hoy: ¡todas las tareas completas! 🎉",
+   "$1 / 3 виконано сьогодні — усі завдання виконано! 🎉"],
+  ["^🎁 Claim 🪙 ([\\d,]+) coins$", "🎁 Reclamar 🪙 $1 monedas", "🎁 Забрати 🪙 $1 монет"],
+  ["^🎁 Claim 💎 ([\\d,]+) Golden Leaves$", "🎁 Reclamar 💎 $1 Hojas Doradas", "🎁 Забрати 💎 $1 Золотого листя"],
+  ["^Reward: 💎 ([\\d,]+) Golden Leaves$", "Recompensa: 💎 $1 Hojas Doradas", "Нагорода: 💎 $1 Золотого листя"],
+  ["^📋 Daily task complete: (.+) — \\+🪙 ([\\d,]+) coins!$",
+   "📋 Tarea diaria completa: $1 — +🪙 $2 monedas!",
+   "📋 Щоденне завдання виконано: $1 — +🪙 $2 монет!"],
+  ["^📋 Daily task complete: (.+) — \\+💎 (\\d+) Golden Leaves!$",
+   "📋 Tarea diaria completa: $1 — +💎 $2 Hojas Doradas!",
+   "📋 Щоденне завдання виконано: $1 — +💎 $2 Золотого листя!"]
+);
+
 const I18N_LANGS = ['en', 'es', 'uk'];
 let currentLang = 'en';
 try {
@@ -3048,6 +3123,7 @@ function gardenLayout(groups, emptyCount = 6, land = null) {
       { kind: 'ranks', x: 2620, y: 430, hw: 72, top: 165 },
       { kind: 'barn', x: 2620, y: 820, hw: 150, top: 235 },
       { kind: 'support', x: 300, y: 1300, hw: 76, top: 210 },
+      { kind: 'tasks', x: 575, y: 610, hw: 70, top: 155 },
     ],
     // Camera may roam past the farm core — terrain fills everywhere,
     // so there is never a cut-off edge.
@@ -3161,12 +3237,12 @@ const garden = {
   pointers: new Map(), raf: 0, lastTs: 0, particles: [], floaters: [],
   farmLeaves: [], leafTimer: 0, farm: farmInitAnimals(),
   selected: null, fitted: false, pinchDist: 0, pinchMid: null,
-  badges: { market: 0, friends: 0 },
+  badges: { market: 0, friends: 0, tasks: 0 },
   downAt: 0, downPos: null, moved: 0, collecting: false,
   // ⚡ adaptive quality: EMA frame time drives DPR / particle caps
   perf: { ema: 16.7, tier: 0, frames: 0, cool: 0 },
   phase: 'day', phaseAt: -1e9, frameT: 0,
-  drawItems: null, drawItemsSig: '', drawItemsBase: 0,
+  drawItems: null, drawItemsSig: '', drawItemsBase: 0, drawItemsBaseItems: [],
 };
 // Canvas helpers used by the ported farm drawing code (gctx/gview are
 // set at the start of every gardenDraw).
@@ -3592,22 +3668,90 @@ function farmDrawCropField(t){
   gctx.strokeStyle="#5d3a1a"; gctx.lineWidth=4;
   gctx.beginPath(); gctx.roundRect(x,y,w,h,26); gctx.stroke();
 }
-function farmIsoBox(x,y,w,d,h,wallL,wallR){
-  /* y = ground center; w half-width, d depth skew */
-  farmPoly([[x-w,y-d],[x,y],[x,y-h],[x-w,y-d-h]],wallL);           /* left wall */
-  farmPoly([[x,y],[x+w,y-d],[x+w,y-d-h],[x,y-h]],wallR);           /* right wall */
+function farmGroundShadow(x,y,w,d){
+  /* tight contact shadow hugging the footprint — buildings sit ON
+     the ground instead of hovering over a detached ellipse */
+  gctx.fillStyle="rgba(20,50,15,.30)";
+  farmEllipse(x+10,y+10,w+22,Math.max(16,d*.66)); gctx.fill();
+  gctx.fillStyle="rgba(20,50,15,.28)";
+  farmEllipse(x+4,y+6,w*.82,Math.max(11,d*.44)); gctx.fill();
+}
+function farmFoundation(x,y,w,d,depth){
+  /* stone plinth: expanded footprint rim + two front faces dropping
+     to the grass, so walls visibly meet the ground */
+  var L=[x-w-12,y-d+6], F=[x,y+11], R=[x+w+12,y-d+6], B=[x,y-2*d-1];
+  farmPoly([L,F,[F[0],F[1]+depth],[L[0],L[1]+depth]],"#8d8578");       /* left face */
+  farmPoly([F,R,[R[0],R[1]+depth],[F[0],F[1]+depth]],"#a39a89");       /* right face */
+  farmPoly([L,F,R,B],"#c9c0ab");                                       /* top rim */
+  gctx.strokeStyle="rgba(70,62,48,.55)"; gctx.lineWidth=2;
+  gctx.beginPath(); gctx.moveTo(L[0],L[1]+depth); gctx.lineTo(F[0],F[1]+depth);
+  gctx.lineTo(R[0],R[1]+depth); gctx.stroke();
+  /* stone joints */
+  gctx.strokeStyle="rgba(70,62,48,.35)"; gctx.lineWidth=1.6;
+  [-.55,0,.55].forEach(function(f){
+    gctx.beginPath();
+    gctx.moveTo(x+f*w, y+11-Math.abs(f)*d+2);
+    gctx.lineTo(x+f*w, y+11-Math.abs(f)*d+depth-2); gctx.stroke();
+  });
+  /* porch steps at the front corner */
+  farmPoly([[x-30,y+13+depth],[x+30,y+13+depth],[x+42,y+26+depth],[x-42,y+26+depth]],"#b7ad97");
+  farmPoly([[x-42,y+26+depth],[x+42,y+26+depth],[x+42,y+33+depth],[x-42,y+33+depth]],"#968c76");
+}
+function farmIsoBox(x,y,w,d,h,wallL,wallR,opts){
+  /* y = ground front corner; w half-width, d depth skew */
+  var grounded = !(opts && opts.foundation === false) && h > 50;
+  if (grounded) { farmGroundShadow(x,y,w,d); farmFoundation(x,y,w,d,Math.min(22,h*.2)); }
+  /* walls with vertical light falloff (lit top, shaded base) */
+  var gl=gctx.createLinearGradient(0,y-h,0,y);
+  gl.addColorStop(0,farmShade(wallL,.14)); gl.addColorStop(.75,wallL);
+  gl.addColorStop(1,farmShade(wallL,-.22));
+  var gr=gctx.createLinearGradient(0,y-h,0,y);
+  gr.addColorStop(0,farmShade(wallR,.2)); gr.addColorStop(.75,wallR);
+  gr.addColorStop(1,farmShade(wallR,-.16));
+  farmPoly([[x-w,y-d],[x,y],[x,y-h],[x-w,y-d-h]],gl);           /* left wall */
+  farmPoly([[x,y],[x+w,y-d],[x+w,y-d-h],[x,y-h]],gr);           /* right wall */
   farmPoly([[x-w,y-d-h],[x,y-h],[x+w,y-d-h],[x,y-2*d-h]],farmShade(wallR,.18)); /* top */
+  /* wall panel seams + corner edge highlight + base trim */
+  gctx.strokeStyle="rgba(60,40,20,.20)"; gctx.lineWidth=2;
+  [-.5,.5].forEach(function(f){
+    gctx.beginPath();
+    gctx.moveTo(x+f*w, y-Math.abs(f)*d);
+    gctx.lineTo(x+f*w, y-Math.abs(f)*d-h); gctx.stroke();
+  });
+  gctx.strokeStyle="rgba(255,255,255,.4)"; gctx.lineWidth=2.4;
+  gctx.beginPath(); gctx.moveTo(x,y-h); gctx.lineTo(x,y); gctx.stroke();
+  gctx.strokeStyle="rgba(60,40,20,.4)"; gctx.lineWidth=3;
+  gctx.beginPath(); gctx.moveTo(x-w,y-d); gctx.lineTo(x,y); gctx.lineTo(x+w,y-d); gctx.stroke();
 }
 function farmIsoRoof(x,y,w,d,h,rh,color){
-  var topY=y-h, ridgeY=topY-rh;
-  farmPoly([[x-w-14,topY-d],[x,topY+8],[x,ridgeY],[x-w-14,topY-d-rh+14]],farmShade(color,-.16));
-  farmPoly([[x,topY+8],[x+w+14,topY-d],[x+w+14,topY-d-rh+14],[x,ridgeY]],color);
-  farmPoly([[x-w-14,topY-d-rh+14],[x,ridgeY],[x+w+14,topY-d-rh+14],[x,topY-2*d-rh+8]],farmShade(color,.14));
-  gctx.strokeStyle=farmShade(color,-.3); gctx.lineWidth=3; gctx.lineCap="round";
-  gctx.beginPath(); gctx.moveTo(x,ridgeY); gctx.lineTo(x,topY-2*d-rh+8); gctx.stroke();
+  var topY=y-h, ridgeY=topY-rh, ov=24; /* deep overhang */
+  /* fascia shadow band under the eaves, cast on the walls */
+  farmPoly([[x-w-6,topY-d+16],[x,topY+22],[x,topY+2],[x-w-6,topY-d-2]],"rgba(40,25,10,.28)");
+  farmPoly([[x,topY+22],[x+w+6,topY-d+16],[x+w+6,topY-d-2],[x,topY+2]],"rgba(40,25,10,.2)");
+  var gl=gctx.createLinearGradient(0,ridgeY,0,topY+10);
+  gl.addColorStop(0,farmShade(color,-.02)); gl.addColorStop(1,farmShade(color,-.3));
+  var gr=gctx.createLinearGradient(0,ridgeY,0,topY+10);
+  gr.addColorStop(0,farmShade(color,.22)); gr.addColorStop(1,farmShade(color,-.08));
+  farmPoly([[x-w-ov,topY-d+4],[x,topY+12],[x,ridgeY],[x-w-ov,topY-d-rh+18]],gl);
+  farmPoly([[x,topY+12],[x+w+ov,topY-d+4],[x+w+ov,topY-d-rh+18],[x,ridgeY]],gr);
+  farmPoly([[x-w-ov,topY-d-rh+18],[x,ridgeY],[x+w+ov,topY-d-rh+18],[x,topY-2*d-rh+4]],farmShade(color,.16));
+  /* shingle rows following the roof planes */
+  gctx.strokeStyle="rgba(0,0,0,.18)"; gctx.lineWidth=2;
+  [.3,.55,.8].forEach(function(f){
+    gctx.beginPath();
+    gctx.moveTo(x-w-ov+(w+ov)*f*.4, topY-d+4-(rh-14)*f);
+    gctx.lineTo(x, topY+12-(rh+12)*f);
+    gctx.lineTo(x+w+ov-(w+ov)*f*.4, topY-d+4-(rh-14)*f);
+    gctx.stroke();
+  });
+  /* ridge cap highlight */
+  gctx.strokeStyle=farmShade(color,.42); gctx.lineWidth=4; gctx.lineCap="round";
+  gctx.beginPath(); gctx.moveTo(x,ridgeY); gctx.lineTo(x,topY-2*d-rh+4); gctx.stroke();
+  gctx.strokeStyle=farmShade(color,-.35); gctx.lineWidth=2;
+  gctx.beginPath(); gctx.moveTo(x-w-ov,topY-d+4); gctx.lineTo(x,topY+12);
+  gctx.lineTo(x+w+ov,topY-d+4); gctx.stroke();
 }
 function farmDrawFarmhouse(x,y,t){
-  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+16,150,38); gctx.fill();
   farmIsoBox(x,y,104,52,104,"#f3e2c2","#e8d0a8");
   /* door + windows on right wall */
   farmPoly([[x+18,y-12],[x+52,y-29],[x+52,y-82],[x+18,y-65]],"#7a4a26");
@@ -3633,7 +3777,6 @@ function farmDrawFarmhouse(x,y,t){
   [-66,-32].forEach(function(off){ farmCircle(x+off,y-52,5); gctx.fill(); farmCircle(x+off+12,y-47,5); gctx.fill(); });
 }
 function farmDrawBarn(x,y){
-  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+16,165,42); gctx.fill();
   farmIsoBox(x,y,118,58,112,"#b03a30","#c44438");
   /* white trim + big X door (right wall) */
   farmPoly([[x+8,y-6],[x+78,y-41],[x+78,y-104],[x+8,y-69]],"#8f2d24","#ffffff",4);
@@ -3646,7 +3789,8 @@ function farmDrawBarn(x,y){
   farmIsoRoof(x,y,118,58,112,58,"#7a4a3a");
   /* silo */
   var sx=x-158, sy=y-6;
-  gctx.fillStyle="rgba(0,0,0,.18)"; farmEllipse(sx,sy+10,44,14); gctx.fill();
+  farmGroundShadow(sx,sy,40,20);
+  gctx.fillStyle="#8d8578"; farmEllipse(sx,sy+4,40,12); gctx.fill();
   gctx.fillStyle="#c9d4dc"; gctx.fillRect(sx-34,sy-168,68,168);
   gctx.fillStyle="#aebfca"; gctx.fillRect(sx+8,sy-168,26,168);
   gctx.fillStyle="#e6eef3"; farmEllipse(sx,sy-168,34,12); gctx.fill();
@@ -3656,7 +3800,6 @@ function farmDrawBarn(x,y){
   [-130,-92,-54].forEach(function(off){ gctx.beginPath(); gctx.moveTo(sx-34,sy+off); gctx.lineTo(sx+34,sy+off); gctx.stroke(); });
 }
 function farmDrawMarketStall(x,y,t){
-  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+14,128,34); gctx.fill();
   farmIsoBox(x,y,92,44,58,"#a9743f","#bd854a");
   /* crates of produce on counter */
   [["#e63946",-58],["#ffb26b",-18],["#7ed957",24],["#c77dff",62]].forEach(function(c){
@@ -3669,6 +3812,7 @@ function farmDrawMarketStall(x,y,t){
   /* posts + striped awning */
   gctx.strokeStyle="#7a4a26"; gctx.lineWidth=8; gctx.lineCap="round";
   [[-96,-20],[96,-20],[-96,-66],[96,-66]].forEach(function(p){
+    gctx.fillStyle="rgba(20,50,15,.3)"; farmEllipse(x+p[0]+3,y+p[1]+47,13,5); gctx.fill();
     gctx.beginPath(); gctx.moveTo(x+p[0],y+p[1]+44); gctx.lineTo(x+p[0],y+p[1]-66); gctx.stroke();
   });
   var sway=Math.sin(t*.0018)*2;
@@ -3701,7 +3845,9 @@ function farmDrawRouletteWheel(x,y,t){
   gctx.fillStyle='rgba(60,36,12,.92)'; gctx.fillText('🎡 ROULETTE',x,y+92);
 }
 function farmDrawRanksSign(x,y){
+  farmGroundShadow(x,y+16,52,24);
   gctx.fillStyle='#6b4423'; gctx.fillRect(x-7,y-96,14,116);
+  gctx.fillStyle='#8d8578'; farmEllipse(x,y+20,24,8); gctx.fill();
   gctx.fillStyle='#8a5a2b'; gctx.strokeStyle='#5b3a17'; gctx.lineWidth=4;
   gctx.beginPath(); gctx.roundRect(x-76,y-150,152,62,12); gctx.fill(); gctx.stroke();
   gctx.font='900 27px system-ui'; gctx.textAlign='center'; gctx.fillStyle='#fff3cf';
@@ -3725,7 +3871,6 @@ function farmDrawBadge(x,y,n){
   gctx.textBaseline="alphabetic";
 }
 function farmDrawShopBuilding(x,y,t){
-  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+16,140,36); gctx.fill();
   farmIsoBox(x,y,96,48,96,"#ffe9c4","#f7d9a0");
   /* big shop window + door */
   farmPoly([[x-78,y-34],[x-18,y-64],[x-18,y-104],[x-78,y-74]],"#bfe8ff","#8a5a2e",3);
@@ -3740,10 +3885,20 @@ function farmDrawShopBuilding(x,y,t){
   farmDrawBuildingSign(x,y-196,"SHOP","🛒");
 }
 function farmDrawRoulettePavilion(x,y,t){
-  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+18,128,34); gctx.fill();
+  farmGroundShadow(x,y,112,52);
+  /* wooden deck platform the pavilion stands on */
+  farmPoly([[x-118,y-46],[x,y+16],[x+118,y-46],[x,y-108]],"#a9743f");
+  farmPoly([[x-118,y-46],[x,y+16],[x,y+30],[x-118,y-32]],"#7c5227");
+  farmPoly([[x,y+16],[x+118,y-46],[x+118,y-32],[x,y+30]],"#8a5a2e");
+  gctx.strokeStyle="rgba(70,45,20,.45)"; gctx.lineWidth=2;
+  [-70,-35,0,35,70].forEach(function(off){
+    gctx.beginPath(); gctx.moveTo(x+off,y-46+Math.abs(off)*.0-30+Math.abs(off)*.52);
+    gctx.lineTo(x+off*.2,y+8); gctx.stroke();
+  });
   /* pavilion posts + canopy */
   gctx.strokeStyle="#7a4a26"; gctx.lineWidth=9; gctx.lineCap="round";
   [[-92,6],[92,6],[-92,-40],[92,-40]].forEach(function(p){
+    gctx.fillStyle="rgba(20,50,15,.3)"; farmEllipse(x+p[0]+3,y+p[1]+3,14,5); gctx.fill();
     gctx.beginPath(); gctx.moveTo(x+p[0],y+p[1]); gctx.lineTo(x+p[0],y+p[1]-128); gctx.stroke(); });
   for(var i=0;i<8;i++){ var ax=x-112+i*28;
     farmPoly([[ax,y-128],[ax+28,y-128],[ax+14,y-178],[ax-14,y-178]],i%2?"#ffffff":"#9b5de5"); }
@@ -3753,9 +3908,10 @@ function farmDrawRoulettePavilion(x,y,t){
   farmDrawBuildingSign(x,y-226,"ROULETTE","🎡");
 }
 function farmDrawMailbox(x,y,t){
-  gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+12,54,16); gctx.fill();
+  farmGroundShadow(x,y,44,22);
   gctx.fillStyle="#6b4423"; gctx.fillRect(x-6,y-58,12,62);
-  farmIsoBox(x,y-52,44,22,44,"#3a86ff","#2f6fd6");
+  gctx.fillStyle="#8d8578"; farmEllipse(x,y+4,20,7); gctx.fill(); /* post footing */
+  farmIsoBox(x,y-52,44,22,44,"#3a86ff","#2f6fd6",{foundation:false});
   gctx.fillStyle="#fff"; gctx.font="900 30px system-ui"; gctx.textAlign="center";
   gctx.fillText("✉️",x,y-66);
   /* red flag up when friends badge */
@@ -3765,6 +3921,35 @@ function farmDrawMailbox(x,y,t){
   farmPoly([[x+40,y-118],[x+72,y-110],[x+40,y-100]],gctx.fillStyle);
   farmDrawBuildingSign(x,y-160,"FRIENDS","👥");
   farmDrawBadge(x+52,y-128,garden.badges.friends);
+}
+function farmDrawNoticeBoard(x,y,t){
+  farmGroundShadow(x,y,64,26);
+  /* posts with footings */
+  gctx.fillStyle="#6b4423";
+  gctx.fillRect(x-52,y-104,13,108); gctx.fillRect(x+39,y-104,13,108);
+  gctx.fillStyle="#8d8578";
+  farmEllipse(x-45,y+5,17,6); gctx.fill(); farmEllipse(x+45,y+5,17,6); gctx.fill();
+  /* board with depth edge */
+  gctx.fillStyle="#7c5227"; gctx.beginPath(); gctx.roundRect(x-68,y-148,136,92,10); gctx.fill();
+  gctx.fillStyle="#a9743f"; gctx.beginPath(); gctx.roundRect(x-68,y-154,136,92,10); gctx.fill();
+  gctx.strokeStyle="#5b3a17"; gctx.lineWidth=3.5;
+  gctx.beginPath(); gctx.roundRect(x-68,y-154,136,92,10); gctx.stroke();
+  /* little roof */
+  farmPoly([[x-80,y-150],[x,y-182],[x+80,y-150],[x+64,y-142],[x,y-166],[x-64,y-142]],"#c8503c");
+  /* pinned task notes */
+  [[-44,-138,"#fff8ea",-.06],[2,-142,"#ffe9a8",.05],[-22,-104,"#d9f99d",.03],[30,-106,"#fff8ea",-.04]]
+  .forEach(function(n){
+    gctx.save(); gctx.translate(x+n[0]+17,y+n[1]+16); gctx.rotate(n[3]);
+    gctx.fillStyle="rgba(0,0,0,.18)"; gctx.fillRect(-15,-13,34,34);
+    gctx.fillStyle=n[2]; gctx.fillRect(-17,-16,34,34);
+    gctx.fillStyle="#e63946"; farmCircle(0,-13,3.6); gctx.fill();
+    gctx.strokeStyle="rgba(90,70,40,.65)"; gctx.lineWidth=2;
+    [-4,3,10].forEach(function(off){
+      gctx.beginPath(); gctx.moveTo(-11,off); gctx.lineTo(11,off); gctx.stroke(); });
+    gctx.restore();
+  });
+  farmDrawBuildingSign(x,y-216,"TASKS","📋");
+  farmDrawBadge(x+66,y-196,garden.badges.tasks);
 }
 function farmDrawGoldenTree(x,y,t){
   gctx.fillStyle="rgba(0,0,0,.2)"; farmEllipse(x,y+14,86,24); gctx.fill();
@@ -3843,15 +4028,24 @@ function farmDrawBarrel(x,y,s){
 }
 function farmFenceRun(x1,y1,x2,y2){
   var len=Math.hypot(x2-x1,y2-y1), n=Math.max(2,Math.round(len/52));
-  gctx.strokeStyle="#8a5a2e"; gctx.lineWidth=6; gctx.lineCap="round";
+  /* ground shadow line under the run */
+  gctx.strokeStyle="rgba(20,50,15,.28)"; gctx.lineWidth=9; gctx.lineCap="round";
+  gctx.beginPath(); gctx.moveTo(x1+7,y1+7); gctx.lineTo(x2+7,y2+7); gctx.stroke();
+  gctx.strokeStyle="#8a5a2e"; gctx.lineWidth=6;
   [.32,.62].forEach(function(f){
     gctx.beginPath();
     gctx.moveTo(x1,y1-44*f); gctx.lineTo(x2,y2-44*f); gctx.stroke();
+    gctx.strokeStyle="rgba(255,230,180,.5)"; gctx.lineWidth=2;
+    gctx.beginPath();
+    gctx.moveTo(x1,y1-44*f-3); gctx.lineTo(x2,y2-44*f-3); gctx.stroke();
+    gctx.strokeStyle="#8a5a2e"; gctx.lineWidth=6;
   });
   for(var i=0;i<=n;i++){
     var px=x1+(x2-x1)*i/n, py=y1+(y2-y1)*i/n;
     gctx.fillStyle="#bd854a"; gctx.strokeStyle="#8a5a2e"; gctx.lineWidth=1.6;
+    gctx.fillStyle="rgba(20,50,15,.3)"; farmEllipse(px+5,py+4,13,4.5); gctx.fill();
     farmPoly([[px-6,py],[px-6,py-42],[px,py-50],[px+6,py-42],[px+6,py]],"#bd854a","#8a5a2e",1.6);
+    farmPoly([[px,py],[px,py-50],[px+6,py-42],[px+6,py]],"rgba(90,55,20,.35)");
   }
 }
 function farmDrawDecor(){
@@ -3912,6 +4106,11 @@ function farmCanopyBlob(x,y,r,colors,seed){
   gctx.fillStyle=colors[2]; farmCircle(x-r*.24,y-r*.28,r*.74); gctx.fill();
   gctx.fillStyle=colors[3]; farmCircle(x-r*.36,y-r*.42,r*.44); gctx.fill();
   gctx.fillStyle="rgba(255,255,255,.20)"; farmCircle(x-r*.44,y-r*.52,r*.2); gctx.fill();
+  /* underside shade + sun rim for round 3D volume */
+  gctx.strokeStyle="rgba(0,40,0,.28)"; gctx.lineWidth=r*.16; gctx.lineCap="round";
+  gctx.beginPath(); gctx.arc(x,y,r*.86,Math.PI*.18,Math.PI*.82); gctx.stroke();
+  gctx.strokeStyle="rgba(255,255,220,.5)"; gctx.lineWidth=r*.09;
+  gctx.beginPath(); gctx.arc(x,y,r*.9,Math.PI*1.08,Math.PI*1.52); gctx.stroke();
   /* leaf speckle */
   gctx.fillStyle="rgba(0,0,0,.13)";
   for(var i=0;i<5;i++){
@@ -3922,7 +4121,8 @@ function farmCanopyBlob(x,y,r,colors,seed){
 function farmDrawTree(g,tr,t){
   var sway=Math.sin(t*.0011+tr.phase)*2.4;
   gctx.save(); gctx.translate(tr.x,tr.y); gctx.scale(tr.s,tr.s);
-  gctx.fillStyle="rgba(0,0,0,.22)"; farmEllipse(8,8,48,15); gctx.fill();
+  gctx.fillStyle="rgba(20,50,15,.32)"; farmEllipse(10,9,52,16); gctx.fill();
+  gctx.fillStyle="rgba(20,50,15,.3)"; farmEllipse(2,6,26,9); gctx.fill();
   if(g.premium){
     var pulse=.55+Math.sin(t*.003)*.2;
     var glow=gctx.createRadialGradient(0,-80,6,0,-80,110);
@@ -4315,19 +4515,20 @@ function gardenBuildDrawItems(layout) {
   // Built once per orchard layout (not per frame): closures read the
   // current frame time from garden.frameT.
   const items = [
-    { y: 490, fn: () => farmDrawFarmhouse(380, 470, garden.frameT) },
-    { y: 540, fn: () => farmDrawMailbox(760, 520, garden.frameT) },
-    { y: 490, fn: () => farmDrawShopBuilding(1120, 470, garden.frameT) },
-    { y: 840, fn: () => farmDrawBarn(2620, 820) },
-    { y: 490, fn: () => { farmDrawMarketStall(1620, 470, garden.frameT);
+    { y: 488, fn: () => farmDrawFarmhouse(380, 470, garden.frameT) },
+    { y: 524, fn: () => farmDrawMailbox(760, 520, garden.frameT) },
+    { y: 488, fn: () => farmDrawShopBuilding(1120, 470, garden.frameT) },
+    { y: 838, fn: () => farmDrawBarn(2620, 820) },
+    { y: 488, fn: () => { farmDrawMarketStall(1620, 470, garden.frameT);
         farmDrawBadge(1732, 302, garden.badges.market); } },
     { y: 486, fn: () => { gctx.save(); gctx.translate(1320, 486); gctx.scale(.62,.62);
         gctx.translate(-1320,-486); farmDrawMarketStall(1320, 486, garden.frameT); gctx.restore(); } },
     { y: 486, fn: () => { gctx.save(); gctx.translate(1920, 486); gctx.scale(.62,.62);
         gctx.translate(-1920,-486); farmDrawMarketStall(1920, 486, garden.frameT); gctx.restore(); } },
-    { y: 475, fn: () => farmDrawRoulettePavilion(2280, 455, garden.frameT) },
+    { y: 485, fn: () => farmDrawRoulettePavilion(2280, 455, garden.frameT) },
     { y: 450, fn: () => farmDrawRanksSign(2620, 430) },
-    { y: 1315, fn: () => farmDrawGoldenTree(300, 1300, garden.frameT) },
+    { y: 1314, fn: () => farmDrawGoldenTree(300, 1300, garden.frameT) },
+    { y: 614, fn: () => farmDrawNoticeBoard(575, 610, garden.frameT) },
     { y: 960, fn: () => farmDrawHayBale(2380, 960, 1) },
     { y: 1010, fn: () => farmDrawHayBale(2480, 1010, 0.82) },
     { y: 620, fn: () => farmDrawCrate(1420, 620, 1, '#e63946') },
@@ -4355,6 +4556,7 @@ function gardenBuildDrawItems(layout) {
   pool.push({ a: f.dog, dy: 14, y: 0, fn: () => { if (farmVisible(f.dog.x, f.dog.y, 160)) farmDrawDog(f.dog, garden.frameT); } });
   garden.animalItems = pool;
   garden.drawItemsBase = items.length;
+  garden.drawItemsBaseItems = items; // pristine, never sorted/truncated
   return items;
 }
 function gardenDraw(t, dt) {
@@ -4393,8 +4595,13 @@ function gardenDraw(t, dt) {
     garden.drawItems = gardenBuildDrawItems(layout);
     garden.drawItemsSig = garden.sig;
   }
-  const items = garden.drawItems;
-  items.length = garden.drawItemsBase;
+  // 🐛 FIX (trees disappeared): the cached base list must NEVER be
+  // sorted in place and then truncated to drawItemsBase — after the
+  // first sort, truncation cuts the highest-Y base items (southern
+  // groves/buildings) and keeps animals, so trees vanished frame by
+  // frame. Merge into a fresh array every frame instead; the cached
+  // base list stays pristine at every quality tier / zoom.
+  const items = garden.drawItemsBaseItems.slice();
   for (const it of garden.animalItems) { it.y = it.a.y + it.dy; items.push(it); }
   items.sort((a, b) => a.y - b.y);
   for (let i = 0; i < items.length; i++) items[i].fn();
@@ -4515,6 +4722,7 @@ function gardenTap(sx, sy) {
   if (hit.kind === 'shop') { closeGardenSheet(); showTab('shop'); return; }
   if (hit.kind === 'mailbox') { closeGardenSheet(); openMenu('friends'); return; }
   if (hit.kind === 'support') { closeGardenSheet(); openMenu('support'); return; }
+  if (hit.kind === 'tasks') { closeGardenSheet(); openMenu('tasks'); return; }
   if (hit.kind === 'roulette') { closeGardenSheet(); showTab('roulettes'); return; }
   if (hit.kind === 'ranks') { closeGardenSheet(); showTab('leaderboard'); return; }
   if (hit.kind === 'empty') { closeGardenSheet(); showTab('shop'); return; }
@@ -4887,6 +5095,44 @@ function renderRetention(me) {
       </div>`;
     }).join(''));
   }
+  renderDailyTasks(me);
+}
+function renderDailyTasks(me) {
+  const dt = me.dailyTasks;
+  const claimable = dt ? dt.claimableCount : 0;
+  garden.badges.tasks = claimable;
+  const badge = $('hud-tasks-badge');
+  if (badge) {
+    badge.textContent = claimable ? String(claimable) : '';
+    badge.classList.toggle('hidden', !claimable);
+  }
+  const sub = $('tasks-badge');
+  if (sub) { sub.textContent = claimable ? String(claimable) : ''; sub.classList.toggle('hidden', !claimable); }
+  if (!dt) return;
+  const hrs = Math.max(0, Math.floor((dt.resetsAt - (Date.now() + clockSkew)) / 3600000));
+  const mins = Math.max(0, Math.floor(((dt.resetsAt - (Date.now() + clockSkew)) % 3600000) / 60000));
+  setHtml('tasks-body', `
+    <h2>📋 Daily tasks</h2>
+    <p class="muted">3 fresh tasks every day — new ones at midnight PT (in ${hrs}h ${mins}m). Tap the 📋 notice board by the farmhouse anytime.</p>
+    ${dt.tasks.map(task => {
+      const pct = Math.min(100, Math.round(task.progress / task.target * 100));
+      const reward = task.rewardLeaves
+        ? `💎 ${task.rewardLeaves.toLocaleString()} Golden Leaves`
+        : `🪙 ${task.rewardCoins.toLocaleString()} coins`;
+      const btn = task.claimed
+        ? '<button class="small ghost" type="button" disabled>✅ Claimed</button>'
+        : task.claimable
+          ? `<button class="small gold" type="button" data-daily-claim="${task.id}">🎁 Claim ${reward}</button>`
+          : `<span class="muted">${task.progress.toLocaleString()} / ${task.target.toLocaleString()}</span>`;
+      return `<div class="daily-task${task.claimable ? ' claimable' : ''}${task.claimed ? ' claimed' : ''}">
+        <div class="row" style="align-items:center">
+          <b>${task.emoji} ${esc(task.label)}</b><span style="flex:1"></span>${btn}
+        </div>
+        <div class="quest-bar"><div class="quest-fill" style="width:${pct}%"></div></div>
+        <span class="muted">Reward: ${reward}</span>
+      </div>`;
+    }).join('')}
+    <p class="muted" style="text-align:center">${dt.doneCount} / 3 done today${dt.doneCount === 3 ? ' — all tasks complete! 🎉' : ''}</p>`);
 }
 
 function render() {
@@ -6726,6 +6972,11 @@ function showTab(name) {
   }
   if (name === 'trades' && state && state.me && state.me.trades && state.me.trades.incomingCount > 0)
     showTradesTab('trade'); // waiting offers first — never buried behind Market
+  if (name === 'trades' && state && state.me && state.me.dailyTasks
+      && state.me.dailyTasks.tasks.some(t => t.id === 'market-visit' && !t.complete)) {
+    // 📋 daily task: visiting the market (server caps progress)
+    api('/api/daily-tasks/market-visit', {}).then(s => applyState(s)).catch(() => {});
+  }
   if (state && state.me) render(); // lazy sections render on first view
   if (name === 'farm' && state && state.me) { gardenResize(); gardenStart(); }
 }
@@ -6745,6 +6996,7 @@ document.querySelectorAll('.support-open').forEach(b =>
   b.addEventListener('click', () => openMenu('support')));
 $('hud-profile').addEventListener('click', () => openMenu('settings'));
 $('hud-ig').addEventListener('click', () => showTab('instagram'));
+$('hud-tasks').addEventListener('click', () => openMenu('tasks'));
 window.__shellReady = true;
 showTab('farm');
 
@@ -6798,12 +7050,20 @@ document.querySelectorAll('#lb-cats [data-lb-cat]').forEach(b =>
 document.addEventListener('click', async e => {
   const streakBtn = e.target.closest('[data-streak-claim]');
   const questBtn = e.target.closest('[data-quest-claim]');
+  const dailyBtn = e.target.closest('[data-daily-claim]');
   try {
     if (streakBtn) {
       streakBtn.disabled = true;
       const s = await api('/api/streak/claim', {});
       winSound();
       applyState(s, s.streakReward ? s.streakReward.message : '🔥 Daily reward claimed!');
+    } else if (dailyBtn) {
+      dailyBtn.disabled = true;
+      const s = await api('/api/daily-tasks/claim', { id: dailyBtn.dataset.dailyClaim });
+      winSound();
+      applyState(s, s.dailyTaskReward
+        ? `📋 Daily task complete: ${s.dailyTaskReward.label} — +${s.dailyTaskReward.rewardLeaves ? '💎 ' + s.dailyTaskReward.rewardLeaves + ' Golden Leaves' : '🪙 ' + s.dailyTaskReward.rewardCoins.toLocaleString() + ' coins'}!`
+        : '📋 Daily task reward claimed!');
     } else if (questBtn) {
       questBtn.disabled = true;
       const s = await api('/api/quest/claim', { id: questBtn.dataset.questClaim });
@@ -7118,11 +7378,11 @@ function fillRulesInfo() {
   }
 }
 let activeMenuTab = localStorage.getItem('bat-menu-tab') || 'rules';
-if (!['support', 'friends', 'rules', 'info', 'settings', 'questions'].includes(activeMenuTab)) activeMenuTab = 'rules';
+if (!['tasks', 'support', 'friends', 'rules', 'info', 'settings', 'questions'].includes(activeMenuTab)) activeMenuTab = 'rules';
 function showMenuTab(name) {
   activeMenuTab = name;
   localStorage.setItem('bat-menu-tab', name);
-  for (const t of ['support', 'friends', 'rules', 'info', 'settings', 'questions']) {
+  for (const t of ['tasks', 'support', 'friends', 'rules', 'info', 'settings', 'questions']) {
     $('menu-panel-' + t).classList.toggle('hidden', t !== name);
   }
   document.querySelectorAll('#menu-subtabs [data-menu-tab]').forEach(b => {
@@ -7144,6 +7404,8 @@ function openMenu(section) {
   $('friends-login').classList.toggle('hidden', loggedIn);
   $('support-body').classList.toggle('hidden', !loggedIn);
   $('support-login').classList.toggle('hidden', loggedIn);
+  $('tasks-body').classList.toggle('hidden', !loggedIn);
+  $('tasks-login').classList.toggle('hidden', loggedIn);
   if (loggedIn && state && state.me) { renderFriends(state.me); renderSupport(state.me); }
   showMenuTab(section || activeMenuTab);
   $('menu-overlay').classList.remove('hidden');
@@ -7171,8 +7433,17 @@ let refreshingApp = false;
 // update screen with these highlights (version marked seen at once, so
 // it never repeats); normal returns keep the quick welcome loading.
 // Reopen the full notes anytime from ☰ Menu → 🆕 What's new.
-const APP_VERSION = '2026.12.21-11';
+const APP_VERSION = '2026.12.21-12';
 const CHANGELOG = [
+  {
+    version: '2026.12.21-12',
+    title: 'Daily tasks & grounded farm update',
+    items: [
+      '🌳 <b>Trees are back</b> — fixed a bug where groves slowly disappeared from the farm after the smoothness update. Your trees were never lost.',
+      '🏠 <b>Houses grounded, more 3D</b> — buildings now sit on stone foundations with porch steps and contact shadows, deeper roof overhangs and shaded walls.',
+      '📋 <b>Daily tasks</b> — 3 fresh tasks every day, resetting at midnight PT. Claim 🪙 coins or 💎 Golden Leaves from the notice board by the farmhouse.',
+    ],
+  },
   {
     version: '2026.12.21-11',
     title: 'Smooth & jazz update',

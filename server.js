@@ -22,7 +22,7 @@ const REDIS_KEY = 'buyatree:state';
 const INDEX_FILE = path.join(__dirname, 'index.html');
 // Keep in sync with APP_VERSION in index.html. Clients poll /api/version
 // and auto-reload (when safe) after a deploy — no manual refresh needed.
-const APP_VERSION = '2026.12.21-11';
+const APP_VERSION = '2026.12.21-12';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
@@ -1465,6 +1465,92 @@ function questsState(user) {
   });
 }
 
+// ---------- 📋 Daily tasks ----------
+// 3 tasks per player per PT day, picked deterministically from the pool
+// (seeded by username + PT date, so they are stable all day and differ
+// per player/day). Progress is tracked server-side in
+// user.dailyTasks {date, progress:{metric:n}, claimed:{taskId:ts}} and
+// resets at PT midnight (lazy: first read/write on a new PT date).
+const DAILY_TASK_POOL = [
+  { id: 'collect-300',   emoji: '🧺', label: 'Collect 300 coins',          target: 300,  metric: 'coinsCollected',  rewardCoins: 150 },
+  { id: 'collect-1000',  emoji: '🧺', label: 'Collect 1,000 coins',        target: 1000, metric: 'coinsCollected',  rewardLeaves: 5 },
+  { id: 'collect-groves',emoji: '🌳', label: 'Collect from 3 groves',      target: 3,    metric: 'grovesCollected', rewardCoins: 180 },
+  { id: 'buy-tree',      emoji: '🌱', label: 'Buy a tree',                 target: 1,    metric: 'treesBought',     rewardCoins: 200 },
+  { id: 'spin-1',        emoji: '🎡', label: 'Spin a roulette',            target: 1,    metric: 'spins',           rewardCoins: 150 },
+  { id: 'spin-3',        emoji: '🎡', label: 'Spin roulettes 3 times',     target: 3,    metric: 'spins',           rewardLeaves: 3 },
+  { id: 'trade-1',       emoji: '🤝', label: 'Make a trade with a friend', target: 1,    metric: 'trades',          rewardCoins: 250 },
+  { id: 'market-visit',  emoji: '📈', label: 'Visit the Tree Market',      target: 1,    metric: 'marketVisits',    rewardCoins: 100 },
+  { id: 'friend-msg',    emoji: '💬', label: 'Send 2 messages to friends', target: 2,    metric: 'friendMessages',  rewardCoins: 150 },
+  { id: 'streak-claim',  emoji: '🔥', label: 'Claim your daily streak',    target: 1,    metric: 'streakClaims',    rewardCoins: 200 },
+  { id: 'sell-1',        emoji: '↩️', label: 'Sell a tree back',           target: 1,    metric: 'sellbacks',       rewardCoins: 180 },
+  { id: 'limit-1',       emoji: '📋', label: 'Place a limit order',        target: 1,    metric: 'limitOrders',     rewardCoins: 200 },
+];
+function dailyTaskSeed(str) { // FNV-1a -> mulberry32 PRNG (deterministic)
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function dailyTasksFor(username, dateStr) {
+  const rand = dailyTaskSeed(String(username || '').toLowerCase() + '|' + dateStr);
+  const pool = [...DAILY_TASK_POOL];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3);
+}
+function ensureDailyTasks(user, at) {
+  const date = laDateStr(at === undefined ? now() : at);
+  const d = user.dailyTasks;
+  if (!d || typeof d !== 'object' || d.date !== date
+      || !d.progress || typeof d.progress !== 'object'
+      || !d.claimed || typeof d.claimed !== 'object') {
+    user.dailyTasks = { date, progress: {}, claimed: {} };
+    return true;
+  }
+  return false;
+}
+function recordDaily(user, metric, amount) {
+  if (!user || !metric || !(amount > 0)) return;
+  ensureDailyTasks(user);
+  const cur = user.dailyTasks.progress[metric];
+  user.dailyTasks.progress[metric] = (typeof cur === 'number' && cur > 0 ? cur : 0) + amount;
+}
+function dailyTaskProgress(user, task) {
+  ensureDailyTasks(user);
+  let n = user.dailyTasks.progress[task.metric] || 0;
+  // Streak claimed earlier today (before tasks existed) still counts.
+  if (task.metric === 'streakClaims'
+      && streakOf(user).lastClaimDate === user.dailyTasks.date) n = Math.max(n, 1);
+  return Math.min(n, task.target);
+}
+function dailyTasksState(user) {
+  const at = now();
+  ensureDailyTasks(user, at);
+  const tasks = dailyTasksFor(user.username, user.dailyTasks.date).map(task => {
+    const progress = dailyTaskProgress(user, task);
+    const claimed = !!user.dailyTasks.claimed[task.id];
+    const complete = progress >= task.target;
+    return {
+      id: task.id, emoji: task.emoji, label: task.label, target: task.target,
+      progress, complete, claimed, claimable: complete && !claimed,
+      rewardCoins: task.rewardCoins || 0, rewardLeaves: task.rewardLeaves || 0,
+    };
+  });
+  return {
+    date: user.dailyTasks.date, resetsAt: laNextMidnight(at), tasks,
+    claimableCount: tasks.filter(t => t.claimable).length,
+    doneCount: tasks.filter(t => t.claimed).length,
+  };
+}
+
 // Leaderboard (🏆 Ranks): FRIENDS-ONLY for players (owner, 2026-12-21) —
 // a player sees only themself + accepted friends, so the scoreboard never
 // grows into a huge list of random people and non-friends' balances/trees
@@ -1617,6 +1703,7 @@ function normalizeState() {
     if (!user.questsClaimed || typeof user.questsClaimed !== 'object') {
       user.questsClaimed = {}; changed = true;
     }
+    if (ensureDailyTasks(user)) changed = true;
     if (!user.stats || typeof user.stats !== 'object') {
       const mine = db.commission.ledger.filter(e =>
         e.username && e.username.toLowerCase() === (user.username || '').toLowerCase());
@@ -2765,6 +2852,7 @@ function publicState(sess) {
     thankYouRoulette: thankYouState(u), // null for everyone except Foul4urs
     streak: streakState(u),
     quests: questsState(u),
+    dailyTasks: dailyTasksState(u),
     leaderboard: leaderboardState(u, sess.key),
     trades: tradesState(u, sess.key),
     friends: friendsState(u, sess.key),
@@ -2992,6 +3080,7 @@ const routes = {
       purchaseHistory: [],
       streak: { count: 0, best: 0, lastClaimDate: null },
       stats: { coinsCollected: 0, spins: 0, cashouts: 0, sellbacks: 0, goldenMango: 0 },
+      dailyTasks: { date: laDateStr(now()), progress: {}, claimed: {} },
       questsClaimed: {},
       joinedAt: now(), isOwner: wantsOwner,
     };
@@ -3040,6 +3129,7 @@ const routes = {
     if (u.balanceCents < priceCents) return sendJson(res, 400, { error: 'Not enough coins for that tree.' });
     u.balanceCents -= priceCents;
     u.trees.push(newTree(sp.id));
+    recordDaily(u, 'treesBought', 1);
     if (sp.id === 'golden-mango') { u.stats = statsOf(u); u.stats.goldenMango += 1; }
     recordCommission(u, 'purchase', sp.name, priceCents);
     fundPoolFromRevenue(u, sp.name, priceCents);
@@ -3074,7 +3164,10 @@ const routes = {
       }
     }
     addCoins(sess.user, gained);
-    if (gained > 0) { sess.user.stats = statsOf(sess.user); sess.user.stats.coinsCollected += gained; }
+    if (gained > 0) { sess.user.stats = statsOf(sess.user); sess.user.stats.coinsCollected += gained;
+      recordDaily(sess.user, 'coinsCollected', gained);
+      recordDaily(sess.user, 'collectActions', 1);
+      if (onlyIds) recordDaily(sess.user, 'grovesCollected', 1); }
     await save();
     const state = publicState(sess);
     state.collectedCoins = gained;
@@ -3114,7 +3207,7 @@ const routes = {
       recordCommission(u, 'sellback', sp.name, refundCents);
     }
     u.balanceCents += netCents;
-    u.stats = statsOf(u); u.stats.sellbacks += 1;
+    u.stats = statsOf(u); u.stats.sellbacks += 1; recordDaily(u, 'sellbacks', 1);
     if (!u.isOwner) moveMarket(tree.species, -marketImpactPct(tree.species, marketPriceCents(tree.species)), 'sell', 1, refundCents, u.username);
     await save();
     const state = publicState(sess);
@@ -3221,7 +3314,7 @@ const routes = {
     if (u.balanceCents < wheel.spinCostCents)
       return sendJson(res, 400, { error: `You need ${coinLabel(wheel.spinCostCents)} to spin the ${wheel.name}.` });
     u.balanceCents -= wheel.spinCostCents;
-    u.stats = statsOf(u); u.stats.spins += 1;
+    u.stats = statsOf(u); u.stats.spins += 1; recordDaily(u, 'spins', 1);
     const prize = pickWheelPrize(wheel);
     const message = applyWheelPrize(u, prize);
     fundPoolFromRevenue(u, wheel.name, wheel.spinCostCents); // spin cost recycles to payout fund
@@ -3252,7 +3345,7 @@ const routes = {
       spunAt: now(), prizeId: prize.id, label: prize.label,
       emoji: prize.emoji, message,
     };
-    u.stats = statsOf(u); u.stats.spins += 1;
+    u.stats = statsOf(u); u.stats.spins += 1; recordDaily(u, 'spins', 1);
     // Owner visibility only; $0 — free gift, never touches the vault.
     db.commission.ledger.push({
       username: u.username, type: 'az-roulette',
@@ -3282,7 +3375,7 @@ const routes = {
       spunAt: now(), prizeId: prize.id, label: prize.label,
       emoji: prize.emoji, message,
     };
-    u.stats = statsOf(u); u.stats.spins += 1;
+    u.stats = statsOf(u); u.stats.spins += 1; recordDaily(u, 'spins', 1);
     // Owner visibility only; $0 — free gift, never touches the vault.
     db.commission.ledger.push({
       username: u.username, type: 'golden-roulette',
@@ -3315,7 +3408,7 @@ const routes = {
       spunAt: now(), prizeId: prize.id, label: prize.label,
       emoji: prize.emoji, message,
     };
-    u.stats = statsOf(u); u.stats.spins += 1;
+    u.stats = statsOf(u); u.stats.spins += 1; recordDaily(u, 'spins', 1);
     // Owner visibility only; $0 — free gift, never touches the vault.
     db.commission.ledger.push({
       username: u.username, type: 'cs2-roulette',
@@ -3344,7 +3437,7 @@ const routes = {
     if (u.balanceCents < cost)
       return sendJson(res, 400, { error: `You need ${coinLabel(cost)} to open this case.` });
     u.balanceCents -= cost;
-    u.stats = statsOf(u); u.stats.spins += 1;
+    u.stats = statsOf(u); u.stats.spins += 1; recordDaily(u, 'spins', 1);
     const prize = pickCs2PaidPrize();
     const message = applyWheelPrize(u, prize);
     u.cs2PaidRoulette = {
@@ -3383,7 +3476,7 @@ const routes = {
       spunAt: now(), prizeId: prize.id, label: prize.label,
       emoji: prize.emoji, message,
     };
-    u.stats = statsOf(u); u.stats.spins += 1;
+    u.stats = statsOf(u); u.stats.spins += 1; recordDaily(u, 'spins', 1);
     // Owner visibility only; $0 — free gift, never touches the vault.
     db.commission.ledger.push({
       username: u.username, type: 'thank-you-roulette',
@@ -3417,6 +3510,7 @@ const routes = {
       return sendJson(res, 400, { error: '🔥 Daily reward already claimed — come back tomorrow!' });
     const count = s.lastClaimDate === shiftDateStr(today, -1) ? s.count + 1 : 1;
     u.streak = { count, best: Math.max(s.best, count), lastClaimDate: today };
+    recordDaily(u, 'streakClaims', 1);
     const reward = STREAK_REWARDS[(count - 1) % 7];
     let message;
     if (reward.kind === 'coins') {
@@ -3441,7 +3535,7 @@ const routes = {
       const wheel = WHEELS.find(w => w.id === 'bronze');
       const prize = pickWheelPrize(wheel);
       const prizeMessage = applyWheelPrize(u, prize);
-      u.stats = statsOf(u); u.stats.spins += 1;
+      u.stats = statsOf(u); u.stats.spins += 1; recordDaily(u, 'spins', 1);
       message = `🔥 Day 7 streak reward: FREE Bronze spin! ${prizeMessage}`;
       const state = publicState(sess);
       state.streakReward = { day: reward.day, label: reward.label, message };
@@ -3472,6 +3566,44 @@ const routes = {
     await save();
     const state = publicState(sess);
     state.questReward = { id: quest.id, label: quest.label, rewardCoins: quest.rewardCoins };
+    sendJson(res, 200, state);
+  },
+
+  'POST /api/daily-tasks/claim': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const { id } = await readBody(req);
+    const u = sess.user;
+    ensureDailyTasks(u);
+    const task = dailyTasksFor(u.username, u.dailyTasks.date).find(t => t.id === id);
+    if (!task) return sendJson(res, 400, { error: 'That task is not on today\'s board.' });
+    if (u.dailyTasks.claimed[task.id])
+      return sendJson(res, 400, { error: 'Daily task reward already claimed.' });
+    if (dailyTaskProgress(u, task) < task.target)
+      return sendJson(res, 400, { error: 'Daily task not complete yet — keep going! 🌱' });
+    u.dailyTasks.claimed[task.id] = now(); // claim first: anti double-claim
+    if (task.rewardCoins) addCoins(u, task.rewardCoins);
+    if (task.rewardLeaves)
+      grantLeaves(u, task.rewardLeaves, `📋 Daily task: ${task.label}`);
+    await save();
+    const state = publicState(sess);
+    state.dailyTaskReward = {
+      id: task.id, label: task.label,
+      rewardCoins: task.rewardCoins || 0, rewardLeaves: task.rewardLeaves || 0,
+    };
+    sendJson(res, 200, state);
+  },
+
+  // 📈 Market-visit daily task: client pings when the Market panel opens.
+  // Progress is capped at the task target, so repeat pings are harmless.
+  'POST /api/daily-tasks/market-visit': async (req, res) => {
+    const sess = sessionUser(req);
+    if (!sess) return sendJson(res, 401, { error: 'Log in first.' });
+    const before = dailyTasksState(sess.user).claimableCount;
+    recordDaily(sess.user, 'marketVisits', 1);
+    await save();
+    const state = publicState(sess);
+    state.dailyTaskNewClaimable = state.me.dailyTasks.claimableCount > before;
     sendJson(res, 200, state);
   },
 
@@ -3535,6 +3667,7 @@ const routes = {
     u.balanceCents -= offer.cents;
     for (const tree of offerTrees) tree.lockedTradeId = trade.id;
     db.trades.push(trade);
+    recordDaily(u, 'trades', 1);
     await save();
     const state = publicState(sess);
     state.tradeMessage = `🤝 Offer sent to ${receiver.username}! Your side is held safely until they accept, decline, or it expires in 48h.`;
@@ -3678,6 +3811,7 @@ const routes = {
       tree: `Trade with ${sender.username}: gave ${summarize(trade.request, trade.requestTrees)} ⇄ got ${summarize(trade.offer, trade.offerTrees)}`,
       amountCents: tradeValueCents(trade), commissionCents: 0, at: now(),
     });
+    recordDaily(u, 'trades', 1); recordDaily(sender, 'trades', 1);
     await save();
     const state = publicState(sess);
     state.tradeMessage = `🤝 Trade complete with ${sender.username}!` +
@@ -3788,6 +3922,7 @@ const routes = {
       tree.lockedLimitOrderId = order.id;
     }
     db.limitOrders.push(order);
+    recordDaily(u, 'limitOrders', 1); recordDaily(u, 'marketVisits', 1);
     processLimitOrders(); // fills immediately if the target is already met
     await save();
     const state = publicState(sess);
@@ -3950,6 +4085,7 @@ const routes = {
     if (sentRecently >= CHAT_RATE_MAX)
       return sendJson(res, 429, { error: 'Slow down a bit 💬 Try again in a minute.' });
     thread.messages.push({ id: db.nextChatId++, fromKey: sess.key, text, at: now(), readBy: [sess.key] });
+    recordDaily(sess.user, 'friendMessages', 1);
     if (thread.messages.length > CHAT_HISTORY_CAP)
       thread.messages = thread.messages.slice(-CHAT_HISTORY_CAP);
     await save();
@@ -4189,6 +4325,7 @@ const routes = {
     if (u.goldenLeaves < item.priceLeaves)
       return sendJson(res, 400, { error: `Not enough Golden Leaves — you need 💎 ${item.priceLeaves.toLocaleString('en-US')}.` });
     u.goldenLeaves -= item.priceLeaves;
+    recordDaily(u, 'treesBought', 1);
     const tree = newTree(item.species);
     u.trees.push(tree);
     recordPurchase(u, {
